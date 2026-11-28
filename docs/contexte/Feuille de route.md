@@ -1229,3 +1229,44 @@ En attendant : `burn` reste à 0 par défaut, à allumer par réglage (`burn=0.0
 référence donne la plante élancée). Ordre conseillé pour la suite : 1. pointe de tige autonome
 (sur le banc figé `relay_loop`, puis la carte) ; 2. `burn` allumé et les contrôles remesurés ;
 3. fontaine (`grav_skin`) et gravité réservée à la coiffe.
+
+### La pointe de tige sans l'auxine : elle tenait sur le seuil, et l'auxine disait « dedans » (2026-11-28)
+
+But : une pointe tenue par le relais et la cytokinine seuls (`youth_half=10`). Mesuré sur le banc
+figé puis sur la carte, aucun changement de règle. La sonde `report` lit maintenant la cellule la
+plus haute même quand elle est encore sous terre (avant la naissance de la tige).
+
+Ce que tient la pointe de référence (pas 15000 à 21000) :
+
+- Relais 0,88 au sommet, sous son propre seuil de jeunesse (1). La jeunesse y vaut 0,51 : 0,47
+  viennent du relais, 0,04 de l'auxine. La pointe vit à cheval sur le seuil.
+- En travers, à 4 sous le sommet, le relais est plat (0,85 de l'axe au bord). C'est l'auxine qui
+  départage : 0,25 au cœur contre 0,04 à 0,14 au bord, donc jeunesse 0,54 au cœur et 0,48 à 0,50
+  au bord. Le cœur se divise, le flanc non : la tige est une colonne grâce à cela.
+- Cette auxine plus forte au cœur vient du défaut déjà mesuré (la peau pompe vers l'intérieur).
+  Dans le réel c'est l'inverse : l'auxine est dans la peau, et elle fait sortir les cellules.
+  L'auxine joue donc ici un rôle qu'elle n'a pas : dire à une cellule qu'elle est « dedans ».
+
+Sans elle (`youth_half=10`), par les réglages seuls :
+
+| Essai | Résultat |
+|---|---|
+| Génome par défaut, avant la naissance | sommet sous terre : lumière 0,15, relais 0,40, jeunesse 0,36, il ne se divise plus |
+| `relay_made` 0,022 à 0,03 | aucune tige (racine seule, 260 à 390 cellules au pas 24000) |
+| `relay_made=0.04` | boule : 1168 cellules en l'air dès le pas 6000, toutes jeunes ; 40 × 33 carte pleine |
+| Cytokinine lue sans saturer (`ck_half` 3 ou 10), relais de 0,06 à 0,4, portée courte ou non (16 essais) | rien, ou calotte jeune de 2000 à 11000 cellules ; au mieux 49 × 30 |
+| Cellules qui s'allongent, mêmes réglages | la tige de référence fait 103 × 22 ; tenue par le relais seul, 62 × 35 |
+| Banc figé, frein à longue portée et relais à courte portée, avec auto-entretien (12 essais) | relais plat le long de la peau dans tous les cas, aucune tache |
+
+Lecture :
+
+- Dès que le relais suffit seul, toute la zone que la cytokinine atteint est jeune, sur 7 à 8 de
+  profondeur et toute la largeur, et elle pousse dans tous les sens. C'est tout ou rien, sans
+  réglage intermédiaire, parce que le relais est plat en travers : rien ne dit à une cellule si
+  elle est au centre ou sur le flanc.
+- Le relais porte loin : 2,9 au sommet, encore 1 à 7 plus bas, même quand sa fabrication tombe
+  sept fois plus vite.
+- La boucle n'a qu'un état : elle ne fait pas de tache toute seule, quelles que soient les portées.
+
+Conclusion : rendre la pointe autonome et distinguer le centre du flanc sont un seul et même
+chantier. La cause à ajouter se choisit avec Mickaël.

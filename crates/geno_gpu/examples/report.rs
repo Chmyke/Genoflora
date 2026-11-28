@@ -154,7 +154,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 );
             }
         }
-        let summit = air.iter().max_by(|a, b| a[1].total_cmp(&b[1]));
+        // The highest cell, still under the soil before the stem is born: what the top of the
+        // seedling holds then tells why a stem rises or not.
+        let summit = cells.alive().iter().max_by(|a, b| a[1].total_cmp(&b[1]));
         if let Some(q) = summit.filter(|_| every_profile || shot == shots || full) {
             let top = [q[0], q[1], q[2]];
             println!("  under the summit, going down (cells within {UNDER_REACH} of its vertical)");
