@@ -76,6 +76,26 @@
   tissu, sans changer la mécanique) ; ou cellules déformables (modèle à sommets, plus cher).
 - Rendu 3D multi-échelle : de la plante à la cellule, avec niveaux de détail.
 
+## État actuel (2026-11-28), à lire en premier
+
+Le reste de ce fichier est le journal des mesures : n'y chercher qu'une section précise.
+
+- Référence (`Params::default`) : pointe de tige autonome (graine née sur sa réserve
+  `seed_reserve`, relais en interrupteur `relay_steep`, retenue de la peau), auxine qui se
+  neutralise (`burn=0.01`), cellules qui s'allongent. L'ancien génome : `checks::bare()`.
+- Bilan, carte de 32768, pas 30000 : tige 161 × 31, racine 68 × 17, pointe 1880 cellules,
+  jeunesse 0,67 contre 0,10. Tous les contrôles d'émergence passent.
+- Défauts connus : tige nue qui s'évase (20 à la base, 31 en haut), pointe qui grossit encore
+  sur une grande carte, fenêtre de réglage étroite (20 %), une pointe perdue ne revient pas.
+- Éteints, dans le code : `grav_skin`, `pin_fair` (font perdre la pointe ou épaississent la
+  racine), `dark_stretch` (n'a pas servi). La fontaine de la racine est mise de côté.
+- Dette : la réserve de graine loge dans une case libre de la forme (`shape::RESERVE`).
+- Prochain chantier pressenti (avis de Mickaël, 2026-11-28 : ajouter des mécaniques plutôt que
+  s'acharner sur les réglages) : les feuilles, c'est-à-dire la sortie du flanc par l'auxine de la
+  peau. Commencer par mesurer sur le banc figé pourquoi `pin_fair` fait perdre la pointe.
+- Outils : `report` (bilan, 5 s), `geno_view --capture` (image), `relay_loop` (banc figé),
+  recherche au hasard de génomes par un script autour de `report` (150 génomes en 10 minutes).
+
 ## Prochaine étape
 
 Germination, premier résultat (2026-11-25). Quatre capacités de cellule, validées par Mickaël, et
