@@ -208,7 +208,9 @@ pub fn finish(me: &Cell, g: &Gathered, p: &Params) -> Cell {
     // Growth along that direction adds volume, like water taken up: some auxin helps, too much
     // holds it back, and it fades as the cell nears its longest.
     let room = (1.0 - s[HALF] / (p.r_div * p.max_half_length)).max(0.0);
-    let eps = p.elong * (ca / (p.e_half + ca)) * (p.e_block / (p.e_block + ca)) * room * slowed;
+    // Light holds that growth back: in the dark a cell stretches faster.
+    let dark = 1.0 + p.dark_stretch * (1.0 - lit);
+    let eps = p.elong * (ca / (p.e_half + ca)) * (p.e_block / (p.e_block + ca)) * room * slowed * dark;
     let shape = with_dir(&grow_along(&grow_even(s, even / pi[3]), &a, eps), a);
     let mut pin = polarise(me, g, p, ca);
     pin[3] = lit;
@@ -497,6 +499,35 @@ mod tests {
         assert!((burnt(10.0) - 0.5 * 0.01 * 10.0).abs() < 1e-5, "{}", burnt(10.0));
         assert!(burnt(0.1) < 0.02 * 0.01 * 0.1, "{}", burnt(0.1));
         assert!(burnt(1000.0) > 0.98 * 0.01 * 1000.0, "{}", burnt(1000.0));
+    }
+
+    #[test]
+    fn a_cell_stretches_faster_in_the_dark_than_in_the_light() {
+        let p = Params {
+            elong: 0.002,
+            e_half: 0.2,
+            max_half_length: 2.25,
+            dark_stretch: 4.0,
+            // Only the growth along the direction is watched.
+            growth: 0.0,
+            soil_hardness: 0.0,
+            ..Params::default()
+        };
+        // Volume gained in one step by a cell holding some auxin, at a height above the origin.
+        let gained = |p: &Params, height: f32| {
+            let c = cell([0.0, height, 0.0], 0.8, [0.5, 0.0]);
+            finish(&c, &Gathered::default(), p).pr[3].powi(3) - 0.8_f32.powi(3)
+        };
+        let (deep, open) = (p.surface - 20.0, p.surface + 20.0);
+        // Five times faster deep in the soil than in the open air, where light changes nothing.
+        let ratio = gained(&p, deep) / gained(&p, open);
+        assert!((ratio - 5.0).abs() < 0.05, "{ratio}");
+        let plain = Params {
+            dark_stretch: 0.0,
+            ..p
+        };
+        assert_eq!(gained(&p, open), gained(&plain, open));
+        assert!((gained(&plain, deep) / gained(&plain, open) - 1.0).abs() < 1e-3);
     }
 
     #[test]

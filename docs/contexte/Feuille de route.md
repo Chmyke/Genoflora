@@ -1303,3 +1303,43 @@ sur le banc), mais la naissance de la pointe sous terre reste sans cause. Dans l
 monte dans le noir par allongement, sur ses réserves, pointe en sommeil, et la lumière la réveille
 à la sortie. À décider avec Mickaël avant toute règle. `burn` par défaut et la fontaine attendent
 toujours la pointe autonome : non commencés.
+
+Décision de Mickaël (2026-11-28) : la pousse monte dans le noir. Règle : la lumière retient
+l'allongement d'une cellule, donc dans le noir elle s'allonge plus vite (étiolement). Gène
+`dark_stretch` (combien de fois plus vite dans le noir complet, moins un ; 0 : comme avant), né
+dans le juge avec son test (`a_cell_stretches_faster_in_the_dark_than_in_the_light`), recopié dans
+`step.wgsl`, comparé cellule par cellule (`cells_stretch_in_the_dark_like_on_the_judge`). Éteint
+dans le génome par défaut, et sans effet tant que les cellules ne s'allongent pas (`elong=0`).
+
+Mesuré sur la carte, génome étiré, `youth_half=10 relay_steep=4`, recherche au hasard de 150
+génomes par passe (frein 20 à 100, relais, retenue, portées, `dark_stretch` 2 à 10), pas 24000 :
+
+| Passe | Naissent | Dont tige | Le reste |
+|---|---|---|---|
+| Interrupteur et pousse dans le noir | 7 sur 150 | 0 (sept boules, calotte = toute la partie aérienne) | 143 sans tige, la plupart figés à 2 ou 4 cellules |
+| Les mêmes, freins sur le relais seulement (expérience retirée du code) | 7 sur 150 | 1 | 143 sans tige |
+
+Ce que cela dit :
+
+- Sous freins lourds la graine ne grandit plus du tout : ses premières divisions vivaient de la
+  poussée de la cytokinine, que les freins coupent avec le reste. Et une cellule éteinte n'est pas
+  jeune : la graine se divise une fois, puis ses deux filles mûrissent (100 pas) avant d'avoir
+  regrossi (200 pas au moins). L'allongement dans le noir n'a alors rien à soulever.
+- L'unique tige (freins sur le relais seulement, `dark_stretch=10 ck_brake=20 relay_made=0.1
+  relay_frees=2 restraint_made=0.1 relay_diffusion=0.005`) est d'un genre nouveau : fine à la
+  sortie de terre, elle se ramifie, avec un foyer jeune de 4 à 7 cellules au bout de chaque
+  branche (82 × 24 au pas 30000, 1666 cellules en l'air). Mais elle n'est pas robuste : sur 15
+  voisins à un réglage près, 13 ne naissent pas (`relay_made` 0,08 ou 0,13 suffit à l'éteindre),
+  sa racine est une massue (66 × 24) et ses foyers restent à un cheveu du seuil (jeunesse 0,52).
+  Image : `target/planches/Pointe interrupteur essai.png` (non reproductible sans l'expérience).
+- Le sort de la plante se joue dans ses toutes premières cellules, à pile ou face : un tissu de
+  deux à dix cellules n'a ni dedans ni dehors, ni gradient, et la jeunesse y dépend de signaux qui
+  demandent un tissu pour exister.
+
+Lecture : la cause qui manque à la naissance n'est ni l'allongement ni la raideur de
+l'interrupteur, c'est l'état de départ. Dans le réel un embryon est jeune tout entier, pour de
+nombreuses divisions, sur ses réserves, et porte déjà ses deux pôles avant de germer ; la
+maturation ne commence qu'ensuite. Ici la graine est une cellule seule qui mûrit en 100 pas.
+À décider avec Mickaël. État du code : `relay_steep` et `dark_stretch` dans le juge et sur la
+carte, éteints ; l'expérience des freins sur le relais seul est retirée. `burn` par défaut et la
+fontaine : toujours non commencés, ils attendent la pointe autonome.

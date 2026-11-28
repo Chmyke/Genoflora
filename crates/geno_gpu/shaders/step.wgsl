@@ -122,7 +122,8 @@ fn step(@builtin(global_invocation_id) g: vec3<u32>) {
     let a0 = old + turn * flux;
     let a = a0 * (1.0 / sqrt(max(dot(a0, a0), 1e-12)));
     let room = max(1.0 - si.c.y / (P.r_div * P.max_half_length), 0.0);
-    let eps = P.elong * (ca / (P.e_half + ca)) * (P.e_block / (P.e_block + ca)) * room * slowed;
+    // Light holds the lengthening back (mirrors finish).
+    let eps = P.elong * (ca / (P.e_half + ca)) * (P.e_block / (P.e_block + ca)) * room * slowed * (1.0 + P.dark_stretch * (1.0 - lit));
     shape_out[i] = with_dir(grow_along(grow_even(si, even / pi.w), a, eps), a);
     pos_out[i] = vec4<f32>(pi.xyz + held * disp, even * pow(1.0 + eps, 1.0 / 3.0));
     // Pumps: toward richer neighbours, along the flow, down (mirrors rules::polarise).

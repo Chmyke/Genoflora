@@ -125,6 +125,12 @@ pub struct Params {
     pub e_half: f32,
     /// ...and the one above which it is held back by half.
     pub e_block: f32,
+    /// How many times faster a cell grows along its growth direction in full darkness than in
+    /// full light, minus one (0: light changes nothing). Light holds the lengthening of a cell
+    /// back: a seedling under the soil stretches on its reserves until it reaches the light
+    /// (etiolation), then stops stretching and wakes its tip.
+    /// PROTOTYPE (2026-11-28), off in the default genome.
+    pub dark_stretch: f32,
     /// How much the pressure of its neighbours holds back the growth of a cell: growth stops once
     /// the sum of their overlaps reaches `1 / squeeze_hold` of its radius (0: it grows whatever
     /// presses on it).
@@ -214,6 +220,7 @@ impl Params {
             "elong" => &mut self.elong,
             "e_half" => &mut self.e_half,
             "e_block" => &mut self.e_block,
+            "dark_stretch" => &mut self.dark_stretch,
             "squeeze_hold" => &mut self.squeeze_hold,
             "youth_rate" => &mut self.youth_rate,
             "youth_half" => &mut self.youth_half,
@@ -286,6 +293,7 @@ impl Default for Params {
             elong: 0.0,
             e_half: 1.0,
             e_block: 1.0e6,
+            dark_stretch: 0.0,
             squeeze_hold: 1.0,
             youth_rate: 0.01,
             youth_half: 3.0,
