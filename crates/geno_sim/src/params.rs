@@ -66,7 +66,6 @@ pub struct Params {
     /// Fraction of its auxin a cell full of it breaks down per step, on top of `decay`: auxin
     /// switches on what puts it away (the GH3 enzymes that bind it to amino acids, Staswick et
     /// al. 2005), so a cell loses it the faster the more it holds. 0: none.
-    /// PROTOTYPE (2026-11-28), off in the default genome.
     pub burn: f32,
     /// Auxin concentration at which a cell breaks it down at half that pace.
     pub burn_half: f32,
@@ -95,7 +94,6 @@ pub struct Params {
     /// then drops them all, like a switch (a gene answers what binds it in pairs or more as a
     /// threshold, not in proportion). With brakes that drop at once a cell is either off or on:
     /// the relay holds itself where it is, and nowhere else.
-    /// PROTOTYPE (2026-11-28), 1 in the default genome.
     pub relay_steep: f32,
     /// Relay a cell makes per step, per unit of its volume, when cytokinin calls at its fullest
     /// (cytokinin does not keep a shoot cell young by itself: it switches on a protein, WUS, that
@@ -148,7 +146,6 @@ pub struct Params {
     /// again, and a division shares it, so each round of growth halves what a cell holds: the
     /// embryo is young all over for about as many rounds as `seed_reserve` holds doublings of
     /// `reserve_half`, then its cells fall back on their hormones.
-    /// PROTOTYPE (2026-11-28), off in the default genome.
     pub seed_reserve: f32,
     /// Reserve concentration that keeps a cell half young and makes it grow at half its pace.
     pub reserve_half: f32,
@@ -270,11 +267,10 @@ impl Default for Params {
             production: 0.001,
             light_production: 0.03,
             decay: 0.001,
-            // Off in the default genome. BALANCE, measured 2026-11-28 at equal cell count (3000
-            // on the judge): stem 29 high for 16 wide at 0, 36 for 16 at 0.005, 42 for 15 at
-            // 0.01, no stem at all at 0.02. Switched on by default it breaks five emergence tests
-            // (their genomes were balanced without it): to be rebalanced as a work of its own.
-            burn: 0.0,
+            // BALANCE, measured 2026-11-28 on the card at 16000 cells: root 23 wide at 0, 18 at
+            // 0.005, 17 here, 14 at 0.02, the stem unchanged (126 high for 30 wide). While the tip
+            // of the stem still lived on auxin, 0.02 left no stem at all.
+            burn: 0.01,
             burn_half: 10.0,
             // Off in the default genome: measured on 2026-11-25, cytokinin that only diffuses
             // makes no second pole (see docs/contexte/Feuille de route.md).
@@ -287,31 +283,41 @@ impl Default for Params {
             ck_decay: 0.01,
             ck_half: 1.0,
             ck_block: 1.0,
-            ck_brake: 0.0,
-            relay_frees: 1.0,
-            relay_steep: 1.0,
-            relay_made: 0.02,
-            relay_diffusion: 0.02,
+            // The relay is a switch: a cell keeps heavy brakes on cytokinin until it holds about
+            // `relay_frees` of relay, then drops them, so the relay holds itself where it is on.
+            // BALANCE, measured 2026-11-28 around these values, one at a time: the tip of the
+            // stem is lost at `ck_brake` 18, `relay_made` 0.12 or `restraint_made` 0.2, and
+            // triples at 12, 0.18 or 0.05. A narrow window: to be widened.
+            ck_brake: 15.0,
+            relay_frees: 2.0,
+            relay_steep: 4.0,
+            relay_made: 0.15,
+            relay_diffusion: 0.005,
             relay_decay: 0.01,
-            relay_half: 1.0,
-            // BALANCE: sets the size of the shoot tip. Measured 2026-11-26, the skin alone making
-            // it: 500 to 1000 cells at 0.03, 320 to 670 at 0.06, 140 to 310 here, no stem at 0.2.
+            relay_half: 2.0,
+            // BALANCE: sets the size of the shoot tip (380 to 700 cells at 16000 cells here).
             restraint_made: 0.1,
             restraint_diffusion: 0.05,
-            restraint_decay: 0.03,
+            restraint_decay: 0.01,
             restraint_half: 1.0,
-            // Off in the default genome: cells stay round.
-            elong: 0.0,
-            e_half: 1.0,
-            e_block: 1.0e6,
+            // Cells stretch where auxin is moderate, along the auxin that flows through them.
+            elong: 0.002,
+            e_half: 0.2,
+            e_block: 1.0,
             dark_stretch: 0.0,
             squeeze_hold: 1.0,
             youth_rate: 0.01,
-            youth_half: 3.0,
-            seed_reserve: 0.0,
+            // Auxin keeps a cell young at the dose of a root tip only (10 to 40 there, 0.1 to 0.3
+            // in a stem): the tip of the stem owes it nothing. At 3, until 2026-11-28, auxin
+            // picked who divided in the stem, a part it does not play in a plant.
+            youth_half: 10.0,
+            // BALANCE: the embryo is young all over for about six rounds. Measured 2026-11-28:
+            // stem 73 high for 18 wide at 16, 97 for 31 here, 98 for 29 at 256; but at 16 the tip
+            // is lost once auxin breaks itself down.
+            seed_reserve: 64.0,
             reserve_half: 1.0,
-            max_half_length: 1.0,
-            align: 0.0,
+            max_half_length: 2.25,
+            align: 10.0,
             divide_every: 1,
             gravity: [0.0, -1.0, 0.0],
             // The seed lies just under the surface: one dividing radius of soil above it.

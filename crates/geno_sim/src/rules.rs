@@ -321,6 +321,7 @@ pub fn divide(cells: &mut Cells, p: &Params, epoch: u32) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::checks::bare;
     use crate::shape::{radius, sphere};
 
     fn cell(at: [f32; 3], r: f32, h: [f32; 2]) -> Cell {
@@ -335,7 +336,7 @@ mod tests {
 
     #[test]
     fn force_is_continuous_at_contact_and_at_the_reach() {
-        let p = Params::default();
+        let p = bare();
         let pull = |d: f32| {
             let mut g = Gathered::default();
             interact(
@@ -361,7 +362,7 @@ mod tests {
             light_production: 0.0,
             decay: 0.0,
             burn: 0.0,
-            ..Params::default()
+            ..bare()
         };
         // Both cells pump down: the top one hands auxin to the bottom one, which faces no one.
         let down = |c: Cell| Cell {
@@ -386,7 +387,7 @@ mod tests {
     fn cells_without_polarity_pump_nothing() {
         let p = Params {
             diffusion: 0.0,
-            ..Params::default()
+            ..bare()
         };
         let mut g = Gathered::default();
         interact(
@@ -411,7 +412,7 @@ mod tests {
     fn a_cell_poor_in_auxin_turns_its_pumps_toward_its_richest_neighbours() {
         let p = Params {
             gravisense: 0.0,
-            ..Params::default()
+            ..bare()
         };
         // A rich neighbour on +x, a poor one on -x, flow along +z.
         let g = Gathered {
@@ -439,7 +440,7 @@ mod tests {
         };
         let p = Params {
             gravisense: 0.0,
-            ..Params::default()
+            ..bare()
         };
         let q = pumps_after(&p, 0.01, &g, 2000);
         assert!(q[0] < -0.9, "adding up, the pumps go inward: {q:?}");
@@ -467,7 +468,7 @@ mod tests {
         assert!((skin(&skin_cell) - 1.0).abs() < 1e-6);
         let p = Params {
             pin_fair: 1.0,
-            ..Params::default()
+            ..bare()
         };
         let q = pumps_after(&p, 1.0, &skin_cell, 1000);
         assert!(
@@ -491,7 +492,7 @@ mod tests {
         let p = Params {
             burn: 0.01,
             burn_half: 10.0,
-            ..Params::default()
+            ..bare()
         };
         let plain = Params { burn: 0.0, ..p };
         // What the breakdown takes in one step from a cell of volume one holding `auxin`.
@@ -510,7 +511,7 @@ mod tests {
     fn a_cell_that_holds_seed_reserve_grows_and_stays_young_without_any_hormone() {
         let p = Params {
             youth_half: 10.0,
-            ..Params::default()
+            ..bare()
         };
         let with = |reserve: f32| {
             let mut c = cell([0.0, p.surface - 20.0, 0.0], 0.8, [0.0, 0.0]);
@@ -534,7 +535,7 @@ mod tests {
     fn a_division_shares_the_seed_reserve_between_the_two_daughters() {
         let p = Params {
             seed_reserve: 8.0,
-            ..Params::default()
+            ..bare()
         };
         let mut cells = Cells::seed(&p, 4, 1.0);
         assert_eq!(cells.shape[0][RESERVE], 8.0);
@@ -553,7 +554,7 @@ mod tests {
             // Only the growth along the direction is watched.
             growth: 0.0,
             soil_hardness: 0.0,
-            ..Params::default()
+            ..bare()
         };
         // Volume gained in one step by a cell holding some auxin, at a height above the origin.
         let gained = |p: &Params, height: f32| {
@@ -577,10 +578,10 @@ mod tests {
         let g = Gathered::default();
         let numb = Params {
             gravisense: 0.0,
-            ..Params::default()
+            ..bare()
         };
         assert_eq!(pumps_after(&numb, 1.0, &g, 500)[..3], [0.0; 3]);
-        let p = Params::default();
+        let p = bare();
         let q = pumps_after(&p, 1.0, &g, 1000);
         assert!((q[1] + p.gravisense).abs() < 0.01, "{q:?}");
         // The pumps move over time, not at once: the cell remembers where they were.
@@ -592,7 +593,7 @@ mod tests {
     fn the_polarity_never_gets_longer_than_one() {
         let p = Params {
             gravisense: 5.0,
-            ..Params::default()
+            ..bare()
         };
         let g = Gathered {
             flux: [1.0, 0.0, 0.0],
@@ -604,10 +605,7 @@ mod tests {
 
     #[test]
     fn equally_rich_cells_exchange_nothing_whatever_their_size() {
-        let p = Params {
-            polar: 0.0,
-            ..Params::default()
-        };
+        let p = Params { polar: 0.0, ..bare() };
         // Same concentration (amount over r^3), different sizes.
         let (big, small) = (
             cell([0.0; 3], 1.0, [1.0, 0.0]),
@@ -622,7 +620,7 @@ mod tests {
     fn a_lit_cell_makes_more_auxin_than_one_in_the_dark() {
         let p = Params {
             light_production: 0.01,
-            ..Params::default()
+            ..bare()
         };
         let made =
             |height: f32| finish(&cell([0.0, height, 0.0], 1.0, [0.0; 2]), &Gathered::default(), &p).h[0];
@@ -638,7 +636,7 @@ mod tests {
             youth_half: 1.0,
             ck_block: 0.1,
             relay_made: 0.1,
-            ..Params::default()
+            ..bare()
         };
         let after = |youth: f32, auxin: f32, steps: u32| {
             let mut c = Cell {
@@ -671,7 +669,7 @@ mod tests {
         let p = Params {
             relay_made: 0.01,
             restraint_half: 1.0,
-            ..Params::default()
+            ..bare()
         };
         // Relay made in one step by a cell holding these hormones (auxin, cytokinin, restraint).
         let made = |h: [f32; 3]| {
@@ -693,7 +691,7 @@ mod tests {
         let p = Params {
             ck_brake: 9.0,
             relay_steep: 4.0,
-            ..Params::default()
+            ..bare()
         };
         let gentle = Params {
             relay_steep: 1.0,
@@ -716,7 +714,7 @@ mod tests {
     fn a_cell_that_holds_relay_hears_cytokinin_better() {
         let p = Params {
             ck_brake: 9.0,
-            ..Params::default()
+            ..bare()
         };
         // Brakes full on: the half-answer is ten times further. Half lifted at `relay_frees`.
         let deaf = ck_call(&p, 0.0, p.ck_half, 0.0);
@@ -725,7 +723,7 @@ mod tests {
         assert!((freed - 1.0 / 6.5).abs() < 1e-6, "{freed}");
         assert!(ck_call(&p, 0.0, p.ck_half, 1.0e6) > 0.499);
         // Without brakes the relay changes nothing.
-        let q = Params::default();
+        let q = bare();
         assert_eq!(ck_call(&q, 0.0, 2.0, 0.0), ck_call(&q, 0.0, 2.0, 5.0));
         // And so the relay is made faster by a cell that already holds some.
         let made = |relay: f32| {
@@ -740,7 +738,7 @@ mod tests {
 
     #[test]
     fn the_relay_keeps_a_cell_young_and_fades() {
-        let p = Params::default();
+        let p = bare();
         let with = |relay: f32| Cell {
             h: [0.0, 0.0, 0.0, relay],
             youth: 0.0,
@@ -757,7 +755,7 @@ mod tests {
     fn only_a_skin_cell_holding_relay_makes_the_restraint_signal() {
         let p = Params {
             restraint_made: 0.01,
-            ..Params::default()
+            ..bare()
         };
         let me = |relay: f32| Cell {
             h: [0.0, 0.0, 0.0, relay],
@@ -827,7 +825,7 @@ mod tests {
 
     #[test]
     fn a_mature_cell_does_not_divide_and_daughters_inherit_youth() {
-        let p = Params::default();
+        let p = bare();
         let mut cells = Cells::seed(&p, 2, 1.0);
         cells.youth[0] = 0.2;
         cells.pr[0][3] = p.r_div;
@@ -846,7 +844,7 @@ mod tests {
             shade: 1.0,
             diffusion: 0.0,
             ck_diffusion: 0.0,
-            ..Params::default()
+            ..bare()
         };
         let h = p.surface + 5.0;
         let (top, under, beside) = (
@@ -870,7 +868,7 @@ mod tests {
     fn a_lit_cell_makes_cytokinin() {
         let p = Params {
             ck_light: 0.01,
-            ..Params::default()
+            ..bare()
         };
         let made =
             |height: f32| finish(&cell([0.0, height, 0.0], 1.0, [0.0; 2]), &Gathered::default(), &p).h[1];
@@ -880,7 +878,7 @@ mod tests {
 
     #[test]
     fn a_cell_without_hormone_does_not_grow() {
-        let p = Params::default();
+        let p = bare();
         let grown = |h: [f32; 2]| finish(&cell([0.0; 3], 0.9, h), &Gathered::default(), &p).pr[3];
         assert_eq!(grown([0.0, 0.0]), 0.9);
         assert!(grown([1.0, 0.0]) > 0.9);
@@ -890,7 +888,7 @@ mod tests {
     fn cytokinin_makes_a_cell_grow_only_where_auxin_is_scarce() {
         let p = Params {
             ck_block: 0.1,
-            ..Params::default()
+            ..bare()
         };
         let grown = |h: [f32; 2]| finish(&cell([0.0; 3], 0.9, h), &Gathered::default(), &p).pr[3] - 0.9;
         assert!(grown([0.0, 1.0]) > 0.0);
@@ -906,7 +904,7 @@ mod tests {
             e_half: 0.5,
             e_block: 0.5,
             max_half_length: 3.0,
-            ..Params::default()
+            ..bare()
         };
         let after = |auxin: f32| {
             finish(
@@ -929,10 +927,7 @@ mod tests {
 
     #[test]
     fn the_growth_direction_turns_with_the_flow_not_the_cell() {
-        let p = Params {
-            align: 1.0,
-            ..Params::default()
-        };
+        let p = Params { align: 1.0, ..bare() };
         let tilted = Cell {
             shape: sphere(1.0, [0.6, -0.8, 0.0]),
             ..cell([0.0; 3], 1.0, [1.0, 0.0])
@@ -963,7 +958,7 @@ mod tests {
     fn a_long_cell_divides_across_its_length() {
         let p = Params {
             max_half_length: 1.8,
-            ..Params::default()
+            ..bare()
         };
         let mut cells = Cells::seed(&p, 2, 1.0);
         cells.shape[0] = grow_along(&sphere(0.7, [0.0, 0.0, 1.0]), &[0.0, 0.0, 1.0], 1.6);
@@ -983,7 +978,7 @@ mod tests {
     fn a_squeezed_cell_grows_less_and_stops_when_pressed_hard_enough() {
         let p = Params {
             squeeze_hold: 2.0,
-            ..Params::default()
+            ..bare()
         };
         // A neighbour pressing in from the side, `depth` deep.
         let grown = |depth: f32| {
@@ -1002,7 +997,7 @@ mod tests {
         // A cell that does not sense the pressure grows whatever presses on it.
         let numb = Params {
             squeeze_hold: 0.0,
-            ..Params::default()
+            ..bare()
         };
         let me = cell([0.0; 3], 0.9, [50.0, 0.0]);
         let mut g = Gathered::default();
@@ -1012,7 +1007,7 @@ mod tests {
 
     #[test]
     fn a_full_cell_stops_dividing_at_capacity() {
-        let p = Params::default();
+        let p = bare();
         let mut cells = Cells::seed(&p, 2, 1.0);
         divide(&mut cells, &p, 0);
         assert_eq!(cells.count, 2);

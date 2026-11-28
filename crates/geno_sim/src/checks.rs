@@ -7,6 +7,30 @@ use crate::hash::{hash, unit};
 use crate::params::Params;
 use crate::reference::Reference;
 
+/// The cell before the later rules, as the fixture of the tests that watch one rule alone: round
+/// cells, a relay that answers cytokinin in proportion, auxin that keeps young at the dose of a
+/// stem, no auxin breakdown, no seed reserve. It was the reference genome until 2026-11-28.
+pub fn bare() -> Params {
+    Params {
+        burn: 0.0,
+        ck_brake: 0.0,
+        relay_frees: 1.0,
+        relay_steep: 1.0,
+        relay_made: 0.02,
+        relay_diffusion: 0.02,
+        relay_half: 1.0,
+        restraint_decay: 0.03,
+        elong: 0.0,
+        e_half: 1.0,
+        e_block: 1.0e6,
+        youth_half: 3.0,
+        seed_reserve: 0.0,
+        max_half_length: 1.0,
+        align: 0.0,
+        ..Params::default()
+    }
+}
+
 /// Test tissue: `n` cells on a noisy cubic lattice, the lattice points closest to the origin.
 pub fn lattice(n: usize, capacity: usize, p: &Params) -> Cells {
     const SPACING: f32 = 1.9;
@@ -588,7 +612,7 @@ mod tests {
 
     #[test]
     fn light_on_a_tissue_is_full_on_top_and_dim_underneath() {
-        let p = Params::default();
+        let p = bare();
         let mut cells = Cells::empty(2);
         cells.count = 2;
         let h = p.surface + 5.0;
@@ -616,7 +640,7 @@ mod tests {
 
     #[test]
     fn the_cut_under_a_top_reads_each_depth_and_leaves_out_what_lies_aside() {
-        let p = Params::default();
+        let p = bare();
         let cells = column(p.surface + 20.0);
         let layers = under(&cells, &p, [0.0, p.surface + 20.0, 0.0], 2.0, 8);
         // Cells every 1.5 down: depths 0, 1.5, 3, 4.5, 6 fall in layers 0, 1, 3, 4, 6.
@@ -632,7 +656,7 @@ mod tests {
 
     #[test]
     fn neighbours_that_slide_apart_are_counted_as_lost() {
-        let p = Params::default();
+        let p = bare();
         let before = column(p.surface + 20.0);
         let all = |_: &Cells, _: usize| true;
         assert_eq!(kept_neighbours(&before, &before, &p, all), 1.0);
@@ -647,7 +671,7 @@ mod tests {
 
     #[test]
     fn the_cut_across_sorts_a_slab_from_its_centre_outward() {
-        let p = Params::default();
+        let p = bare();
         let cells = column(p.surface + 20.0);
         let top = [0.0, p.surface + 20.0, 0.0];
         // The slab at depth 3 holds the third cell of the column and the one aside, 4.5 apart:
@@ -660,7 +684,7 @@ mod tests {
 
     #[test]
     fn the_making_of_relay_is_read_from_the_rules() {
-        let p = Params::default();
+        let p = bare();
         let mut cells = column(p.surface + 20.0);
         cells.h[0][crate::cells::CYTOKININ] = p.ck_half;
         cells.h[0][crate::cells::RESTRAINT] = p.restraint_half;
@@ -685,7 +709,7 @@ mod tests {
             restraint_decay: 0.0,
             relay_made: 0.0,
             relay_decay: 0.0,
-            ..Params::default()
+            ..bare()
         };
         let drift = mass_drift(&mut judge(&p, 300, 300), 500)?;
         assert!(drift <= 1e-5, "hormone drift {drift:.2e}");
@@ -694,7 +718,7 @@ mod tests {
 
     #[test]
     fn division_conserves_volume_and_hormone() -> Result<(), EngineError> {
-        let p = Params::default();
+        let p = bare();
         let d = division(&mut judge(&p, 300, 1024), 20)?;
         assert!(d.cells_after > d.cells_before, "{d:?}");
         assert!(d.volume <= 1e-5 && d.mass <= 1e-5, "{d:?}");
@@ -705,7 +729,7 @@ mod tests {
     // withstands (`soil_grip / mob_rep` of a radius).
     #[test]
     fn cells_do_not_pile_up() -> Result<(), EngineError> {
-        let p = on_their_own(Params::default());
+        let p = on_their_own(bare());
         let mut e = judge(&p, 300, 300);
         run(&mut e, 300, None);
         let overlap = worst_overlap(&e.snapshot()?);
@@ -715,7 +739,7 @@ mod tests {
 
     #[test]
     fn same_inputs_same_bits() -> Result<(), EngineError> {
-        let p = Params::default();
+        let p = bare();
         let grow = || {
             let mut e = judge(&p, 200, 1024);
             run(&mut e, 200, Some(p.divide_every));
@@ -734,7 +758,7 @@ mod tests {
             ck_block: 0.1,
             shade: 0.0,
             squeeze_hold: 0.0,
-            ..Params::default()
+            ..bare()
         }
     }
 
@@ -791,7 +815,7 @@ mod tests {
         let p = Params {
             polar: 0.0,
             half_sat: 1.0,
-            ..Params::default()
+            ..bare()
         };
         let mut e = Reference::new(&p, &Cells::seed(&p, 1024, 1.0));
         run(&mut e, 4000, Some(p.divide_every));

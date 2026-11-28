@@ -254,6 +254,8 @@ fn tip_sizes(p: &Params) -> Result<Option<Vec<usize>>, EngineError> {
 // threshold. Measured with the loop, three seeds: 180 to 450 cells over 30000 steps on a plant of
 // 65000 cells. Here, once the tip is set up (second half of the run), it stays within a factor
 // four (3.1 at worst: it halves when a side branch leaves it) and never empties.
+// Remeasured 2026-11-28 on the reference genome whose tip owes nothing to auxin, same thresholds:
+// 970 to 1500, 840 to 1790 and 1000 to 1660 cells over the second half of the run.
 #[test]
 fn the_tip_of_the_stem_holds_its_size() -> Result<(), EngineError> {
     for seed in 1..=3 {
@@ -322,17 +324,14 @@ fn slab(cells: &Cells, p: &Params, depth: f32) -> (f32, f32) {
 // better (WUS switches off the brakes on the answer to cytokinin, Leibfried et al. 2005): the
 // relay then sustains its own making and gathers at the summit. Measured: four layers under the
 // summit against mid-height, relay 1.40 against 0.09 and youth 0.64 against 0.18; without it,
-// 0.84 against 0.24 and 0.51 against 0.32.
+// 0.84 against 0.24 and 0.51 against 0.32. Since 2026-11-28 the reference genome is the one that
+// sustains, as a switch: relay 5.3 against 0.11 and youth 0.74 against 0.07. The control is the
+// bare cell, whose relay only answers.
 #[test]
 fn a_relay_that_sustains_its_own_making_sets_a_young_tip_apart_from_the_stem() -> Result<(), EngineError> {
     const NEAR_THE_SUMMIT: f32 = 4.0;
-    let plain = Params::default();
-    let sustained = Params {
-        ck_brake: 10.0,
-        relay_made: 0.1,
-        restraint_made: 0.45,
-        ..plain
-    };
+    let plain = geno_sim::checks::bare();
+    let sustained = Params::default();
     let contrast = |p: &Params| -> Result<Option<(f32, f32)>, EngineError> {
         let Some(cells) = grow(p)? else {
             return Ok(None);

@@ -219,7 +219,10 @@ fn a_seed_germinates_like_on_the_judge() -> Result<(), EngineError> {
             ck_production: 0.0001,
             light_production: 0.0,
             ck_light: 0.0,
-            ..Params::default()
+            // The bare cell: a seed on its reserve divides far more within the run, and one
+            // division tipped by rounding parts the two tissues. The later rules are compared
+            // cell by cell on the short runs.
+            ..geno_sim::checks::bare()
         };
         // Exact on WARP only (measured 2026-11-25: equal for 4000 steps, apart by 6000: the cube
         // root of even growth is rounded a little differently, then one division tips and the

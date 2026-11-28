@@ -1421,3 +1421,52 @@ annonçait. La racine s'affine comme avant (23 puis 17 puis 14 de large), la tig
 Avec une petite réserve (`seed_reserve=16`) et `burn=0.01`, en revanche, la pointe se perd.
 Allumer `burn` par défaut n'a de sens que si le génome autonome devient la référence : sur le
 génome par défaut actuel, les cinq contrôles tomberaient toujours. À décider avec Mickaël.
+
+### Le génome autonome devient la référence, avec l'auxine qui se neutralise (2026-11-28)
+
+Décision de Mickaël. Le génome par défaut (`Params::default`) est maintenant celui de la pointe
+autonome, avec `burn=0.01` : `youth_half=10`, `seed_reserve=64`, relais en interrupteur
+(`relay_steep=4 ck_brake=15 relay_frees=2 relay_made=0.15 relay_half=2 relay_diffusion=0.005`),
+`restraint_decay=0.01`, cellules qui s'allongent (`elong=0.002 e_half=0.2 e_block=1
+max_half_length=2.25 align=10`). La béquille de l'auxine qui garde jeune la tige a disparu.
+L'ancien génome reste disponible pour les tests sous le nom `checks::bare()` (la cellule nue).
+
+Contrôles remesurés, aucun seuil modifié :
+
+| Contrôle | Verdict sur la nouvelle référence |
+|---|---|
+| `stretched_cells_line_up_with_the_auxin_flow` | passe (alignement 0,89 contre 0,28 à 0,57) |
+| `maturing_cells_make_the_root_grow_from_its_tip` | passe |
+| `light_made_cytokinin_wakes_the_top_into_a_ball_not_a_shoot` | passe |
+| `shaded_cells_mature_and_a_stem_rises_from_the_lit_top` | passe (119 et 133 de haut ; une graine sur trois ne donne que 21 de haut pour 334 cellules en l'air) |
+| `the_reference_plant_does_not_pile_up` | passe |
+| `the_tip_of_the_stem_holds_its_size` | passe (840 à 1790 cellules sur la seconde moitié, trois graines) |
+| `without_the_restraint_signal_the_tip_keeps_swelling` | passe |
+| `a_tip_held_by_the_relay_alone_keeps_its_size_on_a_rising_stem` | passe (jeunesse 0,74 contre 0,07 à 0,08) |
+| `a_relay_that_sustains_its_own_making…` | réécrit : le témoin est la cellule nue (0,52 contre 0,33), la référence est celle qui s'entretient (0,74 contre 0,07) ; mêmes seuils |
+
+Autres ajustements, sans seuil : dix tests de règles du juge et la comparaison de germination
+carte/juge prenaient l'ancien génome comme point de départ neutre ; ils partent maintenant de
+`checks::bare()`, écrit en clair. Les règles neuves gardent chacune leur comparaison cellule par
+cellule.
+
+La plante de référence au bilan (carte de 32768) : tige 41 × 16, 99 × 25 puis 161 × 31 aux pas
+10000, 20000 et 30000 ; racine 68 × 17 ; pointe 488, 1383 puis 1880 cellules, jeunesse 0,67
+contre 0,10. Image entière : `target/planches/Reference autonome.png`.
+
+Ce qui reste à redire au vu de l'image et des chiffres :
+
+- La tige s'évase vers le haut (20 à sa base, 31 sous la pointe) et la pointe grossit encore avec
+  la plante sur une grande carte (1383 puis 1880) : la taille de la pointe plafonne moins bien
+  qu'à 16000 cellules.
+- La racine est plus fine que la tige (17 contre 31) : silhouette en massue renversée.
+- Une graine aléatoire sur trois donne une tige naine dans un des génomes d'essai ombragés.
+
+La fontaine (`grav_skin=5`) sur la nouvelle référence, pas 30000 : à 4 du bout de la racine les
+pompes du bord descendent moins (-0,13 à -0,35 contre -0,9 à l'axe) mais aucune ne remonte ; la
+racine est plus courte et plus large (60 × 20 contre 68 × 17), la tige inchangée (152 × 31). Avec
+`pin_fair=1` en plus, la pointe de tige se perd. La circulation en fontaine n'émerge donc plus
+d'elle-même depuis que l'auxine se neutralise : le bout de racine tient moins d'auxine (6 à 15
+contre 26 à 45), et les pompes « le long du flux » pèsent moins. `grav_skin` et `pin_fair`
+restent éteints. Piste : reprendre la fontaine par la mesure du bilan d'auxine du bout de racine
+sur cette référence, avant toute règle.
