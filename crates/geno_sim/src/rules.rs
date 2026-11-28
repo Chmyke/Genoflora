@@ -103,7 +103,12 @@ pub fn interact(me: &Cell, other: &Cell, p: &Params, g: &mut Gathered) {
 /// better, so the relay sustains its own making.
 #[inline]
 pub fn ck_call(p: &Params, auxin: f32, cytokinin: f32, relay: f32) -> f32 {
-    let brakes = p.relay_frees / (p.relay_frees + relay);
+    // As a switch: the dose counts at the power `relay_steep` (1: in proportion).
+    let (frees, held) = (
+        p.relay_frees.powf(p.relay_steep),
+        relay.max(0.0).powf(p.relay_steep),
+    );
+    let brakes = frees / (frees + held);
     let half = p.ck_half * (1.0 + p.ck_brake * brakes);
     (cytokinin / (half + cytokinin)) * (p.ck_block / (p.ck_block + auxin))
 }
@@ -608,6 +613,30 @@ mod tests {
         // Auxin opposes cytokinin, and the restraint signal halves the call at `restraint_half`.
         assert!(made([5.0, 50.0, 0.0]) < 0.3 * made([0.0, 50.0, 0.0]));
         assert!((made([0.0, 50.0, 1.0]) - 0.5 * made([0.0, 50.0, 0.0])).abs() < 1e-6);
+    }
+
+    #[test]
+    fn steep_brakes_hold_until_the_cell_holds_enough_relay_then_drop() {
+        let p = Params {
+            ck_brake: 9.0,
+            relay_steep: 4.0,
+            ..Params::default()
+        };
+        let gentle = Params {
+            relay_steep: 1.0,
+            ..p
+        };
+        let (deaf, free) = (1.0 / 11.0, 0.5);
+        let call = |p: &Params, relay: f32| ck_call(p, 0.0, p.ck_half, relay * p.relay_frees);
+        // A third of the dose: the gentle brakes are a quarter lifted, the steep ones not at all.
+        assert!(call(&p, 1.0 / 3.0) < deaf * 1.02, "{}", call(&p, 1.0 / 3.0));
+        assert!(call(&gentle, 1.0 / 3.0) > deaf * 1.2);
+        // Three times the dose: the steep brakes are gone, the gentle ones still hold.
+        assert!(call(&p, 3.0) > free * 0.9, "{}", call(&p, 3.0));
+        assert!(call(&gentle, 3.0) < free * 0.65);
+        // At the dose itself both are half lifted, and with no relay both are full on.
+        assert!((call(&p, 1.0) - call(&gentle, 1.0)).abs() < 1e-6);
+        assert!((call(&p, 0.0) - deaf).abs() < 1e-6);
     }
 
     #[test]

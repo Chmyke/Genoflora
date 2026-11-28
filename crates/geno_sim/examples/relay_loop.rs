@@ -5,10 +5,12 @@
 //! The tissue is a column of round cells on a cubic grid, with a flat top or a rounded one.
 //! Prints the cut under the summit and the cuts across, like the `report` probe of the card.
 //! Usage: cargo run --release -p geno_sim --example relay_loop -- <steps> <radius> <height>
-//!        [dome=0] [start=0] [any parameter of the genome, as name=value]
+//!        [dome=0] [start=0] [within=0] [any parameter of the genome, as name=value]
 //! `radius` and `height` are in cells. `dome=1` rounds the top into a half ball of that radius.
 //! `start` is the relay concentration every cell holds at first (to see whether the outcome
-//! depends on where the loop starts from).
+//! depends on where the loop starts from). `within`, when not zero, gives that relay only to the
+//! cells closer than that to the summit: a spot switched on, to see whether it spreads, holds or
+//! dies. The last lines tell where the cells that hold enough relay lie around the axis.
 
 use geno_sim::cells::{AUXIN, RELAY};
 use geno_sim::checks::{Layer, across, under};
@@ -34,12 +36,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         light_production: 0.0,
         ..Params::default()
     };
-    let (mut dome, mut start) = (false, 0.0_f32);
+    let (mut dome, mut start, mut within) = (false, 0.0_f32, 0.0_f32);
     for arg in args.iter().skip(4) {
         let (key, value) = arg.split_once('=').ok_or("expected key=value")?;
         match key {
             "dome" => dome = value != "0",
             "start" => start = value.parse()?,
+            "within" => within = value.parse()?,
             _ => p.set(key, value)?,
         }
     }
@@ -88,19 +91,24 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         settling.step();
     }
     let mut cells = settling.snapshot()?;
+    let top = [0.0, foot + (height - 1) as f32 * pitch, 0.0];
+    let from_top =
+        |q: &[f32; 4]| ((q[0] - top[0]).powi(2) + (q[1] - top[1]).powi(2) + (q[2] - top[2]).powi(2)).sqrt();
     for i in 0..cells.count {
         cells.h[i] = [0.0; 4];
-        cells.h[i][RELAY] = start * r * r * r;
+        if within <= 0.0 || from_top(&cells.pr[i]) < within {
+            cells.h[i][RELAY] = start * r * r * r;
+        }
     }
     let mut sim = Reference::new(&p, &cells);
     for _ in 0..steps {
         sim.step();
     }
     let cells = sim.snapshot()?;
-    let top = [0.0, foot + (height - 1) as f32 * pitch, 0.0];
-    let young = (0..cells.count)
+    let on: Vec<usize> = (0..cells.count)
         .filter(|&i| cells.h[i][RELAY] / (r * r * r) > p.relay_half)
-        .count();
+        .collect();
+    let young = on.len();
     println!(
         "{} cells, radius {radius}, height {height}, {}: {young} hold enough relay to stay young",
         cells.count,
@@ -126,6 +134,16 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         spread / mean(&lit).max(1e-9),
         lit.iter().copied().fold(0.0, f32::max),
         mean(&dark)
+    );
+    // Where the cells that hold enough relay lie: how far from the axis and how deep under the
+    // summit at most, against the tissue itself. A spot is narrower than the tissue.
+    let off_axis = |i: usize| cells.pr[i][0].hypot(cells.pr[i][2]);
+    let widest = |of: &mut dyn Iterator<Item = usize>| of.map(off_axis).fold(0.0, f32::max);
+    println!(
+        "cells holding enough relay: up to {:.1} from the axis (tissue {:.1}), down to {:.1} under the summit",
+        widest(&mut on.iter().copied()),
+        widest(&mut (0..cells.count)),
+        on.iter().map(|&i| top[1] - cells.pr[i][1]).fold(0.0, f32::max)
     );
     println!("under the summit, going down");
     print_layers(&under(&cells, &p, top, 0.5 * pitch, height as usize));

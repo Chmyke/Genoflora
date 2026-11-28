@@ -90,6 +90,13 @@ pub struct Params {
     pub ck_brake: f32,
     /// Relay concentration that lifts half of those brakes.
     pub relay_frees: f32,
+    /// How sharply the relay lifts those brakes, as the exponent of the dose: 1, a little relay
+    /// lifts a little of them; higher, a cell keeps its brakes until it holds about `relay_frees`,
+    /// then drops them all, like a switch (a gene answers what binds it in pairs or more as a
+    /// threshold, not in proportion). With brakes that drop at once a cell is either off or on:
+    /// the relay holds itself where it is, and nowhere else.
+    /// PROTOTYPE (2026-11-28), 1 in the default genome.
+    pub relay_steep: f32,
     /// Relay a cell makes per step, per unit of its volume, when cytokinin calls at its fullest
     /// (cytokinin does not keep a shoot cell young by itself: it switches on a protein, WUS, that
     /// passes from cell to cell and does).
@@ -195,6 +202,7 @@ impl Params {
             "ck_block" => &mut self.ck_block,
             "ck_brake" => &mut self.ck_brake,
             "relay_frees" => &mut self.relay_frees,
+            "relay_steep" => &mut self.relay_steep,
             "relay_made" => &mut self.relay_made,
             "relay_diffusion" => &mut self.relay_diffusion,
             "relay_decay" => &mut self.relay_decay,
@@ -263,6 +271,7 @@ impl Default for Params {
             ck_block: 1.0,
             ck_brake: 0.0,
             relay_frees: 1.0,
+            relay_steep: 1.0,
             relay_made: 0.02,
             relay_diffusion: 0.02,
             relay_decay: 0.01,

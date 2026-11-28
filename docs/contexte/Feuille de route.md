@@ -1270,3 +1270,36 @@ Lecture :
 
 Conclusion : rendre la pointe autonome et distinguer le centre du flanc sont un seul et même
 chantier. La cause à ajouter se choisit avec Mickaël.
+
+Décision de Mickaël (2026-11-28) : A1, le relais en interrupteur. Une cellule garde ses freins sur
+la cytokinine tant qu'elle tient peu de relais, puis les lâche d'un coup (un gène répond en seuil
+à ce qui s'y fixe à plusieurs). Gène `relay_steep` (exposant de la dose, 1 : comme avant), né dans
+le juge avec son test (`steep_brakes_hold_until_the_cell_holds_enough_relay_then_drop`), recopié
+dans `step.wgsl`, comparé cellule par cellule (`steep_brakes_drop_like_on_the_judge`). À 1 dans le
+génome par défaut : rien ne change tant qu'on ne l'allume pas. Le banc `relay_loop` sait allumer un
+point au sommet (`within=`) et dit jusqu'où s'étend la zone allumée ; la sonde `report` sait
+partir d'une graine qui tient déjà du relais (`seed_relay=`).
+
+Sur le banc figé (`relay_steep=4 relay_made=0.1 youth_half=10`, dôme) :
+
+| Question | Mesure | Réponse |
+|---|---|---|
+| Deux états stables ? | `ck_brake=30` : départ à 0, relais 0,7 et aucune cellule jeune ; départ à 5, relais 5 et 1176 jeunes | oui, pour la première fois |
+| Un point allumé au sommet tient-il ? | frein lourd (24 à 30) : il s'éteint ; frein léger (12 à 16) sans retenue : il envahit toute la peau éclairée | il existe un régime entre les deux |
+| La retenue borne-t-elle la zone ? | `ck_brake=16 restraint_made=0.3` : la zone suit la largeur (13, 19, 22 de l'axe pour un tissu de 15, 21, 28), seule sa profondeur baisse | non dans ce réglage |
+| Et plus forte ? | `ck_brake=12 restraint_made=0.6` : 14 de l'axe pour un tissu de 21, 13 pour un tissu de 28 | oui : première zone plus étroite que le tissu, mais fenêtre étroite (éteinte à 1, partout à 0,3) |
+
+Sur la carte (`youth_half=10 relay_steep=4`, 42 essais, `ck_brake` 8 à 24, retenue 0,1 à 0,6, graine
+éteinte ou née allumée) : aucune tige. Soit rien ne naît, soit la boule (40 × 30). Deux raisons
+mesurées ou lues dans les règles :
+
+- Un interrupteur éteint reste éteint : la graine part sans relais, sous terre, à 0,15 de lumière.
+  Née allumée, elle s'éteint quand même : la jeune pousse est toute en peau, donc très retenue.
+- Les freins sur la cytokinine freinent aussi la croissance (la même lecture sert aux deux) : à
+  frein lourd la graine reste à 4 cellules. La naissance dépendait de cette poussée.
+
+Lecture : l'interrupteur donne bien ce qui manquait à la boucle (deux états, et une zone bornée
+sur le banc), mais la naissance de la pointe sous terre reste sans cause. Dans le réel, la pousse
+monte dans le noir par allongement, sur ses réserves, pointe en sommeil, et la lumière la réveille
+à la sortie. À décider avec Mickaël avant toute règle. `burn` par défaut et la fontaine attendent
+toujours la pointe autonome : non commencés.

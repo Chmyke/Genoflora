@@ -14,8 +14,9 @@
 //! focus (size, height, distance to the axis), mean youth of the young and of the other cells
 //! in the air.
 //! Usage: cargo run --release -p geno_gpu --example report -- <steps> <snapshots>
-//!        [capacity=16384] [profile=0] [any parameter of the genome, as name=value]
+//!        [capacity=16384] [profile=0] [seed_relay=0] [any parameter of the genome, as name=value]
 //! `profile=1` prints the centre-to-edge profile at every snapshot, not only at the last.
+//! `seed_relay` is the relay the seed cell holds at first (an embryo already carries its tip).
 
 use geno_gpu::{Adapter, GpuSim};
 use geno_sim::checks::{
@@ -30,15 +31,19 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut p = Params::default();
     let mut capacity = 1 << 14;
     let mut every_profile = false;
+    let mut seed_relay = 0.0_f32;
     for arg in args.iter().skip(3) {
         let (key, value) = arg.split_once('=').ok_or("expected key=value")?;
         match key {
             "capacity" => capacity = value.parse()?,
             "profile" => every_profile = value != "0",
+            "seed_relay" => seed_relay = value.parse()?,
             _ => p.set(key, value)?,
         }
     }
-    let mut sim = GpuSim::new(&p, &Cells::seed(&p, capacity, 1.0), Adapter::Hardware)?;
+    let mut seed = Cells::seed(&p, capacity, 1.0);
+    seed.h[0][geno_sim::cells::RELAY] = seed_relay;
+    let mut sim = GpuSim::new(&p, &seed, Adapter::Hardware)?;
     println!(
         "step cells air height width root_depth root_width foci biggest top_size top_height top_off_axis youth_young youth_other"
     );

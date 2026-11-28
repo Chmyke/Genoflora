@@ -84,7 +84,7 @@ pub struct GpuSim {
 }
 
 /// Size of the uniform block: 54 four-byte fields.
-const PARAMS_BYTES: usize = 232;
+const PARAMS_BYTES: usize = 236;
 /// Bytes of one cell's hormones.
 const HORMONE_BYTES: usize = 16;
 
@@ -162,6 +162,7 @@ fn params_bytes(p: &Params, grid: &Grid, capacity: usize) -> Vec<u8> {
         f(p.grav_skin),
         f(p.burn),
         f(p.burn_half),
+        f(p.relay_steep),
     ]
     .concat()
 }

@@ -93,7 +93,9 @@ fn step(@builtin(global_invocation_id) g: vec3<u32>) {
     let cc = hi.y / vi;
     let cw = hi.w / vi;
     // The relay a cell holds lifts its brakes on cytokinin (mirrors rules::ck_call).
-    let ck_heard = P.ck_half * (1.0 + P.ck_brake * (P.relay_frees / (P.relay_frees + cw)));
+    // As a switch: the dose counts at the power `relay_steep`.
+    let frees = pow(P.relay_frees, P.relay_steep);
+    let ck_heard = P.ck_half * (1.0 + P.ck_brake * (frees / (frees + pow(max(cw, 0.0), P.relay_steep))));
     let ck_push = (cc / (ck_heard + cc)) * (P.ck_block / (P.ck_block + ca));
     let drive = ca / (P.half_sat + ca) + ck_push;
     // Soil: solid friction on the move, and push-back on walls pressing on it (mirrors finish).
