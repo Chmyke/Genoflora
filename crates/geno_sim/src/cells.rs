@@ -55,16 +55,19 @@ impl Cells {
 
     /// A single round cell of radius `p.r_div` at the origin: the starting point of a plant.
     /// Its growth direction is drawn from the run's seed, so it is aligned with nothing in
-    /// particular, its auxin pumps are spread evenly (no polarity), and it is young.
+    /// particular, its auxin pumps are spread evenly (no polarity), and it is young. It holds
+    /// the reserve of the genome (`seed_reserve`).
     pub fn seed(p: &crate::Params, capacity: usize, hormone: f32) -> Self {
         let mut cells = Self::empty(capacity.max(1));
         cells.count = 1;
         let a = crate::hash::axis(p.seed, 0, u32::MAX);
+        let mut shape = sphere(p.r_div, a);
+        shape[crate::shape::RESERVE] = p.seed_reserve * p.r_div * p.r_div * p.r_div;
         cells.set(
             0,
             Cell {
                 pr: [0.0, 0.0, 0.0, p.r_div],
-                shape: sphere(p.r_div, a),
+                shape,
                 h: [hormone, 0.0, 0.0, 0.0],
                 pin: [0.0; 4],
                 youth: 1.0,

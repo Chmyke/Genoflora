@@ -314,6 +314,26 @@ fn steep_brakes_drop_like_on_the_judge() -> Result<(), EngineError> {
     })
 }
 
+// Cells that live on the seed reserve: same growth, youth and sharing on the card as on the judge.
+#[test]
+fn cells_live_on_the_seed_reserve_like_on_the_judge() -> Result<(), EngineError> {
+    on_each_adapter(|adapter| {
+        let p = Params {
+            youth_half: 10.0,
+            ..stretching()
+        };
+        let mut start = lattice(500, 4096, &p);
+        for i in 0..start.count {
+            start.shape[i][geno_sim::shape::RESERVE] = 0.01 * (i % 300) as f32;
+        }
+        let mut gpu = GpuSim::new(&p, &start, adapter)?;
+        let gap = gap_to_judge(&mut gpu, &p, &start, exact_steps(adapter))?;
+        assert_eq!(gap.counts.0, gap.counts.1, "{adapter:?} {gap:?}");
+        assert!(gap.position <= 1e-3 && gap.mass <= 1e-4, "{adapter:?} {gap:?}");
+        Ok(())
+    })
+}
+
 // Cells that stretch faster in the dark: same shapes on the card as on the judge. The test tissue
 // straddles the soil surface, so some of its cells are lit and others not.
 #[test]

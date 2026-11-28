@@ -143,6 +143,15 @@ pub struct Params {
     /// while auxin is scarce (`ck_half`, `ck_block`): the two hormones swap roles between the
     /// root tip and the shoot tip.
     pub youth_half: f32,
+    /// Reserve the seed cell starts with, as a concentration (0: none). A seed is an embryo packed
+    /// with food: its cells live on it before any signal can tell them apart. Nothing makes it
+    /// again, and a division shares it, so each round of growth halves what a cell holds: the
+    /// embryo is young all over for about as many rounds as `seed_reserve` holds doublings of
+    /// `reserve_half`, then its cells fall back on their hormones.
+    /// PROTOTYPE (2026-11-28), off in the default genome.
+    pub seed_reserve: f32,
+    /// Reserve concentration that keeps a cell half young and makes it grow at half its pace.
+    pub reserve_half: f32,
     /// Longest half-length of a cell, in units of `r_div`: a cell that reaches it divides.
     pub max_half_length: f32,
     /// How fast the growth direction of a cell turns toward the line of the auxin flow through it,
@@ -224,6 +233,8 @@ impl Params {
             "squeeze_hold" => &mut self.squeeze_hold,
             "youth_rate" => &mut self.youth_rate,
             "youth_half" => &mut self.youth_half,
+            "seed_reserve" => &mut self.seed_reserve,
+            "reserve_half" => &mut self.reserve_half,
             "max_half_length" => &mut self.max_half_length,
             "align" => &mut self.align,
             "surface" => &mut self.surface,
@@ -297,6 +308,8 @@ impl Default for Params {
             squeeze_hold: 1.0,
             youth_rate: 0.01,
             youth_half: 3.0,
+            seed_reserve: 0.0,
+            reserve_half: 1.0,
             max_half_length: 1.0,
             align: 0.0,
             divide_every: 1,

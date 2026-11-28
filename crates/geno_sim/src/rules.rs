@@ -3,7 +3,7 @@
 use crate::cells::{Cell, Cells};
 use crate::hash::axis;
 use crate::params::{INV_CBRT2, LENGTH_MARGIN, Params, YOUNG};
-use crate::shape::{HALF, dir, extent, grow_along, grow_even, stretched, with_dir};
+use crate::shape::{HALF, RESERVE, dir, extent, grow_along, grow_even, stretched, with_dir};
 use crate::soil;
 
 /// What a cell gathers from its neighbours during one step.
@@ -168,7 +168,11 @@ pub fn finish(me: &Cell, g: &Gathered, p: &Params) -> Cell {
     // auxin is scarce.
     let (ca, cc, cw) = (hi[0] / volume, hi[1] / volume, hi[3] / volume);
     let ck_push = ck_call(p, ca, cc, cw);
-    let drive = ca / (p.half_sat + ca) + ck_push;
+    // The seed reserve a cell still holds feeds its growth and keeps it young, whatever its
+    // hormones say: an embryo lives on its food before any signal can tell its cells apart.
+    let cr = s[RESERVE] / volume;
+    let fed = cr / (p.reserve_half + cr);
+    let drive = ca / (p.half_sat + ca) + ck_push + fed;
     // The soil holds the cell and pushes back on it, but only through the walls that press on soil
     // rather than on other cells: a cell surrounded evenly touches no soil, a lone cell or the tip
     // of a column does. Held everywhere, the cells inside a root could not make room for their
@@ -216,7 +220,7 @@ pub fn finish(me: &Cell, g: &Gathered, p: &Params) -> Cell {
     pin[3] = lit;
     // A cell stays young where auxin gathers (root tip), or where cytokinin gathers while auxin
     // is scarce (shoot tip); it matures elsewhere, and turns young again if they come back.
-    let calls = (ca / (p.youth_half + ca) + told).min(1.0);
+    let calls = (ca / (p.youth_half + ca) + told + fed).min(1.0);
     let youth = me.youth + p.youth_rate * (calls - me.youth);
     Cell {
         pr: [
@@ -283,7 +287,8 @@ pub fn divide(cells: &mut Cells, p: &Params, epoch: u32) {
             let inv = 1.0 / dot(&v, &v).max(1e-24).sqrt();
             let d = v.map(|c| c * inv);
             let o = d.map(|c| c * (0.5 * extent(&s, &d)));
-            let shape = grow_along(&s, &d, -0.5);
+            let mut shape = grow_along(&s, &d, -0.5);
+            shape[RESERVE] = 0.5 * s[RESERVE];
             let r = m[3] * INV_CBRT2;
             let h = cells.h[i].map(|v| v * 0.5);
             let pin = cells.pin[i];
@@ -499,6 +504,43 @@ mod tests {
         assert!((burnt(10.0) - 0.5 * 0.01 * 10.0).abs() < 1e-5, "{}", burnt(10.0));
         assert!(burnt(0.1) < 0.02 * 0.01 * 0.1, "{}", burnt(0.1));
         assert!(burnt(1000.0) > 0.98 * 0.01 * 1000.0, "{}", burnt(1000.0));
+    }
+
+    #[test]
+    fn a_cell_that_holds_seed_reserve_grows_and_stays_young_without_any_hormone() {
+        let p = Params {
+            youth_half: 10.0,
+            ..Params::default()
+        };
+        let with = |reserve: f32| {
+            let mut c = cell([0.0, p.surface - 20.0, 0.0], 0.8, [0.0, 0.0]);
+            c.shape[RESERVE] = reserve * 0.8_f32.powi(3);
+            c.youth = 0.5;
+            finish(&c, &Gathered::default(), &p)
+        };
+        // No reserve, no hormone, in the dark: the cell neither grows nor stays young.
+        let (bare, fed) = (with(0.0), with(p.reserve_half));
+        assert_eq!(bare.pr[3], 0.8);
+        assert!(bare.youth < 0.5);
+        // At `reserve_half` it is called half young and grows; packed with reserve, fully.
+        assert_eq!(fed.youth, 0.5);
+        assert!(fed.pr[3] > 0.8);
+        assert!(with(1000.0).youth > 0.5 && with(1000.0).pr[3] > fed.pr[3]);
+        // Growth neither makes nor uses up the reserve: only division shares it.
+        assert_eq!(fed.shape[RESERVE], p.reserve_half * 0.8_f32.powi(3));
+    }
+
+    #[test]
+    fn a_division_shares_the_seed_reserve_between_the_two_daughters() {
+        let p = Params {
+            seed_reserve: 8.0,
+            ..Params::default()
+        };
+        let mut cells = Cells::seed(&p, 4, 1.0);
+        assert_eq!(cells.shape[0][RESERVE], 8.0);
+        divide(&mut cells, &p, 0);
+        assert_eq!(cells.count, 2);
+        assert_eq!((cells.shape[0][RESERVE], cells.shape[1][RESERVE]), (4.0, 4.0));
     }
 
     #[test]

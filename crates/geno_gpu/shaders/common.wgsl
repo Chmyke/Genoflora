@@ -15,6 +15,7 @@ struct Params {
     relay_made: f32, relay_diffusion: f32, relay_decay: f32, relay_half: f32,
     ck_brake: f32, relay_frees: f32, pin_fair: f32, grav_skin: f32,
     burn: f32, burn_half: f32, relay_steep: f32, dark_stretch: f32,
+    reserve_half: f32,
 }
 struct State { count: u32, epoch: u32, pad0: u32, pad1: u32 }
 // h = hormone amounts (auxin, cytokinin, restraint signal, relay). 32 bytes with its padding.
@@ -23,7 +24,8 @@ struct Tagged { h: vec4<f32>, id: u32 }
 @group(0) @binding(0) var<uniform> P: Params;
 
 // Cell shape, mirrors geno_sim::shape (same 48 bytes): the ellipsoid x^T N x = 1 and the growth
-// direction. a = (n00, n11, n22, n01), b = (n02, n12, dir x, dir y), c = (dir z, half-length, -, -).
+// direction. a = (n00, n11, n22, n01), b = (n02, n12, dir x, dir y), c = (dir z, half-length, seed
+// reserve, -).
 struct Shape { a: vec4<f32>, b: vec4<f32>, c: vec4<f32> }
 
 fn sh_dir(s: Shape) -> vec3<f32> {

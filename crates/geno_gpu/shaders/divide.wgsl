@@ -61,7 +61,9 @@ fn apply(@builtin(global_invocation_id) g: vec3<u32>) {
     let v = stretched(s, axis(i, S.epoch));
     let d = v * (1.0 / sqrt(max(dot(v, v), 1e-24)));
     let o = d * (0.5 * extent(s, d));
-    let daughter = grow_along(s, d, -0.5);
+    var daughter = grow_along(s, d, -0.5);
+    // The two daughters share the seed reserve.
+    daughter.c.z = 0.5 * s.c.z;
     let r = m.w * P.inv_cbrt2;
     let h = hh[i] * 0.5;
     pos[i] = vec4<f32>(m.xyz - o, r);

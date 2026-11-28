@@ -1343,3 +1343,81 @@ maturation ne commence qu'ensuite. Ici la graine est une cellule seule qui mûri
 À décider avec Mickaël. État du code : `relay_steep` et `dark_stretch` dans le juge et sur la
 carte, éteints ; l'expérience des freins sur le relais seul est retirée. `burn` par défaut et la
 fontaine : toujours non commencés, ils attendent la pointe autonome.
+
+### La pointe de tige tient seule : graine née sur sa réserve, relais en interrupteur (2026-11-28)
+
+Décision de Mickaël : l'embryon jeune. Règle : la graine part avec une réserve (`seed_reserve`,
+une concentration) ; la réserve qu'une cellule tient nourrit sa croissance et la garde jeune, quoi
+que disent ses hormones (`reserve_half` : dose à mi-effet) ; rien ne la refabrique et une division
+la partage, donc chaque tour de croissance divise par deux ce qu'une cellule en tient. L'embryon
+est jeune tout entier pendant quelques tours, puis ses cellules retombent sur leurs hormones.
+Née dans le juge avec ses tests (`a_cell_that_holds_seed_reserve_grows_and_stays_young_without_any_hormone`,
+`a_division_shares_the_seed_reserve_between_the_two_daughters`), recopiée dans `step.wgsl` et
+`divide.wgsl`, comparée cellule par cellule (`cells_live_on_the_seed_reserve_like_on_the_judge`).
+Éteinte dans le génome par défaut (0). La réserve voyage dans une case libre de la forme de la
+cellule (`shape::RESERVE`) : logement provisoire, à lui donner sa place si la règle est gardée.
+
+Sur la carte, génome étiré, `youth_half=10`, `seed_reserve=64` :
+
+- Sans interrupteur : la pousse naît à tous les coups (18 à 25 de haut au pas 6000), fine
+  (42 × 13), puis s'arrête : sa pointe retombe sur le seuil (jeunesse 0,50 contre 0,45).
+- Avec l'interrupteur, recherche de 150 génomes : 12 pointes vivantes, et cette fois de tailles
+  intermédiaires (de 15 à 4800 cellules), plus du tout ou rien.
+
+Génome retenu (`relay_steep=4 ck_brake=15 relay_frees=2 relay_made=0.15 relay_half=2
+relay_diffusion=0.005 restraint_made=0.1 restraint_decay=0.01`), bilan sur une carte de 32768 :
+
+| Pas | Cellules | Tige, hauteur × largeur | Pointe jeune | Jeunesse des jeunes / des autres |
+|---|---|---|---|---|
+| 12000 | 8185 | 56 × 22 | 1176 | 0,67 / 0,16 |
+| 18000 | 19400 | 92 × 28 | 1387 | 0,67 / 0,12 |
+| 24000 | 32768 | 128 × 31 | 1288 | 0,67 / 0,11 |
+
+La pointe est un lieu (relais 6 à quatre couches du sommet, 0,03 à mi-hauteur), elle ne vit plus
+sur le seuil, et sa taille plafonne pendant que la plante quadruple. L'auxine n'y est pour rien
+(0,12 dans la pointe, soit 0,01 d'appel). À l'image entière : une colonne droite à sommet arrondi,
+sans bulbe (`target/planches/Pointe autonome essai.png`). Trois graines aléatoires donnent la
+même plante. Contrôle d'émergence : `a_tip_held_by_the_relay_alone_keeps_its_size_on_a_rising_stem`.
+
+Autour de ce génome, un réglage à la fois (pas 24000) : la taille de la pointe répond en douceur,
+puis la pointe se perd.
+
+| Réglage | Pointe | Tige |
+|---|---|---|
+| retenue 0,05 / 0,1 / 0,2 | 2200 / 382 à 700 / perdue | 63 × 30 (pas 12000) / 97 × 31 / 19 × 12 |
+| `relay_made` 0,12 / 0,15 / 0,18 | perdue / 382 à 700 / 2708 | |
+| `ck_brake` 12 / 15 / 18 | 1495 / 382 à 700 / perdue | 85 × 34 / 97 × 31 / 24 × 14 |
+| `seed_reserve` 16 / 64 / 256 | 788 / 382 / 288 | 73 × 18 / 97 × 31 / 98 × 29 |
+| `relay_steep` 3 / 4 / 6 | 12, sur le seuil / 382 à 700 / 3065 | |
+
+Limites, dites nettement :
+
+- La fenêtre reste étroite : 20 % de plus ou de moins sur la retenue, le relais ou le frein, et la
+  pointe se perd ou triple. Une pointe perdue ne revient pas (l'interrupteur éteint reste éteint).
+- La tige est plus large que la référence (31 contre 17,5), à élancement égal (4,1 contre 4,2).
+  Avec moins de réserve (`seed_reserve=16`) elle retrouve 73 × 18 : la largeur vient pour une
+  part de la taille de l'embryon.
+- La largeur monte encore doucement (22, 28, 31). La racine est plus épaisse que celle de la
+  référence (74 × 27 contre 51 × 17).
+- `dark_stretch` n'a pas servi : la plante retenue naît sans lui. Il reste dans le code, éteint.
+- Le génome par défaut n'a pas changé : la plante autonome est un génome d'essai. En faire la
+  référence est une décision de Mickaël (elle remplacerait `youth_half=3`, la béquille).
+
+Suite : `burn=0.01` et les contrôles d'émergence, à remesurer sur ce génome ; puis la fontaine.
+
+Première mesure de la suite, sur le génome autonome (pas 30000, carte de 16384) :
+
+| `burn` | Tige | Racine | Pointe |
+|---|---|---|---|
+| 0 (pas 20000) | 93 × 30 | 50 × 23 | 694 |
+| 0,005 | 121 × 30 | 54 × 18 | 346 |
+| 0,01 | 126 × 30 | 48 × 17 | 496 |
+| 0,02 | 123 × 31 | 43 × 14 | 601 |
+| 0,01 avec `grav_skin=5` | 126 × 31 | 47 × 18 | 602 |
+
+L'auxine qui se neutralise ne tue plus la tige, même à 0,02, la dose qui ne laissait « aucune
+tige » sur le génome de référence : la pointe ne vit plus sur l'auxine, ce que le diagnostic
+annonçait. La racine s'affine comme avant (23 puis 17 puis 14 de large), la tige ne change pas.
+Avec une petite réserve (`seed_reserve=16`) et `burn=0.01`, en revanche, la pointe se perd.
+Allumer `burn` par défaut n'a de sens que si le génome autonome devient la référence : sur le
+génome par défaut actuel, les cinq contrôles tomberaient toujours. À décider avec Mickaël.

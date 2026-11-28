@@ -97,7 +97,10 @@ fn step(@builtin(global_invocation_id) g: vec3<u32>) {
     let frees = pow(P.relay_frees, P.relay_steep);
     let ck_heard = P.ck_half * (1.0 + P.ck_brake * (frees / (frees + pow(max(cw, 0.0), P.relay_steep))));
     let ck_push = (cc / (ck_heard + cc)) * (P.ck_block / (P.ck_block + ca));
-    let drive = ca / (P.half_sat + ca) + ck_push;
+    // The seed reserve feeds growth and keeps young (mirrors finish).
+    let cr = si.c.z / vi;
+    let fed = cr / (P.reserve_half + cr);
+    let drive = ca / (P.half_sat + ca) + ck_push + fed;
     // Soil: solid friction on the move, and push-back on walls pressing on it (mirrors finish).
     let soil = soil_share(pi.xyz);
     var exposed = 1.0;
@@ -141,6 +144,6 @@ fn step(@builtin(global_invocation_id) g: vec3<u32>) {
     // w keeps the light received, for display only.
     pin_out[i] = vec4<f32>(n * keep, lit);
     // Youth: toward what the auxin calls for (mirrors finish).
-    let calls = min(ca / (P.youth_half + ca) + told, 1.0);
+    let calls = min(ca / (P.youth_half + ca) + told + fed, 1.0);
     youth_out[i] = youth[i] + P.youth_rate * (calls - youth[i]);
 }

@@ -349,3 +349,77 @@ fn a_relay_that_sustains_its_own_making_sets_a_young_tip_apart_from_the_stem() -
     assert!(sustained.0 > 0.35 && sustained.1 > 8.0, "{sustained:?}");
     Ok(())
 }
+
+/// A genome whose shoot tip owes nothing to auxin (`youth_half` far above what a stem holds): the
+/// seed is born on its reserve, the relay answers as a switch, and cells stretch.
+fn autonomous() -> Params {
+    Params {
+        youth_half: 10.0,
+        seed_reserve: 64.0,
+        relay_steep: 4.0,
+        ck_brake: 15.0,
+        relay_frees: 2.0,
+        relay_made: 0.15,
+        relay_half: 2.0,
+        relay_diffusion: 0.005,
+        restraint_made: 0.1,
+        restraint_decay: 0.01,
+        elong: 0.002,
+        e_half: 0.2,
+        e_block: 1.0,
+        max_half_length: 2.25,
+        align: 10.0,
+        ..Params::default()
+    }
+}
+
+// Nothing tells a cell of the stem that it sits at the tip, and auxin no longer keeps it young.
+// Until 2026-11-28 the tip lived on the dividing threshold and auxin, richer in the core than on
+// the flank, picked who divided. Here three local causes do the work: a seed that lives on its
+// reserve for its first rounds (an embryo is young all over), a relay whose brakes drop at once
+// (a cell is either on or off), and the restraint signal of the skin. Measured, three seeds: a
+// tip that grows to 900 to 1500 cells then stays there (1200 to 1400 from 8000 to 32000 cells on
+// a larger card), youth 0.75 four layers under the summit against 0.08 at mid-height, stem 85 to
+// 98 high for 26 to 28 wide, straight-sided.
+#[test]
+fn a_tip_held_by_the_relay_alone_keeps_its_size_on_a_rising_stem() -> Result<(), EngineError> {
+    const NEAR_THE_SUMMIT: f32 = 4.0;
+    for seed in [20_261_124, 7, 12_345] {
+        let p = Params { seed, ..autonomous() };
+        let mut sizes = Vec::new();
+        let grown = grow_watched(&p, 1000, |cells| {
+            let found = foci(cells, &p, |q| geno_sim::soil::share(&p, &q[..3]) < 0.5);
+            let biggest = found.first().map_or(0, |f| f.cells);
+            if biggest >= 10 || !sizes.is_empty() {
+                sizes.push(biggest);
+            }
+        })?;
+        let Some(cells) = grown else {
+            return Ok(());
+        };
+        let (_, height, spread) = aerial(&cells, &p);
+        let width = 2.0 * spread;
+        let (tip, stem) = (slab(&cells, &p, NEAR_THE_SUMMIT), slab(&cells, &p, 0.5 * height));
+        eprintln!(
+            "seed {seed}: stem {height} x {width}, tip sizes {sizes:?}, youth {} against {}",
+            tip.0, stem.0
+        );
+        // A place: clearly young near the summit, clearly mature at mid-height.
+        assert!(
+            tip.0 > 0.6 && stem.0 < 0.3,
+            "seed {seed}: youth {} against {}",
+            tip.0,
+            stem.0
+        );
+        // That holds its size once set up, and never empties.
+        let settled = &sizes[sizes.len() / 2..];
+        let (low, high) = (
+            settled.iter().copied().min().unwrap_or(0),
+            settled.iter().copied().max().unwrap_or(0),
+        );
+        assert!(low >= 100 && high <= 4 * low, "seed {seed}: {settled:?}");
+        // On a stem, not a ball.
+        assert!(height > 2.5 * width, "seed {seed}: {height} x {width}");
+    }
+    Ok(())
+}

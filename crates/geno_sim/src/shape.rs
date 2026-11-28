@@ -6,8 +6,11 @@
 //! growth and division, plus the direction in which the wall lets the cell grow.
 //!
 //! Layout (12 floats, the GPU reads the same bytes as three vec4):
-//! `[n00, n11, n22, n01, n02, n12, dir x, dir y, dir z, half-length, 0, 0]`.
+//! `[n00, n11, n22, n01, n02, n12, dir x, dir y, dir z, half-length, reserve, 0]`.
 //! The half-length is cached: it is the distance from the centre to the farthest point.
+//! The reserve is not shape: it is the amount of seed reserve the cell body still holds, and it
+//! rides here because these floats already follow the cell through growth and division
+//! (PROTOTYPE, 2026-11-28: to be given a home of its own if the rule is kept).
 
 pub type Shape = [f32; 12];
 
@@ -15,6 +18,8 @@ pub type Shape = [f32; 12];
 pub const DIR: usize = 6;
 /// Index of the cached half-length in a shape.
 pub const HALF: usize = 9;
+/// Index of the seed reserve the cell holds (an amount, shared at division).
+pub const RESERVE: usize = 10;
 
 fn dot(a: &[f32], b: &[f32]) -> f32 {
     a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
