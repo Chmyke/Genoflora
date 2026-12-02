@@ -1544,3 +1544,39 @@ Ce qui manque pour des feuilles sur la plante : que les taches naissent près du
 pousse sans tuer sa pointe. Sur le banc, les taches vident le centre de son auxine, ce qui
 laisse la pointe vivre ; sur la carte, la jeune pousse n'a pas encore de motif et sa peau uniforme
 bloque la cytokinine. Décision à prendre avec Mickaël.
+
+Décision de Mickaël (2026-12-02) : A1, mesurer la jeune pousse avant toute règle. Réglages des
+taches (`grav_skin=5 pin_fair=1 polar=0.3 pin_switch=10`), relevés tous les 1000 pas :
+
+- La référence et l'essai traversent la même crise au pas 4000, quand le sommet sort à peine de
+  terre (lumière 0,5) : la pointe de référence tombe à 20 cellules puis repart, celle de l'essai
+  tombe à 2 et ne repart pas.
+- Cause, mesurée : au pas 4000 une tache d'auxine se pose sur le sommet même (1,58 contre 0,16 en
+  référence, la sonde la place à 0 sous le sommet). Elle y coupe l'appel de la cytokinine :
+  fabrication du relais 0,05 contre 0,26, relais 1,1 contre 2,7. Le sommet est la cellule la plus
+  éclairée, donc celle qui fabrique le plus d'auxine (`light_production`), et les pompes « vers la
+  voisine riche » y convergent.
+
+Vérification de la cause, en rendant la fabrication d'auxine moins liée à la lumière (pas 20000,
+aucun autre changement, `ck_block=1`) :
+
+| Auxine faite | Plante | Taches à moins de 30 du sommet |
+|---|---|---|
+| lumière 0,03, partout 0,001 (référence) | pointe perdue, 34 × 20 | 6 |
+| lumière 0, partout 0,003 | tige 75 × 29, pointe 2305 (pas 15000) | 12, sur le flanc (7 à 28 sous le sommet) |
+| lumière 0, partout 0,01 | pointe perdue | 4 |
+| lumière 0,01, partout 0,003 | tige 93 × 24, pointe 984, jeunesse 0,68 contre 0,12 | 11, de 2 à 28 sous le sommet, à 4 à 20 l'une de l'autre |
+
+Avec la dernière, la silhouette est celle de la référence (99 × 25 au même pas) et la pointe vit
+malgré la lecture équitable. À l'image (`sorties/planches/feuilles_auxine.png` et `_jeunesse.png`,
+non versionnées) : sommet jeune net, colonne droite. Les taches sont des cellules isolées, pas
+des plages ; une seule, une dizaine de cellules sous le sommet, porte un petit groupe de cellules
+jeunes, et un départ jeune sort du flanc au collet. Rien ne pousse encore hors du flanc près de la
+pointe.
+
+Lecture : la pointe et les feuilles ne se gênent plus dès que l'auxine n'est plus surtout faite au
+sommet. Dans le réel, l'auxine de la pousse vient surtout des jeunes organes, pas de la lumière
+reçue par la pointe ; la règle « la lumière fait l'auxine » met donc la source au mauvais endroit
+pour les feuilles. Deux décisions pour Mickaël : la part de l'auxine faite par la lumière, et la
+cause suivante (une tache doit faire sortir un organe : aujourd'hui l'auxine ne garde jeune qu'à la
+dose d'un bout de racine, `youth_half=10`).
