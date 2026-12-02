@@ -36,6 +36,7 @@ pub fn bare() -> Params {
         young_production: 0.0,
         auxin_lifts: 0.0,
         pin_rate: 0.01,
+        pin_hold: 0.0,
         statolith_half: 0.0,
         seed_polarity: 0.0,
         ..Params::default()
@@ -418,6 +419,127 @@ pub fn pumps_across(
     out
 }
 
+/// The auxin budget of one band of an organ over one step, as amounts: what it holds, makes and
+/// loses, and what crosses its upper boundary each way.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Band {
+    pub cells: usize,
+    /// Auxin held, and the volume holding it.
+    pub held: f32,
+    pub volume: f32,
+    /// Made, lost by plain decay, broken down by what auxin switches on.
+    pub made: f32,
+    pub decayed: f32,
+    pub burnt: f32,
+    /// Across the upper boundary of the band: pumped down into it, pumped back up out of it, and
+    /// what diffusion carries up out of it on balance.
+    pub pumped_down: f32,
+    pub pumped_up: f32,
+    pub diffused_up: f32,
+    /// How polarised its pumps are (mean length of the polarity, 1: all on one side of the cell)
+    /// and how far they point down on average (1: all straight along gravity).
+    pub polarised: f32,
+    pub pumps_down: f32,
+}
+
+/// The auxin budget of an organ in bands `thick` thick, counted from its lower end `tip` going up
+/// (against gravity): band 0 holds the tip. Cells higher than the last band are left out of the
+/// bands but still exchange with them. Whatever enters a band and neither leaves nor is lost
+/// there piles up in it: the budget tells whether a tip is fed, leaks or burns what it gets.
+pub fn budget(c: &Cells, p: &Params, tip: [f32; 3], thick: f32, bands: usize) -> Vec<Band> {
+    let band_of = |q: &[f32; 4]| -> usize {
+        let height = -(0..3).map(|k| (q[k] - tip[k]) * p.gravity[k]).sum::<f32>();
+        ((height / thick).max(0.0) as usize).min(bands)
+    };
+    let place: Vec<usize> = c.alive().iter().map(band_of).collect();
+    // One more band than asked, for the cells above: it is dropped at the end.
+    let mut out = vec![Band::default(); bands + 1];
+    for i in (0..c.count).filter(|&i| place[i] < bands) {
+        let me = c.get(i);
+        let volume = me.pr[3] * me.pr[3] * me.pr[3];
+        let mut all = crate::rules::Gathered::default();
+        for j in (0..c.count).filter(|&j| j != i) {
+            let other = c.get(j);
+            let mut g = crate::rules::Gathered::default();
+            crate::rules::interact(&me, &other, p, &mut g);
+            if g.neighbours == 0.0 {
+                continue;
+            }
+            all.cover += g.cover;
+            // Each pair is read once, from its lower cell: what that cell sends up and receives.
+            if place[j] <= place[i] {
+                continue;
+            }
+            let sent = p.polar * me.h[0] * g.facing / crate::rules::shared(&me, p);
+            let received = p.polar * g.pumped + sent;
+            for band in &mut out[place[i]..place[j]] {
+                band.pumped_up += sent;
+                band.pumped_down += received;
+                band.diffused_up -= p.diffusion * g.spread[0];
+            }
+        }
+        let lit = crate::soil::shaded(p, crate::soil::light(p, &me.pr), all.cover);
+        let [made, decayed, burnt] = crate::rules::turnover(&me, lit, p);
+        let band = &mut out[place[i]];
+        band.cells += 1;
+        band.held += me.h[0];
+        band.volume += volume;
+        band.made += made;
+        band.decayed += decayed;
+        band.burnt += burnt;
+        band.polarised += me.pin[..3].iter().map(|q| q * q).sum::<f32>().sqrt();
+        band.pumps_down += (0..3).map(|k| me.pin[k] * p.gravity[k]).sum::<f32>();
+    }
+    out.truncate(bands);
+    for band in &mut out {
+        let n = band.cells.max(1) as f32;
+        band.polarised /= n;
+        band.pumps_down /= n;
+    }
+    out
+}
+
+/// Where an organ ends, and which way its end heads.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Heading {
+    /// The cell richest in auxin: the end of a root is its auxin peak.
+    pub tip: [f32; 3],
+    /// Unit vector along which the end of the organ points.
+    pub toward: [f32; 3],
+}
+
+/// The end of the organ made of the cells `keep` retains: its tip is the cell that holds the
+/// highest dose of auxin, and it heads from the middle of the cells lying between `reach` and
+/// twice `reach` from that tip toward the middle of those within `reach`. `None` when either
+/// group is empty. A root that senses gravity ends heading down, however it started.
+pub fn heading(c: &Cells, keep: impl Fn(&[f32; 4]) -> bool, reach: f32) -> Option<Heading> {
+    let dose = |i: usize| c.h[i][crate::cells::AUXIN] / c.pr[i][3].powi(3);
+    let kept: Vec<usize> = (0..c.count).filter(|&i| keep(&c.pr[i])).collect();
+    let tip = *kept.iter().max_by(|&&a, &&b| dose(a).total_cmp(&dose(b)))?;
+    let tip = [c.pr[tip][0], c.pr[tip][1], c.pr[tip][2]];
+    // Middle of the kept cells whose distance to the tip lies in a range.
+    let middle = |from: f32, to: f32| {
+        let (mut sum, mut n) = ([0.0_f32; 3], 0.0_f32);
+        for &i in &kept {
+            let d2: f32 = (0..3).map(|k| (c.pr[i][k] - tip[k]).powi(2)).sum();
+            if d2 >= from * from && d2 < to * to {
+                for (s, q) in sum.iter_mut().zip(&c.pr[i]) {
+                    *s += q;
+                }
+                n += 1.0;
+            }
+        }
+        (n > 0.0).then(|| sum.map(|s| s / n))
+    };
+    let (near, far) = (middle(0.0, reach)?, middle(reach, 2.0 * reach)?);
+    let v = [0, 1, 2].map(|k| near[k] - far[k]);
+    let len = v.iter().map(|x| x * x).sum::<f32>().sqrt().max(1e-12);
+    Some(Heading {
+        tip,
+        toward: v.map(|x| x / len),
+    })
+}
+
 /// Share of the pairs of neighbours of `before` that are still neighbours in `after`, among the
 /// cells that `keep` retains in both (a cell keeps its index for life). The cells of a plant are
 /// glued by their walls and never change neighbours: 1. Cells that slide past each other like a
@@ -740,6 +862,69 @@ mod tests {
         assert_eq!(found.len(), 1, "{found:?}");
         assert_eq!(found[0].at[0], 0.0);
         assert!((found[0].over_skin - 10.0 / 3.0).abs() < 1e-5);
+    }
+
+    #[test]
+    fn the_auxin_budget_reads_what_crosses_each_band_and_what_is_lost_there() {
+        let p = Params {
+            burn: 0.01,
+            burn_half: 10.0,
+            ..bare()
+        };
+        // Deep in the soil (no light), a cell holding 2 sits on one holding 1; a third lies above.
+        // The upper two pump straight down, the lowest straight up.
+        let mut cells = column(p.surface - 30.0);
+        cells.count = 3;
+        for (i, (auxin, pumps)) in [(0.5, -1.0), (2.0, -1.0), (1.0, 1.0)].into_iter().enumerate() {
+            cells.h[i][crate::cells::AUXIN] = auxin;
+            cells.pin[i] = [0.0, pumps, 0.0, 0.0];
+        }
+        let tip = [0.0, cells.pr[2][1], 0.0];
+        let bands = budget(&cells, &p, tip, 1.0, 2);
+        let near = |a: f32, b: f32| (a - b).abs() < 1e-6;
+        // Band 0 holds the lowest cell, band 1 the one above (1.5 higher); the third is left out.
+        assert_eq!((bands.len(), bands[0].cells, bands[1].cells), (2, 1, 1));
+        assert_eq!((bands[0].held, bands[1].held), (1.0, 2.0));
+        // Into band 0 from above: the pumps of the cell holding 2. Back up: those of the lowest.
+        assert!(near(bands[0].pumped_down, p.polar * 2.0), "{bands:?}");
+        assert!(near(bands[0].pumped_up, p.polar * 1.0), "{bands:?}");
+        // Diffusion goes from the richer to the poorer: down into band 0, so less than nothing up.
+        assert!(near(bands[0].diffused_up, -p.diffusion * 1.0), "{bands:?}");
+        // Across the top of band 1: the third cell pumps down into it, nothing is pumped back.
+        assert!(near(bands[1].pumped_down, p.polar * 0.5) && bands[1].pumped_up == 0.0);
+        assert!(near(bands[1].diffused_up, p.diffusion * 1.5), "{bands:?}");
+        // Made by volume, lost by what is held, broken down the faster the more is held.
+        assert!(near(bands[0].made, p.production) && near(bands[1].decayed, p.decay * 2.0));
+        assert!(near(bands[1].burnt, p.burn * 2.0 * 2.0 / 12.0), "{bands:?}");
+        // Pumps all on one side in both, pointing up in the lowest cell and down in the other.
+        assert_eq!((bands[0].polarised, bands[1].polarised), (1.0, 1.0));
+        assert_eq!((bands[0].pumps_down, bands[1].pumps_down), (-1.0, 1.0));
+    }
+
+    #[test]
+    fn the_heading_of_an_organ_is_read_at_its_auxin_peak() {
+        // A file of cells going sideways, then turning down: the auxin peak sits at its lower end.
+        let mut cells = Cells::empty(12);
+        cells.count = 12;
+        for n in 0..12_usize {
+            let (along, down) = (n.min(6) as f32, n.saturating_sub(6) as f32);
+            cells.pr[n] = [1.5 * along, -1.5 * down, 0.0, 1.0];
+            cells.h[n][crate::cells::AUXIN] = n as f32;
+        }
+        let all = |_: &[f32; 4]| true;
+        let Some(end) = heading(&cells, all, 4.0) else {
+            panic!("no heading");
+        };
+        assert_eq!(end.tip, [9.0, -7.5, 0.0]);
+        // The last cells go straight down; further back the file still went sideways.
+        assert!(end.toward[1] < -0.9, "{end:?}");
+        // Read on the first half alone, the peak is the bend and the file heads sideways.
+        let Some(start) = heading(&cells, |q| q[1] > -1.0, 4.0) else {
+            panic!("no heading");
+        };
+        assert!(start.toward[0] > 0.99, "{start:?}");
+        // One cell alone heads nowhere.
+        assert_eq!(heading(&cells, |q| q[0] < 1.0, 4.0), None);
     }
 
     #[test]

@@ -45,6 +45,10 @@ de mémoire. État du code : avant l'allumage de `young_production` (éteint par
   (`statolith_half=3`). Reste : la racine plus courte qu'avec la béquille, l'endoderme de la tige
   non distingué, une graine couchée à essayer.
 
+- 2026-12-02, racine : la lenteur des pompes (`pin_rate=0.001`) tenait lieu de mémoire et cassait
+  le courant de la racine. Remplacée par des pompes qui tiennent leur place par elles-mêmes
+  (`pin_hold=1`, `pin_rate=0.01`) : racine de 59 à 67 au lieu de 35. Mesure : `checks::budget`.
+
 ## Les cinq à corriger d'abord (par effet probable sur la plante)
 
 1. La gravité sentie partout : elle crée tout l'axe tige-racine, alors que le réel s'appuie sur une

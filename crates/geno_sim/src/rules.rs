@@ -89,9 +89,8 @@ pub fn interact(me: &Cell, other: &Cell, p: &Params, g: &mut Gathered) {
     // more than it holds: when its pumps faced its neighbours so squarely at the last step that it
     // would have sent more, it shares what it holds between them.
     let (qi, qj) = (&me.pin, &other.pin);
-    let share = |c: &Cell| (p.polar * c.shape[OUTFLOW]).max(1.0);
     let mine = (-dot(qi, &u)).max(0.0);
-    let moved = hj[0] * dot(qj, &u).max(0.0) / share(other) - hi[0] * mine / share(me);
+    let moved = hj[0] * dot(qj, &u).max(0.0) / shared(other, p) - hi[0] * mine / shared(me, p);
     g.facing += mine;
     g.pumped += moved;
     let cj = hj[0] / vj;
@@ -103,6 +102,27 @@ pub fn interact(me: &Cell, other: &Cell, p: &Params, g: &mut Gathered) {
     g.flux[0] += sent * u[0];
     g.flux[1] += sent * u[1];
     g.flux[2] += sent * u[2];
+}
+
+/// By how much a cell divides what its pumps send to each neighbour, so that it never sends more
+/// than it holds: one, unless its pumps faced its neighbours so squarely at the last step that it
+/// would have.
+#[inline]
+pub fn shared(c: &Cell, p: &Params) -> f32 {
+    (p.polar * c.shape[OUTFLOW]).max(1.0)
+}
+
+/// Auxin a cell makes and loses in one step, as amounts: made, lost by plain decay, broken down
+/// by what auxin itself switches on. `lit` is the light it receives.
+#[inline]
+pub fn turnover(me: &Cell, lit: f32, p: &Params) -> [f32; 3] {
+    let volume = me.pr[3] * me.pr[3] * me.pr[3];
+    let held = me.h[0];
+    // Auxin is made everywhere, more where light reaches the cell, and more in a young cell.
+    let made = (p.production + p.light_production * lit + p.young_production * me.youth) * volume;
+    // Auxin switches on its own breakdown: a cell full of it loses it faster.
+    let dose = held / volume;
+    [made, p.decay * held, p.burn * held * dose / (p.burn_half + dose)]
 }
 
 /// How strongly cytokinin calls in a cell, from 0 to 1: it holds cytokinin while auxin is scarce.
@@ -163,13 +183,9 @@ pub fn skin(g: &Gathered) -> f32 {
 pub fn finish(me: &Cell, g: &Gathered, p: &Params) -> Cell {
     let (pi, s, hi) = (&me.pr, &me.shape, &me.h);
     let volume = pi[3] * pi[3] * pi[3];
-    // Auxin is made everywhere, more where light reaches the cell, and more in a young cell.
     let lit = soil::shaded(p, soil::light(p, pi), g.cover);
-    let made = (p.production + p.light_production * lit + p.young_production * me.youth) * volume;
-    // Auxin switches on its own breakdown: a cell full of it loses it faster.
-    let dose = hi[0] / volume;
-    let burnt = p.burn * hi[0] * dose / (p.burn_half + dose);
-    let auxin = hi[0] + p.diffusion * g.spread[0] + p.polar * g.pumped + made - p.decay * hi[0] - burnt;
+    let [made, decayed, burnt] = turnover(me, lit, p);
+    let auxin = hi[0] + p.diffusion * g.spread[0] + p.polar * g.pumped + made - decayed - burnt;
     // Cytokinin is made where auxin is and where light reaches the cell, then wanders with no
     // preferred direction.
     let cytokinin =
@@ -257,6 +273,11 @@ pub fn finish(me: &Cell, g: &Gathered, p: &Params) -> Cell {
 ///   that way;
 /// - toward the lower side, where the heavy grains of the cell settle (statoliths).
 ///
+/// Pumps hold their place by themselves: a cell keeps taking them in and putting them back on
+/// the same side (Kleine-Vehn et al. 2011), and auxin itself holds them at the wall (Paciorek et
+/// al. 2005). As far as a cell holds them so (`pin_hold`), nothing fades when the pulls fade: the
+/// pulls only move the pumps, as fast as they are strong.
+///
 /// The polarity never gets longer than one (all the pumps on one side).
 fn polarise(me: &Cell, g: &Gathered, p: &Params, auxin: f32) -> [f32; 4] {
     let follow = auxin / (p.pin_switch + auxin);
@@ -278,7 +299,10 @@ fn polarise(me: &Cell, g: &Gathered, p: &Params, auxin: f32) -> [f32; 4] {
     let down = p.gravisense * grains * (1.0 - p.grav_skin * skin(g)).max(0.0);
     let t = [0, 1, 2]
         .map(|k| uphill * (g.richer[k] + even * g.around[k]) + along * g.flux[k] + down * p.gravity[k]);
-    let n = [0, 1, 2].map(|k| q[k] + p.pin_rate * (t[k] - q[k]));
+    // Share of its pumps the cell takes off the side they sit on: all of them when nothing holds
+    // them there, only as many as the pulls move when they hold their place.
+    let leaving = 1.0 - p.pin_hold + p.pin_hold * dot(&t, &t).sqrt();
+    let n = [0, 1, 2].map(|k| q[k] + p.pin_rate * (t[k] - leaving * q[k]));
     let len = dot(&n, &n).sqrt();
     let keep = if len > 1.0 { 1.0 / len } else { 1.0 };
     [n[0] * keep, n[1] * keep, n[2] * keep, 0.0]
@@ -531,6 +555,46 @@ mod tests {
             ..p
         };
         assert!((-pumps_after(&all, 1.0 / 3.0, &inner, 2000)[1] - p.gravisense).abs() < 0.005);
+    }
+
+    #[test]
+    fn pumps_that_hold_their_place_stay_when_nothing_pulls_and_move_as_fast_as_they_are_pulled() {
+        let holding = Params {
+            pin_hold: 1.0,
+            gravisense: 0.0,
+            ..bare()
+        };
+        let fading = Params {
+            pin_hold: 0.0,
+            ..holding
+        };
+        // A cell born with its pumps on one side, and nothing pulling them: no flow, no richer
+        // neighbour, no gravity.
+        let after = |p: &Params, g: &Gathered, steps: u32| {
+            let mut c = cell([0.0; 3], 1.0, [1.0, 0.0]);
+            c.pin = [0.0, -0.8, 0.0, 0.0];
+            for _ in 0..steps {
+                c.pin = finish(&c, g, p).pin;
+            }
+            c.pin
+        };
+        let still = Gathered::default();
+        assert_eq!(after(&holding, &still, 2000)[..3], [0.0, -0.8, 0.0]);
+        assert!(after(&fading, &still, 2000)[1].abs() < 1e-6);
+        // A flow across pulls them: they end all on the side it goes to, whatever its strength,
+        // and a weak flow moves them more slowly than a strong one.
+        let flow = |strength: f32| Gathered {
+            flux: [strength, 0.0, 0.0],
+            ..Gathered::default()
+        };
+        let (weak, strong) = (flow(0.1 * holding.flux_half), flow(10.0 * holding.flux_half));
+        for g in [&weak, &strong] {
+            let q = after(&holding, g, 200_000);
+            assert!(q[0] > 0.999 && q[1].abs() < 1e-3, "{q:?}");
+        }
+        assert!(after(&holding, &weak, 100)[0] < 0.2 * after(&holding, &strong, 100)[0]);
+        // Without the hold, a weak flow leaves them mostly nowhere.
+        assert!(after(&fading, &weak, 200_000)[0] < 0.1);
     }
 
     #[test]

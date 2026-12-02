@@ -19,8 +19,8 @@
 //! `seed_relay` is the relay the seed cell holds at first (an embryo already carries its tip).
 use geno_gpu::{Adapter, GpuSim};
 use geno_sim::checks::{
-    Layer, across, foci, kept_neighbours, length_over_width, long_axis, peaks, profile, pumps_across, run,
-    under,
+    Layer, across, budget, foci, heading, kept_neighbours, length_over_width, long_axis, peaks, profile,
+    pumps_across, run, under,
 };
 use geno_sim::{Cells, Engine, Params};
 
@@ -107,6 +107,17 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             mean_youth(true),
             mean_youth(false),
         );
+        // Where the root ends (its auxin peak) and which way that end heads: a root that senses
+        // gravity turns down, however the seed lay.
+        if let Some(end) = heading(&cells, |q| !in_air(q), HEADING_REACH) {
+            let down: f32 = (0..3).map(|k| end.toward[k] * p.gravity[k]).sum();
+            println!(
+                "  root tip {:.1} deep, {:.1} aside of the seed, heading {:.0} degrees off the vertical",
+                p.surface - end.tip[1],
+                end.tip[0].hypot(end.tip[2]),
+                down.clamp(-1.0, 1.0).acos().to_degrees()
+            );
+        }
         // The silhouette, in equal slices of the stem (from the soil up) and of the root (from the
         // soil down): width, share of young cells, mean cell radius, how much longer than wide
         // the cells are and how upright their long axis lies (1: along gravity).
@@ -200,6 +211,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 println!("  across the root {above:.0} above its tip, from its axis outward");
                 print_root_cut(&cells, &p, [q[0], q[1], q[2]], above);
             }
+            print_budget(&cells, &p, [q[0], q[1], q[2]], depth);
         }
         if full {
             break;
@@ -221,6 +233,51 @@ fn print_root_cut(cells: &Cells, p: &Params, tip: [f32; 3], above: f32) {
         println!(
             "  {layer:>5} {:>5} {:>5.2} {:>5.2} {:>8.2} {:>9.2}",
             f.cells, f.youth, f.auxin, f.up, f.out
+        );
+    }
+}
+
+/// How far from the root tip its heading is read.
+const HEADING_REACH: f32 = 6.0;
+/// Thickness of the bands of the auxin budget of the root.
+const BUDGET_THICK: f32 = 4.0;
+
+/// Prints the auxin budget of the root, band by band from its tip up to the soil surface, in
+/// thousandths of a unit of auxin per step: see `checks::budget`. `gain` is what is left once
+/// everything is counted: above zero, the band fills up.
+fn print_budget(cells: &Cells, p: &Params, tip: [f32; 3], depth: f32) {
+    println!("  auxin budget of the root, bands {BUDGET_THICK:.0} thick from its tip up (per step, x1000)");
+    println!(
+        "  band cells dose held made decayed burnt in_pumped out_pumped out_diffused gain polarised pumps_down"
+    );
+    let bands = budget(
+        cells,
+        p,
+        tip,
+        BUDGET_THICK,
+        (depth / BUDGET_THICK).ceil() as usize,
+    );
+    let mut below = [0.0_f32; 3];
+    for (k, b) in bands.iter().enumerate() {
+        // What crosses the lower boundary of the band is what crossed the upper one of the band
+        // under it, the other way round.
+        let through = b.pumped_down - b.pumped_up - b.diffused_up - (below[0] - below[1] - below[2]);
+        let gain = b.made - b.decayed - b.burnt + through;
+        below = [b.pumped_down, b.pumped_up, b.diffused_up];
+        println!(
+            "  {k:>4} {:>5} {:>4.1} {:>6.0} {:>5.1} {:>7.1} {:>5.1} {:>9.1} {:>10.1} {:>12.1} {:>5.1} {:>5.2} {:>5.2}",
+            b.cells,
+            b.held / b.volume.max(1e-12),
+            b.held,
+            1000.0 * b.made,
+            1000.0 * b.decayed,
+            1000.0 * b.burnt,
+            1000.0 * b.pumped_down,
+            1000.0 * b.pumped_up,
+            1000.0 * b.diffused_up,
+            1000.0 * gain,
+            b.polarised,
+            b.pumps_down,
         );
     }
 }

@@ -396,6 +396,24 @@ fn bounded_pumping_like_on_the_judge() -> Result<(), EngineError> {
     })
 }
 
+// Pumps that hold their place: same pumps on the card as on the judge.
+#[test]
+fn pumps_hold_their_place_like_on_the_judge() -> Result<(), EngineError> {
+    on_each_adapter(|adapter| {
+        let p = Params {
+            pin_hold: 1.0,
+            pin_rate: 0.01,
+            ..stretching()
+        };
+        let start = lattice(500, 4096, &p);
+        let mut gpu = GpuSim::new(&p, &start, adapter)?;
+        let gap = gap_to_judge(&mut gpu, &p, &start, exact_steps(adapter))?;
+        assert_eq!(gap.counts.0, gap.counts.1, "{adapter:?} {gap:?}");
+        assert!(gap.position <= 1e-3 && gap.mass <= 1e-4, "{adapter:?} {gap:?}");
+        Ok(())
+    })
+}
+
 // Heavy grains only where auxin peaks: same pumps on the card as on the judge.
 #[test]
 fn heavy_grains_follow_auxin_like_on_the_judge() -> Result<(), EngineError> {

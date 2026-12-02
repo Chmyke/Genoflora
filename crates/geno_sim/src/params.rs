@@ -37,6 +37,13 @@ pub struct Params {
     /// Share of the way the pump polarity moves toward its target per step (how fast the pumps
     /// are moved from one side of the cell to another).
     pub pin_rate: f32,
+    /// How far the pumps hold their place by themselves, from 0 to 1. At 0 they sit where the
+    /// pulls of the moment say, and spread evenly around the cell once nothing pulls. At 1 they
+    /// stay where they are until something pulls them elsewhere, and move as fast as the pull is
+    /// strong: a cell puts its pumps back on the side it takes them from (Kleine-Vehn et al.
+    /// 2011), which is why a cut piece of stem turned upside down keeps carrying auxin toward its
+    /// own base.
+    pub pin_hold: f32,
     /// Auxin concentration at which a cell weighs both ways of placing its pumps equally: below,
     /// mostly toward the richer neighbours; above, mostly along the auxin flowing through it.
     pub pin_switch: f32,
@@ -166,6 +173,9 @@ pub struct Params {
     /// An embryo comes with its top-bottom axis set (its auxin flows toward the root pole before
     /// it germinates), and the daughters of a cell keep its polarity.
     pub seed_polarity: f32,
+    /// How the seed lies in the soil: the angle, in degrees, between its root end and the way
+    /// heavy things fall (environment). 0: root end down; 90: the seed lies on its side.
+    pub seed_tilt: f32,
     /// Reserve concentration that keeps a cell half young and makes it grow at half its pace.
     pub reserve_half: f32,
     /// Longest half-length of a cell, in units of `r_div`: a cell that reaches it divides.
@@ -215,6 +225,7 @@ impl Params {
             "diffusion" => &mut self.diffusion,
             "polar" => &mut self.polar,
             "pin_rate" => &mut self.pin_rate,
+            "pin_hold" => &mut self.pin_hold,
             "pin_switch" => &mut self.pin_switch,
             "pin_fair" => &mut self.pin_fair,
             "flux_half" => &mut self.flux_half,
@@ -255,6 +266,7 @@ impl Params {
             "seed_reserve" => &mut self.seed_reserve,
             "reserve_half" => &mut self.reserve_half,
             "seed_polarity" => &mut self.seed_polarity,
+            "seed_tilt" => &mut self.seed_tilt,
             "max_half_length" => &mut self.max_half_length,
             "align" => &mut self.align,
             "surface" => &mut self.surface,
@@ -281,7 +293,13 @@ impl Default for Params {
             reach: 1.2,
             diffusion: 0.02,
             polar: 0.3,
-            pin_rate: 0.001,
+            // BALANCE, measured 2026-12-02 on the card at 32768 cells: with pumps that hold their
+            // place, the root tip keeps its auxin peak (dose 30 to 45 against 9) and the root goes
+            // 59 to 67 deep for 25 to 27 wide on four seeds (35 for 31 with slow pumps that fade,
+            // `pin_rate` 0.001 and `pin_hold` 0), one or two young foci in the air. At a `pin_rate`
+            // of 0.003 the root is shorter (35 at 16384 cells), at 0.03 a little longer (45).
+            pin_rate: 0.01,
+            pin_hold: 1.0,
             pin_switch: 1.0,
             pin_fair: 1.0,
             flux_half: 0.01,
@@ -292,10 +310,10 @@ impl Default for Params {
             light_production: 0.0,
             // BALANCE, measured 2026-12-02 on the card at 16384 cells: at 0.005 the auxin peaks of
             // the skin stay low on the stem, at 0.01 they form just under the tip, at 0.02 the tip
-            // is lost. With `polar` 0.3 (at 0.1 the skin makes no peak). The pumps keep their place
-            // long (`pin_rate` 0.001): with the polarity of the seed, that holds the stream of auxin
-            // down the stem with no gravity pulling it (measured 2026-12-02: 1 young focus in the air
-            // against 58 with neither).
+            // is lost. With `polar` 0.3 (at 0.1 the skin makes no peak). The pumps hold their place
+            // (`pin_hold`): with the polarity of the seed, that holds the stream of auxin down the
+            // stem with no gravity pulling it (measured 2026-12-02: 1 young focus in the air against
+            // 58 with neither).
             young_production: 0.01,
             decay: 0.001,
             // BALANCE, measured 2026-11-28 on the card at 16000 cells: root 23 wide at 0, 18 at
@@ -327,8 +345,10 @@ impl Default for Params {
             relay_diffusion: 0.005,
             relay_decay: 0.01,
             relay_half: 2.0,
-            // BALANCE: sets the size of the shoot tip (380 to 700 cells at 16000 cells here).
-            restraint_made: 0.1,
+            // BALANCE: sets the size of the shoot tip. Measured 2026-12-02 at 16384 cells with pumps
+            // that hold their place (they drain the auxin of the tip, which then hears cytokinin
+            // better): 880 to 1850 cells at 0.1, 640 to 930 here; at 0.16 the tip is lost.
+            restraint_made: 0.12,
             restraint_diffusion: 0.05,
             restraint_decay: 0.01,
             restraint_half: 1.0,
@@ -349,6 +369,7 @@ impl Default for Params {
             seed_reserve: 64.0,
             reserve_half: 1.0,
             seed_polarity: 1.0,
+            seed_tilt: 0.0,
             max_half_length: 2.25,
             align: 10.0,
             divide_every: 1,

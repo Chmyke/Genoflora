@@ -57,14 +57,26 @@ impl Cells {
     /// Its growth direction is drawn from the run's seed, so it is aligned with nothing in
     /// particular, and it is young. It holds the reserve of the genome (`seed_reserve`). Its auxin
     /// pumps point toward its root end as much as `seed_polarity` says (an embryo comes polarised
-    /// from the mother plant); the seed lies root end down.
+    /// from the mother plant); the seed lies root end down, or tilted by `seed_tilt`.
     pub fn seed(p: &crate::Params, capacity: usize, hormone: f32) -> Self {
         let mut cells = Self::empty(capacity.max(1));
         cells.count = 1;
         let a = crate::hash::axis(p.seed, 0, u32::MAX);
         let mut shape = sphere(p.r_div, a);
         shape[crate::shape::RESERVE] = p.seed_reserve * p.r_div * p.r_div * p.r_div;
-        let g = p.gravity;
+        // The root end of the seed: straight down, turned by the tilt toward a direction that
+        // lies flat (across gravity).
+        let down = p.gravity;
+        let flat = if down[0].abs() < 0.9 {
+            [1.0, 0.0, 0.0]
+        } else {
+            [0.0, 1.0, 0.0]
+        };
+        let along: f32 = (0..3).map(|k| flat[k] * down[k]).sum();
+        let flat = [0, 1, 2].map(|k| flat[k] - along * down[k]);
+        let len = flat.iter().map(|v| v * v).sum::<f32>().sqrt();
+        let (sin, cos) = p.seed_tilt.to_radians().sin_cos();
+        let g = [0, 1, 2].map(|k| cos * down[k] + sin * flat[k] / len);
         cells.set(
             0,
             Cell {
@@ -148,5 +160,12 @@ mod tests {
             ..p
         };
         assert_eq!(Cells::seed(&flat, 4, 0.0).pin[0], [0.0; 4]);
+        // A seed lying on its side: its root end points across gravity, as polarised as before.
+        let lying = crate::Params { seed_tilt: 90.0, ..p };
+        let q = Cells::seed(&lying, 4, 0.0).pin[0];
+        assert!(
+            (q[0] - 0.8).abs() < 1e-6 && q[1].abs() < 1e-6 && q[2] == 0.0,
+            "{q:?}"
+        );
     }
 }

@@ -85,12 +85,13 @@ Le reste de ce fichier est le journal des mesures : n'y chercher qu'une section 
   neutralise (`burn=0.01`), cellules qui s'allongent ; auxine faite par les cellules jeunes et non
   par la lumière, auxine qui aide la cytokinine dans la tige (`auxin_lifts`), peau qui lit les
   écarts et ne sent pas la gravité : des taches d'auxine naissent sur le flanc ; graine née
-  polarisée, pompes qui gardent leur place, gravité sentie seulement là où l'auxine culmine
-  (`seed_polarity`, `pin_rate=0.001`, `statolith_half`), transport borné à ce qu'une cellule
-  tient. L'ancien génome :
+  polarisée, pompes qui tiennent leur place par elles-mêmes, gravité sentie seulement là où
+  l'auxine culmine (`seed_polarity`, `pin_hold`, `statolith_half`), transport borné à ce qu'une
+  cellule tient. L'ancien génome :
   `checks::bare()`. Audit de réalisme : `docs/Audit de réalisme.md`.
-- Bilan, carte de 32768, pas 30000 : tige 161 × 31, racine 68 × 17, pointe 1880 cellules,
-  jeunesse 0,67 contre 0,10. Tous les contrôles d'émergence passent.
+- Bilan (2026-12-02, `restraint_made=0.1`), carte de 32768, pas 30000, quatre graines : tige 127 à
+  135 × 36 à 38, racine 59 à 67 × 25 à 27, pointe 1100 à 1200 cellules, jeunesse 0,69 contre 0,10.
+  Avec la retenue à 0,12 (référence) : tige 134 à 144 × 34 à 37, racine 61 à 72 × 25 à 39.
 - Défauts connus : tige nue qui s'évase (20 à la base, 31 en haut), pointe qui grossit encore
   sur une grande carte, fenêtre de réglage étroite (20 %), une pointe perdue ne revient pas.
 - Éteints, dans le code : `grav_skin`, `pin_fair` (font perdre la pointe ou épaississent la
@@ -102,7 +103,8 @@ Le reste de ce fichier est le journal des mesures : n'y chercher qu'une section 
   (`ck_block`) ; sur le banc, des taches d'auxine naissent sur le flanc (lecture équitable, peau sans
   gravité, pompes « vers la voisine riche », transport fort) ; sur la carte, pas encore près du
   sommet. Mesure : `checks::peaks`. Détail : dernière section du journal.
-- Outils : `report` (bilan, 5 s), `geno_view --capture` (image), `relay_loop` (banc figé),
+- Outils : `report` (bilan, 5 s ; bilan d'auxine de la racine `checks::budget`, cap du bout de
+  racine `checks::heading`), `geno_view --capture` (image), `relay_loop` (banc figé),
   recherche au hasard de génomes par un script autour de `report` (150 génomes en 10 minutes).
 
 ## Prochaine étape
@@ -1722,3 +1724,62 @@ pompes partout où l'auxine est forte, pas seulement dans la coiffe ; la graine 
 droite (une graine couchée reste à essayer : c'est là que la coiffe doit faire son travail) ; les
 cellules de l'intérieur de la tige (l'endoderme, qui sent la gravité dans le réel) ne sont pas
 distinguées.
+
+### La racine courte : des pompes lentes qui s'effacent, remplacées par des pompes qui tiennent leur place (2026-12-02)
+
+Mandat de Mickaël : mesurer le bilan d'auxine de la racine et trouver la cause réelle manquante.
+Outil neuf : `checks::budget` (avec son test), le bilan d'auxine d'un organe par tranches depuis
+son bout : ce que chaque tranche tient, fabrique, perd (`rules::turnover`), ce que les pompes y
+font descendre et en font remonter, ce que la diffusion remonte, et l'orientation de ses pompes.
+La sonde `report` l'imprime pour la racine (tranches de 4, par pas, en millièmes).
+
+Référence du matin contre l'ancienne version à gravité sentie partout, carte de 16384, pas 24000 :
+
+| | Référence (racine 31 × 28) | Gravité partout (racine 54 × 20) |
+|---|---|---|
+| Auxine qui entre dans la racine, par pas | 31 | 44 |
+| Auxine nette qui arrive au bout (4 derniers rayons) | 2,5 | 24 |
+| Dose au bout / dans le corps de la racine | 9 / 3 à 5 | 30 / 0,3 |
+| Pompes : descendu contre remonté, mi-racine | 204 contre 178 | 28 contre 0,2 |
+| Pompes polarisées / tournées vers le bas | 0,8 / 0,06 | 0,4 / 0,3 |
+
+Lecture : la racine de référence reçoit presque autant d'auxine, mais ne la conduit plus. Ses
+pompes sont bien polarisées, sans direction commune : l'auxine tourne en rond dans tout le volume,
+y reste à une dose de 3 à 5 (trop pour s'allonger, pas assez pour rester jeune) et s'y fait
+neutraliser avant le bout. Suivi dans le temps, le désordre part du bout et remonte tranche après
+tranche entre les pas 6000 et 12000.
+
+Réglages croisés un à un (pas 24000) : ni plus de gravité, ni des grains partout, ni `pin_switch`
+ne rendent le courant ; `pin_rate=0.01` seul le rend (racine 49, dose 25 au bout). La cause est donc
+la lenteur des pompes (`pin_rate=0.001`), mise le matin pour qu'elles « gardent leur place » :
+c'était une approximation de la mémoire, qui ralentit aussi la réponse aux signaux forts, et dont
+la polarité s'efface de toute façon dès que plus rien ne tire.
+
+Cause réelle : les pompes tiennent leur place par elles-mêmes. La cellule les reprend et les
+remet du même côté (Kleine-Vehn et al. 2011, non vérifié en ligne), l'auxine les retient à la paroi
+(Paciorek et al. 2005, non vérifié en ligne), et un tronçon de tige retourné continue à conduire
+vers sa propre base (déjà cité dans l'audit). Règle : `pin_hold`. À 1, rien ne s'efface quand les
+signaux se taisent ; ils déplacent seulement les pompes, d'autant plus vite qu'ils sont forts. Née
+dans le juge avec son test
+(`pumps_that_hold_their_place_stay_when_nothing_pulls_and_move_as_fast_as_they_are_pulled`),
+recopiée dans `step.wgsl`, comparée cellule par cellule (`pumps_hold_their_place_like_on_the_judge`).
+
+`pin_hold=1 pin_rate=0.01`, carte de 32768, pas 30000, quatre graines : racines de 59 à 67 de
+profondeur pour 25 à 27 de large (35 pour 31 avant), dose de 30 à 45 au bout et 0,3 à 0,5 dans le
+corps, une ou deux pointes en l'air. À l'image (`sorties/planches/cmp1.jpg`, non versionnée) : un
+bout de racine jaune net, une forme de racine.
+
+Prix, mesuré : les mêmes pompes vident la pointe de tige de son auxine (0,02 contre 0,22 sous le
+sommet), elle entend mieux la cytokinine et grossit (880 à 1850 cellules à 16384, contre 500 à 800),
+la tige s'élargit (37 contre 25) et le contrôle `without_the_restraint_signal_the_tip_keeps_swelling`
+tombait (1,94 pour un rapport exigé de 2). Retenue remontée : `restraint_made` de 0,1 à 0,12
+(pointe de 640 à 930, tige 100 × 29, racine 47 × 22 à 16384 ; quatre graines sur quatre gardent
+leur pointe à 32768, de même à 0,13 ; à 0,16 elle est perdue). À 0,12 et 0,13 les foyers jeunes du
+flanc sont plus nombreux (4 à 14) et des organes sortent au collet.
+
+Nouvelle référence : `pin_hold=1`, `pin_rate=0.01`, `restraint_made=0.12`.
+
+Limites : la tige reste plus large qu'avant (29 à 37 selon l'effectif) ; une pointe de tige sans
+auxine n'est pas le réel (dans une vraie pointe la peau conduit l'auxine vers le haut, vers les
+ébauches ; ici toutes les cellules héritent d'une polarité vers le bas) ; les pompes du bout de
+racine pointent encore en tous sens (0,24 vers le bas), la coiffe n'est pas un tissu.
