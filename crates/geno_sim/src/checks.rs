@@ -234,6 +234,51 @@ pub fn peaks(c: &Cells, p: &Params, keep: impl Fn(&[f32; 4]) -> bool) -> (f32, V
     (mean, out)
 }
 
+/// How the neighbours of a cell press on it or pull on it, along and across a direction.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Stress {
+    /// Along the direction: above zero the cell is squeezed that way, below it is stretched.
+    pub along: f32,
+    /// Across it (mean of the two other directions).
+    pub across: f32,
+    /// How much the cell is skin (`rules::skin`).
+    pub skin: f32,
+}
+
+/// The contact forces on cell `i`, read along the unit vector `axis` and across it: each
+/// neighbour adds its push (overlap) or its pull (gap, adhesion), as the move it gives the cell
+/// in one step, along the line that joins them. In a real organ the walls of a cell line up with
+/// the direction it is stretched in, and the cell grows across it (Hamant et al. 2008).
+pub fn stress(c: &Cells, p: &Params, i: usize, axis: [f32; 3]) -> Stress {
+    let me = c.get(i);
+    let (mut along, mut trace) = (0.0_f32, 0.0_f32);
+    let mut all = crate::rules::Gathered::default();
+    for j in (0..c.count).filter(|&j| j != i) {
+        let other = c.get(j);
+        let mut g = crate::rules::Gathered::default();
+        crate::rules::interact(&me, &other, p, &mut g);
+        if g.neighbours == 0.0 {
+            continue;
+        }
+        // `around` is the unit vector from the neighbour to the cell: a push moves the cell along
+        // it, a pull against it.
+        let u = g.around;
+        let push: f32 = (0..3).map(|k| g.disp[k] * u[k]).sum();
+        let cos: f32 = (0..3).map(|k| u[k] * axis[k]).sum();
+        along += push * cos * cos;
+        trace += push;
+        for (sum, part) in all.around.iter_mut().zip(u) {
+            *sum += part;
+        }
+        all.neighbours += 1.0;
+    }
+    Stress {
+        along,
+        across: 0.5 * (trace - along),
+        skin: crate::rules::skin(&all),
+    }
+}
+
 /// The cells around a point: how many, how young, how rich in auxin.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Patch {
@@ -968,6 +1013,40 @@ mod tests {
         assert!((near.youth - 0.05).abs() < 1e-6);
         // Nothing within reach: an empty patch.
         assert_eq!(patch(&cells, [50.0, 0.0, 0.0], 2.0), Patch::default());
+    }
+
+    #[test]
+    fn the_stress_on_a_cell_tells_a_squeeze_from_a_stretch_and_along_from_across() {
+        let p = bare();
+        // A cell squeezed from above and below (overlap 0.4 each side), nothing on its sides.
+        let mut cells = Cells::empty(3);
+        cells.count = 3;
+        cells.pr[0] = [0.0, 0.0, 0.0, 1.0];
+        cells.pr[1] = [0.0, 1.6, 0.0, 1.0];
+        cells.pr[2] = [0.0, -1.6, 0.0, 1.0];
+        let up = [0.0, 1.0, 0.0];
+        let squeezed = stress(&cells, &p, 0, up);
+        assert!(
+            (squeezed.along - 2.0 * p.mob_rep * 0.4).abs() < 1e-6,
+            "{squeezed:?}"
+        );
+        assert!(
+            squeezed.across.abs() < 1e-6 && squeezed.skin < 1e-6,
+            "{squeezed:?}"
+        );
+        // Read along a side direction, the same squeeze lies across.
+        let aside = stress(&cells, &p, 0, [1.0, 0.0, 0.0]);
+        assert!(aside.along.abs() < 1e-6 && (aside.across - 0.5 * squeezed.along).abs() < 1e-6);
+        // The neighbours a little apart (gap 0.2 each side) pull: the cell is stretched.
+        cells.pr[1][1] = 2.2;
+        cells.pr[2][1] = -2.2;
+        let stretched = stress(&cells, &p, 0, up);
+        assert!(
+            (stretched.along + 2.0 * p.mob_adh * 0.2).abs() < 1e-6,
+            "{stretched:?}"
+        );
+        // The top cell has its one neighbour on one side: all skin.
+        assert_eq!(stress(&cells, &p, 1, up).skin, 1.0);
     }
 
     #[test]

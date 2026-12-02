@@ -1899,3 +1899,43 @@ contact portent une direction lisible (tenseur des forces par cellule), dans le 
 
 Non faits : la réserve de graine dans un organe (cotylédon), la retenue faite par toute cellule à
 relais modéré (source Perales 2016 non vérifiée).
+
+### Les forces de contact ne portent pas la direction du réel : il manque une peau tendue (2026-12-02)
+
+Décision de Mickaël (2026-12-02, soir), aux deux questions posées (ordre des chantiers, cause à
+ajouter pour les organes) : « choisis toi-même la solution la plus réaliste et la plus fidèle à la
+littérature, même si c'est plus long ». Choix pris : 1. la direction d'allongement par les
+contraintes mécaniques (c'est elle qui fausse la tige) ; 2. ensuite une réponse propre au flanc pour
+les organes (signal de type AINTEGUMENTA/PLETHORA fait par la peau là où son auxine culmine).
+
+Première étape, sans règle : `checks::stress` (avec son test) lit, pour une cellule, ce que ses
+voisines lui font le long d'une direction et en travers (poussée si elles se chevauchent, traction
+si elles se tiennent à distance). La sonde `report` l'imprime pour la tige, à trois hauteurs,
+dedans et dans la peau. Pas 24000, carte de 16384, en millièmes de déplacement par pas (positif :
+la cellule est comprimée) :
+
+| Génome | Dedans, le long / en travers | Peau, le long / en travers |
+|---|---|---|
+| référence, graine 1 | 2,2 à 4,7 / 1,8 à 3,5 | 0,1 à 0,9 / 0,1 à 0,4 |
+| référence, graine 2 | 2,2 à 3,5 / 1,3 à 2,6 | 0 à 1 / 0 à 0,3 |
+| gravité partout (cellules verticales) | 5,6 à 12,6 / 0,4 à 4 | 0,1 à 1,2 / 0,2 à 0,5 |
+
+Lecture : tout le tissu est comprimé, un peu plus le long de la tige, et nulle part tendu ; la peau
+ne porte presque rien. Rien à voir avec un organe réel, où les tissus internes poussent et où la
+peau, plus raide, les retient : c'est elle qui est tendue, deux fois plus en travers (en cerceau)
+qu'en long, et c'est cette tension que lisent les cellules pour s'allonger en long (Hamant 2008 ;
+l'épiderme retient la croissance : Savaldi-Goldstein et al. 2007, Kutschera, non vérifiés en ligne).
+Écrire « la cellule s'allonge en travers de sa tension » aujourd'hui ne donnerait rien : il n'y a
+pas de tension à lire.
+
+Cause manquante, en amont : la peau comme couche qui tient (paroi externe épaisse, cuticule). Plan
+du chantier, dans l'ordre :
+
+1. Dans le juge : une cellule de peau tient ses voisines de peau plus fort et de plus loin. Il faut
+   que la cellule sache au pas suivant qu'elle est peau (une case de plus par cellule ; il n'en
+   reste pas de libre dans la forme, `shape::RESERVE` et `shape::OUTFLOW` occupent les deux
+   dernières). Mesure attendue avec `checks::stress` : peau tendue, plus en travers qu'en long.
+2. Si la mesure le montre : la direction d'allongement tourne en travers de la tension la plus
+   forte, dans le plan de la peau ; `align` (le flux d'auxine) ne règle plus la direction.
+3. Recopie dans `step.wgsl`, comparaison au juge, contrôle d'émergence sur le grand axe vertical des
+   cellules de la tige (aujourd'hui 0,5).

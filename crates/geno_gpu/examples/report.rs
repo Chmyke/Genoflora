@@ -20,7 +20,7 @@
 use geno_gpu::{Adapter, GpuSim};
 use geno_sim::checks::{
     Layer, across, budget, foci, heading, kept_neighbours, length_over_width, long_axis, patch, peaks,
-    profile, pumps_across, run, under,
+    profile, pumps_across, run, stress, under,
 };
 use geno_sim::{Cells, Engine, Params};
 
@@ -158,6 +158,31 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             slices(p.surface, -(depth + 0.01))
         );
         println!("  mature cells of the stem kept {kept:.2} of their neighbours over {watched} steps");
+        // How the cells of the stem are pressed or pulled, along the stem and across it, in the
+        // skin and inside: a direction the cells could read to know which way to lengthen.
+        if every_profile || shot == shots {
+            let up = p.gravity.map(|g| -g);
+            for (name, from, to) in [("low", 0.2, 0.4), ("mid", 0.4, 0.7), ("high", 0.7, 0.9)] {
+                let mut sums = [[0.0_f32; 3]; 2];
+                for i in (0..cells.count).step_by(STRESS_EVERY) {
+                    let at = (cells.pr[i][1] - p.surface) / height.max(1e-6);
+                    if at < from || at >= to {
+                        continue;
+                    }
+                    let s = stress(&cells, &p, i, up);
+                    let part = &mut sums[usize::from(s.skin >= geno_sim::checks::SKIN)];
+                    part[0] += 1.0;
+                    part[1] += s.along;
+                    part[2] += s.across;
+                }
+                let [inner, skin] =
+                    sums.map(|s| [s[0], 1000.0 * s[1] / s[0].max(1.0), 1000.0 * s[2] / s[0].max(1.0)]);
+                println!(
+                    "  stress in the {name} stem, along/across (x1000, above zero: squeezed): inside {:.2}/{:.2} ({:.0} cells), skin {:.2}/{:.2} ({:.0} cells)",
+                    inner[1], inner[2], inner[0], skin[1], skin[2], skin[0]
+                );
+            }
+        }
         let full = cells.count >= capacity * 97 / 100;
         if let Some(f) = top.filter(|_| every_profile || shot == shots || full) {
             println!(
@@ -305,6 +330,8 @@ const ACROSS_NEAR: f32 = 4.0;
 const ACROSS_FAR: f32 = 12.0;
 const ACROSS_THICK: f32 = 2.0;
 const ACROSS_LAYERS: usize = 20;
+/// One cell in this many is read for the stress in the stem.
+const STRESS_EVERY: usize = 4;
 /// How far around each auxin peak of the skin its patch is read.
 const PEAK_PATCHES: [f32; 2] = [2.0, 5.0];
 /// How far under the summit the auxin peaks of the skin are looked for.
