@@ -61,9 +61,6 @@ impl Cells {
     pub fn seed(p: &crate::Params, capacity: usize, hormone: f32) -> Self {
         let mut cells = Self::empty(capacity.max(1));
         cells.count = 1;
-        let a = crate::hash::axis(p.seed, 0, u32::MAX);
-        let mut shape = sphere(p.r_div, a);
-        shape[crate::shape::RESERVE] = p.seed_reserve * p.r_div * p.r_div * p.r_div;
         // The root end of the seed: straight down, turned by the tilt toward a direction that
         // lies flat (across gravity).
         let down = p.gravity;
@@ -77,6 +74,13 @@ impl Cells {
         let len = flat.iter().map(|v| v * v).sum::<f32>().sqrt();
         let (sin, cos) = p.seed_tilt.to_radians().sin_cos();
         let g = [0, 1, 2].map(|k| cos * down[k] + sin * flat[k] / len);
+        // Its growth direction: drawn from the seed of the run, or its own root-to-shoot axis as
+        // far as the embryo comes with its cells already lengthened along it.
+        let drawn = crate::hash::axis(p.seed, 0, u32::MAX);
+        let a = [0, 1, 2].map(|k| (1.0 - p.seed_axis) * drawn[k] + p.seed_axis * g[k]);
+        let len = a.iter().map(|v| v * v).sum::<f32>().sqrt().max(1e-12);
+        let mut shape = sphere(p.r_div, a.map(|v| v / len));
+        shape[crate::shape::RESERVE] = p.seed_reserve * p.r_div * p.r_div * p.r_div;
         cells.set(
             0,
             Cell {
@@ -160,6 +164,15 @@ mod tests {
             ..p
         };
         assert_eq!(Cells::seed(&flat, 4, 0.0).pin[0], [0.0; 4]);
+        // An embryo whose cells already lengthen along its axis: the growth direction of the seed
+        // is its root end, not a direction drawn at random.
+        let files = crate::Params { seed_axis: 1.0, ..p };
+        let d = crate::shape::dir(&Cells::seed(&files, 4, 0.0).shape[0]);
+        assert!(
+            d[0].abs() < 1e-6 && (d[1] + 1.0).abs() < 1e-6 && d[2].abs() < 1e-6,
+            "{d:?}"
+        );
+        assert_ne!(crate::shape::dir(&seed.shape[0]), d);
         // A seed lying on its side: its root end points across gravity, as polarised as before.
         let lying = crate::Params { seed_tilt: 90.0, ..p };
         let q = Cells::seed(&lying, 4, 0.0).pin[0];

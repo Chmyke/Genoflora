@@ -173,6 +173,14 @@ pub struct Params {
     /// An embryo comes with its top-bottom axis set (its auxin flows toward the root pole before
     /// it germinates), and the daughters of a cell keep its polarity.
     pub seed_polarity: f32,
+    /// How far the cells of the seed already lengthen along its root-to-shoot axis, from 0 (a
+    /// direction drawn at random) to 1. The cells of an embryo lie in files along its axis and
+    /// lengthen along it when it germinates (Gendreau et al. 1997); the daughters of a cell keep
+    /// its growth direction. Off in the default genome: measured 2026-12-02, with nothing else
+    /// to turn the direction (`align` 0) an upright seed gives upright cells, but a seed lying on
+    /// its side gives a plant whose cells lie across its stem. What turns the direction in a real
+    /// plant (the stress in its walls) is still missing.
+    pub seed_axis: f32,
     /// How the seed lies in the soil: the angle, in degrees, between its root end and the way
     /// heavy things fall (environment). 0: root end down; 90: the seed lies on its side.
     pub seed_tilt: f32,
@@ -267,6 +275,7 @@ impl Params {
             "reserve_half" => &mut self.reserve_half,
             "seed_polarity" => &mut self.seed_polarity,
             "seed_tilt" => &mut self.seed_tilt,
+            "seed_axis" => &mut self.seed_axis,
             "max_half_length" => &mut self.max_half_length,
             "align" => &mut self.align,
             "surface" => &mut self.surface,
@@ -370,6 +379,7 @@ impl Default for Params {
             reserve_half: 1.0,
             seed_polarity: 1.0,
             seed_tilt: 0.0,
+            seed_axis: 0.0,
             max_half_length: 2.25,
             align: 10.0,
             divide_every: 1,

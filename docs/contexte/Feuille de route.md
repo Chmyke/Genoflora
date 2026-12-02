@@ -1939,3 +1939,41 @@ du chantier, dans l'ordre :
    forte, dans le plan de la peau ; `align` (le flux d'auxine) ne règle plus la direction.
 3. Recopie dans `step.wgsl`, comparaison au juge, contrôle d'émergence sur le grand axe vertical des
    cellules de la tige (aujourd'hui 0,5).
+
+### La direction d'allongement héritée de l'embryon : juste pour une graine droite, fausse pour une graine couchée (2026-12-02)
+
+Mandat de Mickaël : « fais ce qui te semble le mieux, toujours pour reproduire les modèles
+scientifiques ». Avant le chantier de la peau, une cause plus simple désignée par la mesure : la
+graine naît avec une direction d'allongement tirée au hasard, alors que les cellules d'un embryon
+sont déjà en files le long de son axe (Gendreau 1997), et que les filles gardent la direction de
+leur mère. Gène neuf, éteint : `seed_axis` (la direction d'allongement de la graine est son axe
+racine-tige), avec son test. Rien à recopier sur la carte (la graine est posée côté processeur).
+
+Carte de 16384, pas 24000 à 30000 :
+
+| Réglage | Plante | Grand axe vertical, tige / racine |
+|---|---|---|
+| référence | tige 100 × 29, racine 47 × 22 | 0,5 / 0,55 |
+| `seed_axis=1` | tige 96 × 30 | 0,5 / 0,56 |
+| `seed_axis=1 align=1`, `0.1`, `0.01` | tiges de 88 à 99 × 29 à 32 | 0,44, 0,36, 0,29 |
+| `seed_axis=1 align=0` | pointe perdue au pas 10000 (4 cellules) | 0,95 / 0,98 |
+| `seed_axis=1 align=0 restraint_made=0.1`, graines 1 à 3 | tige 116 à 118 × 30, racine 53 à 56 × 19 à 21, une pointe | 0,98 / 0,99 |
+| les mêmes, carte de 32768 | tige 157 × 30, racine 75 × 20 | 0,7 à 0,98 |
+| les mêmes, graine couchée (`seed_tilt=90`) | tige 68 × 32, racine 32 × 23, 17 foyers | 0,23 à 0,45 |
+
+Lecture :
+
+- Le moindre virage vers le flux d'auxine couche les cellules en travers (0,3, sous le hasard) : le
+  flux lu par une cellule va surtout de la peau vers l'intérieur. `align` n'est donc pas seulement
+  une cause différente du réel, il donne la mauvaise direction.
+- Sans aucun virage, l'axe de l'embryon se transmet intact et la plante droite est la meilleure
+  mesurée à ce jour (157 × 30, racine 75 × 20). Mais une graine couchée donne alors une plante
+  trapue, aux cellules couchées en travers de sa tige : dans le réel, la jeune pousse se courbe et
+  ses cellules relisent leur direction. L'héritage seul serait une béquille pour graine droite.
+- La largeur de la tige ne vient pas de l'allongement : cellules verticales ou non, elle fait 30.
+  Elle suit la taille de la pointe.
+
+Non adopté : la référence garde `align=10` et `seed_axis=0`. La suite reste le chantier décrit plus
+haut (une peau qui tient, puis la direction lue dans la tension des parois), avec une précision :
+la règle devra tourner la direction héritée, pas la créer, et le contrôle à passer est une graine
+couchée dont les cellules de la tige finissent verticales.
