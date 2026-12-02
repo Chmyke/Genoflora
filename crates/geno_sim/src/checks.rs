@@ -9,7 +9,8 @@ use crate::reference::Reference;
 
 /// The cell before the later rules, as the fixture of the tests that watch one rule alone: round
 /// cells, a relay that answers cytokinin in proportion, auxin that keeps young at the dose of a
-/// stem, no auxin breakdown, no seed reserve. It was the reference genome until 2026-11-28.
+/// stem, no auxin breakdown, no seed reserve, auxin made by light, every cell sensing gravity and
+/// reading its neighbours by their sum. It was the reference genome until 2026-11-28.
 pub fn bare() -> Params {
     Params {
         burn: 0.0,
@@ -27,6 +28,13 @@ pub fn bare() -> Params {
         seed_reserve: 0.0,
         max_half_length: 1.0,
         align: 0.0,
+        polar: 0.1,
+        pin_switch: 1.0,
+        pin_fair: 0.0,
+        grav_skin: 0.0,
+        light_production: 0.03,
+        young_production: 0.0,
+        auxin_lifts: 0.0,
         ..Params::default()
     }
 }
@@ -777,6 +785,7 @@ mod tests {
         let p = Params {
             production: 0.0,
             light_production: 0.0,
+            young_production: 0.0,
             decay: 0.0,
             burn: 0.0,
             ck_production: 0.0,

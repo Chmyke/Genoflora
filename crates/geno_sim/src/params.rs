@@ -43,8 +43,8 @@ pub struct Params {
     /// How fairly a cell reads which of its neighbours are richer, from 0 to 1. At 0 it adds up
     /// what its neighbours hold, so a cell of the skin, with neighbours on one side only, pumps
     /// inward even when they all hold the same. At 1 it reads only how they differ from one
-    /// another (a gradient), so even neighbours pull its pumps nowhere.
-    /// PROTOTYPE (2026-11-26), off in the default genome.
+    /// another (a gradient), so even neighbours pull its pumps nowhere. On (1) in the default genome
+    /// since 2026-12-02.
     pub pin_fair: f32,
     /// Auxin flow through a cell at which its pumps follow the flow half as much as they can.
     pub flux_half: f32,
@@ -53,18 +53,19 @@ pub struct Params {
     pub gravisense: f32,
     /// How much of its sense of gravity a cell of the skin loses, per unit of how much it is skin
     /// (`rules::skin`, 0.2 to 0.6 on a real skin): 0, every cell senses gravity alike; 5, a cell
-    /// that is skin by 0.2 or more senses none. The skin of a plant holds no heavy grains.
-    /// PROTOTYPE (2026-11-26), off in the default genome.
+    /// that is skin by 0.2 or more senses none. The skin of a plant holds no heavy grains. On (5)
+    /// in the default genome since 2026-12-02.
     pub grav_skin: f32,
     /// Auxin every cell makes per step, per unit of its volume, in the dark.
     pub production: f32,
     /// Auxin a cell makes on top of that, per step, per unit of its volume, in full light (light
-    /// feeds the sugars from which auxin is made).
+    /// feeds the sugars from which auxin is made). Off in the default genome since 2026-12-02: shade
+    /// raises auxin making rather than lowers it (Tao et al. 2008), and young tissues make the
+    /// most (young_production).
     pub light_production: f32,
     /// Auxin a cell makes on top of that, per step, per unit of its volume, when fully young:
     /// young tissues make the most auxin, and a leaf makes about a hundred times less once it has
     /// grown (Ljung et al. 2001). 0: youth changes nothing.
-    /// PROTOTYPE (2026-12-02), off in the default genome.
     pub young_production: f32,
     /// Fraction of hormone lost per step.
     pub decay: f32,
@@ -86,12 +87,17 @@ pub struct Params {
     pub ck_decay: f32,
     /// Cytokinin concentration at which its push on growth is half of its maximum.
     pub ck_half: f32,
-    /// Auxin concentration that halves the push of cytokinin (the two hormones oppose each
-    /// other: what counts is their ratio).
+    /// Auxin concentration that halves the push of cytokinin: where auxin peaks, a cell switches
+    /// cytokinin off on its own (AHP6, Besnard et al. 2014). Below it, auxin helps cytokinin
+    /// (`auxin_lifts`).
     pub ck_block: f32,
     /// How many times the brakes of a cell that holds no relay raise `ck_half`: how deaf to
     /// cytokinin a cell is before any relay reaches it (0: no brakes, every cell hears alike).
     pub ck_brake: f32,
+    /// How much auxin lifts those brakes too, per unit of its concentration: at `1 / auxin_lifts`
+    /// it has lifted half of them (in a shoot tip auxin switches off the type-A ARR genes through
+    /// MONOPTEROS, Zhao et al. 2010). 0: auxin leaves them.
+    pub auxin_lifts: f32,
     /// Relay concentration that lifts half of those brakes.
     pub relay_frees: f32,
     /// How sharply the relay lifts those brakes, as the exponent of the dose: 1, a little relay
@@ -219,6 +225,7 @@ impl Params {
             "ck_half" => &mut self.ck_half,
             "ck_block" => &mut self.ck_block,
             "ck_brake" => &mut self.ck_brake,
+            "auxin_lifts" => &mut self.auxin_lifts,
             "relay_frees" => &mut self.relay_frees,
             "relay_steep" => &mut self.relay_steep,
             "relay_made" => &mut self.relay_made,
@@ -263,16 +270,19 @@ impl Default for Params {
             mob_adh: 0.02,
             reach: 1.2,
             diffusion: 0.02,
-            polar: 0.1,
+            polar: 0.3,
             pin_rate: 0.01,
-            pin_switch: 1.0,
-            pin_fair: 0.0,
+            pin_switch: 10.0,
+            pin_fair: 1.0,
             flux_half: 0.01,
             gravisense: 0.3,
-            grav_skin: 0.0,
+            grav_skin: 5.0,
             production: 0.001,
-            light_production: 0.03,
-            young_production: 0.0,
+            light_production: 0.0,
+            // BALANCE, measured 2026-12-02 on the card at 16384 cells: at 0.005 the auxin peaks of
+            // the skin stay low on the stem, at 0.01 they form just under the tip, at 0.02 the tip
+            // is lost. With `polar` 0.3 and `pin_switch` 10 (at 0.1 or 1 the skin makes no peak).
+            young_production: 0.01,
             decay: 0.001,
             // BALANCE, measured 2026-11-28 on the card at 16000 cells: root 23 wide at 0, 18 at
             // 0.005, 17 here, 14 at 0.02, the stem unchanged (126 high for 30 wide). While the tip
@@ -296,6 +306,7 @@ impl Default for Params {
             // stem is lost at `ck_brake` 18, `relay_made` 0.12 or `restraint_made` 0.2, and
             // triples at 12, 0.18 or 0.05. A narrow window: to be widened.
             ck_brake: 15.0,
+            auxin_lifts: 1.0,
             relay_frees: 2.0,
             relay_steep: 4.0,
             relay_made: 0.15,

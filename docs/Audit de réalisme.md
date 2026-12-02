@@ -35,6 +35,12 @@ de mémoire. État du code : avant l'allumage de `young_production` (éteint par
 | Éteint : cytokinine faite selon l'auxine (`ck_production`). | Dans la tige, l'auxine freine plutôt sa fabrication (Nordström 2004, non vérifié). | contraire, éteint à raison | Aucune. |
 | Éteint : la peau ne sent pas la gravité (`grav_skin`). | Plus proche du réel que le réglage actuel. | fidèle, éteint | Avec la première correction. |
 
+## Suivi
+
+- 2026-12-02 : corrigés dans la référence, les points 2 (`young_production`, `light_production`
+  à 0), 3 (`auxin_lifts`, `ck_block` devenu l'effet AHP6) et 4 (`pin_fair=1`). La peau ne sent
+  plus la gravité (`grav_skin=5`), première moitié du point 1. Détail : Feuille de route.
+
 ## Les cinq à corriger d'abord (par effet probable sur la plante)
 
 1. La gravité sentie partout : elle crée tout l'axe tige-racine, alors que le réel s'appuie sur une

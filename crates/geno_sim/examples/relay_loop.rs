@@ -34,6 +34,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         mob_adh: 0.0,
         production: 0.0,
         light_production: 0.0,
+        young_production: 0.0,
         ..Params::default()
     };
     let (mut dome, mut start, mut within) = (false, 0.0_f32, 0.0_f32);

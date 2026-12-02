@@ -100,7 +100,10 @@ pub fn interact(me: &Cell, other: &Cell, p: &Params, g: &mut Gathered) {
 /// How strongly cytokinin calls in a cell, from 0 to 1: it holds cytokinin while auxin is scarce.
 /// A cell has brakes on its answer to cytokinin, and the relay it holds lifts them (WUS switches
 /// off the type-A ARR genes, Leibfried et al. 2005): a cell that holds relay hears cytokinin
-/// better, so the relay sustains its own making.
+/// better, so the relay sustains its own making. Auxin lifts the same brakes in its own way
+/// (through MONOPTEROS, Zhao et al. 2010): in a shoot tip it helps cytokinin, it does not oppose
+/// it. Where auxin peaks, a cell switches cytokinin off on its own (AHP6, Besnard et al. 2014):
+/// that is `ck_block`.
 #[inline]
 pub fn ck_call(p: &Params, auxin: f32, cytokinin: f32, relay: f32) -> f32 {
     // As a switch: the dose counts at the power `relay_steep` (1: in proportion).
@@ -108,7 +111,7 @@ pub fn ck_call(p: &Params, auxin: f32, cytokinin: f32, relay: f32) -> f32 {
         p.relay_frees.powf(p.relay_steep),
         relay.max(0.0).powf(p.relay_steep),
     );
-    let brakes = frees / (frees + held);
+    let brakes = frees / (frees + held) / (1.0 + p.auxin_lifts * auxin.max(0.0));
     let half = p.ck_half * (1.0 + p.ck_brake * brakes);
     (cytokinin / (half + cytokinin)) * (p.ck_block / (p.ck_block + auxin))
 }
@@ -505,6 +508,37 @@ mod tests {
         assert!((burnt(10.0) - 0.5 * 0.01 * 10.0).abs() < 1e-5, "{}", burnt(10.0));
         assert!(burnt(0.1) < 0.02 * 0.01 * 0.1, "{}", burnt(0.1));
         assert!(burnt(1000.0) > 0.98 * 0.01 * 1000.0, "{}", burnt(1000.0));
+    }
+
+    #[test]
+    fn auxin_lifts_the_brakes_on_cytokinin_like_the_relay_does() {
+        let p = Params {
+            ck_brake: 15.0,
+            relay_frees: 2.0,
+            relay_steep: 4.0,
+            ck_block: 1.0e6,
+            ..bare()
+        };
+        let lifting = Params {
+            auxin_lifts: 1.0,
+            ..p
+        };
+        // A cell without relay keeps its brakes: cytokinin calls little. Auxin at the dose that
+        // lifts half of them makes it call more, and more auxin more still.
+        let (none, half, much) = (
+            ck_call(&lifting, 0.0, 1.0, 0.0),
+            ck_call(&lifting, 1.0, 1.0, 0.0),
+            ck_call(&lifting, 10.0, 1.0, 0.0),
+        );
+        assert_eq!(none, ck_call(&p, 0.0, 1.0, 0.0));
+        // Brakes 1, half 1 + 15 = 16: 1/17. Brakes 1/2: half 8.5, 1/9.5. Brakes 1/11: 1/(2 + 15/11).
+        // Within what the far-off AHP6 switch (`ck_block` a million) still takes: 10 in a million.
+        let near = |a: f32, b: f32| (a - b).abs() < 2e-5 * b;
+        assert!(near(none, 1.0 / 17.0), "{none}");
+        assert!(near(half, 1.0 / 9.5), "{half}");
+        assert!(near(much, 1.0 / (2.0 + 15.0 / 11.0)), "{much}");
+        // Off, auxin changes nothing.
+        assert!(near(ck_call(&p, 10.0, 1.0, 0.0), none));
     }
 
     #[test]

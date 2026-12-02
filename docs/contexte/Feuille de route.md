@@ -80,9 +80,12 @@
 
 Le reste de ce fichier est le journal des mesures : n'y chercher qu'une section précise.
 
-- Référence (`Params::default`) : pointe de tige autonome (graine née sur sa réserve
+- Référence (`Params::default`, 2026-12-02) : pointe de tige autonome (graine née sur sa réserve
   `seed_reserve`, relais en interrupteur `relay_steep`, retenue de la peau), auxine qui se
-  neutralise (`burn=0.01`), cellules qui s'allongent. L'ancien génome : `checks::bare()`.
+  neutralise (`burn=0.01`), cellules qui s'allongent ; auxine faite par les cellules jeunes et non
+  par la lumière, auxine qui aide la cytokinine dans la tige (`auxin_lifts`), peau qui lit les
+  écarts et ne sent pas la gravité : des taches d'auxine naissent sur le flanc. L'ancien génome :
+  `checks::bare()`. Audit de réalisme : `docs/Audit de réalisme.md`.
 - Bilan, carte de 32768, pas 30000 : tige 161 × 31, racine 68 × 17, pointe 1880 cellules,
   jeunesse 0,67 contre 0,10. Tous les contrôles d'émergence passent.
 - Défauts connus : tige nue qui s'évase (20 à la base, 31 en haut), pointe qui grossit encore
@@ -1606,3 +1609,49 @@ naissent les feuilles, sans tuer la pointe et avec la silhouette de la référen
 trois graines, contrôles d'émergence avec ce génome. Fenêtre étroite (perdue à 0,02).
 Suite : 1. image et trois graines de ce génome ; 2. ce qui fait sortir un organe d'une tache ;
 3. l'audit de réalisme demandé par Mickaël (en cours dans la session du 2026-12-02).
+
+### Audit de réalisme, et une référence plus proche du réel (2026-12-02)
+
+Audit fait : `docs/Audit de réalisme.md` (chaque décision face au réel, sources, les cinq à
+corriger d'abord). Mandat de Mickaël : « fais ce qui te semble mieux par rapport à ma volonté de
+faire un truc très réaliste ». Trois des cinq corrections sont faites, dans l'ordre de ce qui
+bloquait les feuilles.
+
+Trois graines du génome à taches (auxine des cellules jeunes, sans `auxin_lifts`) : deux donnent
+la plante attendue (93 × 23 et 92 × 25, 7 et 12 taches), la troisième perd sa pointe à la sortie
+de terre (l'auxine y coupe encore la cytokinine).
+
+Règle neuve, `auxin_lifts` : dans une pointe de tige, l'auxine éteint les freins de la cytokinine
+(ARR7 et ARR15, par MONOPTEROS, Zhao et al. 2010), comme le fait le relais. `ck_block` devient ce
+qu'il est dans le réel, la coupure locale aux pics d'auxine (AHP6, Besnard et al. 2014). Née dans
+le juge avec son test (`auxin_lifts_the_brakes_on_cytokinin_like_the_relay_does`), recopiée dans
+`step.wgsl`, comparée cellule par cellule (`auxin_lifts_the_brakes_like_on_the_judge`).
+
+Graine 3 et graine 1, pas 20000 :
+
+| `auxin_lifts` / `ck_block` | Graine 3 | Graine 1 |
+|---|---|---|
+| 0 / 1 | pointe perdue | 93 × 23, pointe 669 |
+| 0 / 3 | 76 × 30 (carte pleine au pas 15000) | 77 × 31 |
+| 1 / 1 | 94 × 31, pointe 647 | 91 × 33, pointe 634 |
+| 1 / 3 et 3 / 1 ou 3 | 52 à 73 × 32 à 34, pointes de 950 à 3300 | idem |
+
+Retenu `auxin_lifts=1 ck_block=1` : quatre graines sur quatre gardent leur pointe (tiges de 91 à
+110 de haut, 30 à 33 de large au pas 20000 à 24000, 5 à 6 taches sous le sommet). Prix : la tige
+est plus large (31 contre 23).
+
+Nouvelle référence (`Params::default`) : `young_production=0.01`, `light_production=0`,
+`auxin_lifts=1`, `pin_fair=1`, `grav_skin=5`, `polar=0.3`, `pin_switch=10`. La cellule nue
+`checks::bare()` garde les anciennes valeurs, écrites en clair. Les neuf contrôles d'émergence
+passent sans changer un seuil. Seul ajustement : les tests de conservation coupent aussi la
+nouvelle source d'auxine.
+
+À l'image (`sorties/planches/cand_jeunesse.png`, `cand_auxine.png`, non versionnées) : pointe jeune
+nette, tige droite, cordons d'auxine le long de la tige, et pour la première fois des excroissances
+jeunes qui sortent du flanc au bas de la tige, chacune sur une tache d'auxine. Près de la pointe,
+les taches restent des cellules isolées qui ne sortent pas.
+
+Reste de l'audit, dans l'ordre : 1. la gravité sentie partout (toujours `gravisense=0.3` hors de la
+peau) ; 2. la direction d'allongement donnée par le flux d'auxine plutôt que par les tensions ;
+puis la réserve de graine qui rend tout l'embryon jeune, la retenue faite par la seule peau, le
+rajeunissement trop facile, et la source de cytokinine (racine, sève).

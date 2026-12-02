@@ -143,6 +143,7 @@ fn diffusion_conserves_the_hormone() -> Result<(), EngineError> {
         let p = Params {
             production: 0.0,
             light_production: 0.0,
+            young_production: 0.0,
             decay: 0.0,
             burn: 0.0,
             ck_production: 0.0,
@@ -368,6 +369,26 @@ fn young_cells_make_auxin_like_on_the_judge() -> Result<(), EngineError> {
         for i in 0..start.count {
             start.youth[i] = (i % 11) as f32 / 10.0;
         }
+        let mut gpu = GpuSim::new(&p, &start, adapter)?;
+        let gap = gap_to_judge(&mut gpu, &p, &start, exact_steps(adapter))?;
+        assert_eq!(gap.counts.0, gap.counts.1, "{adapter:?} {gap:?}");
+        assert!(gap.position <= 1e-3 && gap.mass <= 1e-4, "{adapter:?} {gap:?}");
+        Ok(())
+    })
+}
+
+// Auxin that lifts the brakes on cytokinin: same relay making on the card as on the judge.
+#[test]
+fn auxin_lifts_the_brakes_like_on_the_judge() -> Result<(), EngineError> {
+    on_each_adapter(|adapter| {
+        let p = Params {
+            auxin_lifts: 2.0,
+            ck_brake: 15.0,
+            relay_steep: 4.0,
+            relay_frees: 0.5,
+            ..stretching()
+        };
+        let start = lattice(500, 4096, &p);
         let mut gpu = GpuSim::new(&p, &start, adapter)?;
         let gap = gap_to_judge(&mut gpu, &p, &start, exact_steps(adapter))?;
         assert_eq!(gap.counts.0, gap.counts.1, "{adapter:?} {gap:?}");
