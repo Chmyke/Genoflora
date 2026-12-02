@@ -83,7 +83,7 @@ fn step(@builtin(global_invocation_id) g: vec3<u32>) {
         }
     }
     let lit = light(pi.xyz) * exp(-P.shade * cover);
-    let made = (P.production + P.light_production * lit) * vi;
+    let made = (P.production + P.light_production * lit + P.young_production * youth[i]) * vi;
     // Auxin switches on its own breakdown (mirrors finish).
     let dose = hi.x / vi;
     let burnt = P.burn * hi.x * dose / (P.burn_half + dose);

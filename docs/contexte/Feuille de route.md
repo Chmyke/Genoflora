@@ -1580,3 +1580,29 @@ reçue par la pointe ; la règle « la lumière fait l'auxine » met donc la sou
 pour les feuilles. Deux décisions pour Mickaël : la part de l'auxine faite par la lumière, et la
 cause suivante (une tache doit faire sortir un organe : aujourd'hui l'auxine ne garde jeune qu'à la
 dose d'un bout de racine, `youth_half=10`).
+
+Décision de Mickaël (2026-12-02) : A2, l'auxine faite par les jeunes organes, et en règle générale
+toujours l'option la plus proche du réel. Biologie vérifiée : toutes les cellules peuvent faire de
+l'auxine, les tissus jeunes en font le plus, et une feuille en fait environ cent fois moins une fois
+grande (Ljung et al. 2001, Plant J. 28:465) ; l'ombre augmente sa fabrication au lieu de la réduire
+(Tao et al. 2008, TAA1). La règle « la lumière fait l'auxine » met donc la source au mauvais endroit.
+
+Règle : `young_production`, auxine faite en plus par unité de volume, en proportion de la jeunesse
+de la cellule. Née dans le juge avec son test (`a_young_cell_makes_more_auxin_than_a_mature_one`),
+recopiée dans `step.wgsl`, comparée cellule par cellule (`young_cells_make_auxin_like_on_the_judge`).
+Éteinte dans le génome par défaut.
+
+Sur la carte, `grav_skin=5 pin_fair=1 polar=0.3 pin_switch=10 light_production=0`, pas 20000 :
+
+| `young_production` | Plante | Taches à moins de 30 du sommet |
+|---|---|---|
+| 0,005 | tige 92 × 31, pointe 1087 | 7, toutes basses (21 à 28 sous le sommet) |
+| 0,01 | tige 90 × 23, pointe 690, jeunesse 0,67 contre 0,15 | 7, de 3 à 19 sous le sommet, à 11 à 17 de l'axe, à 3 à 14 l'une de l'autre |
+| 0,02 | pointe perdue | 2 |
+| 0,05 | pointe errante, plante trapue | 12, en désordre |
+
+À 0,01, pour la première fois, les taches se placent sur le flanc juste sous la pointe, là où
+naissent les feuilles, sans tuer la pointe et avec la silhouette de la référence. Non fait : image,
+trois graines, contrôles d'émergence avec ce génome. Fenêtre étroite (perdue à 0,02).
+Suite : 1. image et trois graines de ce génome ; 2. ce qui fait sortir un organe d'une tache ;
+3. l'audit de réalisme demandé par Mickaël (en cours dans la session du 2026-12-02).

@@ -355,6 +355,27 @@ fn cells_stretch_in_the_dark_like_on_the_judge() -> Result<(), EngineError> {
     })
 }
 
+// Young cells make more auxin: same making on the card as on the judge, over a tissue whose
+// youths spread from mature to young.
+#[test]
+fn young_cells_make_auxin_like_on_the_judge() -> Result<(), EngineError> {
+    on_each_adapter(|adapter| {
+        let p = Params {
+            young_production: 0.02,
+            ..stretching()
+        };
+        let mut start = lattice(500, 4096, &p);
+        for i in 0..start.count {
+            start.youth[i] = (i % 11) as f32 / 10.0;
+        }
+        let mut gpu = GpuSim::new(&p, &start, adapter)?;
+        let gap = gap_to_judge(&mut gpu, &p, &start, exact_steps(adapter))?;
+        assert_eq!(gap.counts.0, gap.counts.1, "{adapter:?} {gap:?}");
+        assert!(gap.position <= 1e-3 && gap.mass <= 1e-4, "{adapter:?} {gap:?}");
+        Ok(())
+    })
+}
+
 // Auxin that breaks itself down where a cell is full of it: same loss on the card as on the judge.
 #[test]
 fn auxin_breaks_down_like_on_the_judge() -> Result<(), EngineError> {

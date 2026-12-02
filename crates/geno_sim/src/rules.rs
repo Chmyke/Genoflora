@@ -152,9 +152,9 @@ pub fn skin(g: &Gathered) -> f32 {
 pub fn finish(me: &Cell, g: &Gathered, p: &Params) -> Cell {
     let (pi, s, hi) = (&me.pr, &me.shape, &me.h);
     let volume = pi[3] * pi[3] * pi[3];
-    // Auxin is made everywhere, more where light reaches the cell.
+    // Auxin is made everywhere, more where light reaches the cell, and more in a young cell.
     let lit = soil::shaded(p, soil::light(p, pi), g.cover);
-    let made = (p.production + p.light_production * lit) * volume;
+    let made = (p.production + p.light_production * lit + p.young_production * me.youth) * volume;
     // Auxin switches on its own breakdown: a cell full of it loses it faster.
     let dose = hi[0] / volume;
     let burnt = p.burn * hi[0] * dose / (p.burn_half + dose);
@@ -505,6 +505,36 @@ mod tests {
         assert!((burnt(10.0) - 0.5 * 0.01 * 10.0).abs() < 1e-5, "{}", burnt(10.0));
         assert!(burnt(0.1) < 0.02 * 0.01 * 0.1, "{}", burnt(0.1));
         assert!(burnt(1000.0) > 0.98 * 0.01 * 1000.0, "{}", burnt(1000.0));
+    }
+
+    #[test]
+    fn a_young_cell_makes_more_auxin_than_a_mature_one() {
+        let p = Params {
+            young_production: 0.02,
+            ..bare()
+        };
+        // Auxin made in one step by a cell of volume eight under the soil (no light), from its
+        // youth: what it makes on top of a mature cell grows with its youth, by volume.
+        let made = |youth: f32| {
+            let mut c = cell([0.0, p.surface - 20.0, 0.0], 2.0, [0.0, 0.0]);
+            c.youth = youth;
+            finish(&c, &Gathered::default(), &p).h[0]
+        };
+        assert!(
+            (made(1.0) - made(0.0) - 0.02 * 8.0).abs() < 1e-5,
+            "{}",
+            made(1.0) - made(0.0)
+        );
+        assert!((made(0.5) - made(0.0) - 0.01 * 8.0).abs() < 1e-5);
+        // Off, youth changes nothing.
+        let off = Params {
+            young_production: 0.0,
+            ..p
+        };
+        let mut c = cell([0.0, p.surface - 20.0, 0.0], 2.0, [0.0, 0.0]);
+        let mature = finish(&c, &Gathered::default(), &off).h[0];
+        c.youth = 1.0;
+        assert_eq!(finish(&c, &Gathered::default(), &off).h[0], mature);
     }
 
     #[test]

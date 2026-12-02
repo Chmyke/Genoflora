@@ -13,3 +13,4 @@
 | Voir la plante pousser en 3D (fenêtre, captures) | `crates/geno_view`, mode d'emploi dans la Feuille de route |
 | Juger la plante sans fenêtre : planche d'images (`geno_view --sheet`) et bilan chiffré (sonde `report`) | mode d'emploi dans la Feuille de route, « Outils pour juger seul » |
 | Voir une plante cellule par cellule (visionneuse) | `tools/viewer.py`, mode d'emploi dans la Feuille de route |
+| Audit de réalisme : chaque décision du modèle face au réel, les cinq à corriger d'abord | `docs/Audit de réalisme.md` |

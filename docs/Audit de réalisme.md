@@ -1,0 +1,54 @@
+# Audit de réalisme (2026-12-02)
+
+Demandé par Mickaël : chaque décision du modèle était-elle la plus proche du réel, et quels
+raccourcis faussent la plante ? Fait par lecture de `rules.rs`, `params.rs` et de la Feuille de
+route, sources vérifiées en ligne quand elles ont un lien ; « non vérifié » marque une source citée
+de mémoire. État du code : avant l'allumage de `young_production` (éteint par défaut).
+
+## Décisions du modèle face au réel
+
+| Décision du modèle | Ce que fait le réel (source) | Verdict | Correction la plus fidèle proposée |
+|---|---|---|---|
+| Toutes les cellules sentent la gravité (`gravisense` 0,3, `grav_skin` 0) : les pompes de toute la plante tirent vers le bas. | Seules quelques cellules portent les grains lourds : la columelle de la coiffe ([Friml 2002](https://www.doi.org/10.1038/415806A)) et l'endoderme de la tige ([Fukaki/Kato 1998](https://www.scilit.net/publications/fe10cc0f0823028ead82877972326470)). Le transport vers le bas est une polarité propre au tissu : il continue dans un fragment de tige retourné ([coléoptiles](https://pmc.ncbi.nlm.nih.gov/articles/PMC396294)). | béquille (déjà dite le 2026-11-28) | Polarité de base posée dans l'embryon et transmise aux filles à chaque division. Gravité réservée aux cellules à grains. Bout de racine qui consomme son auxine, puis fontaine. |
+| L'auxine est faite en proportion de la lumière reçue (`light_production`). | Les tissus jeunes en font le plus ([Ljung 2001](https://pub.epsilon.slu.se/227/)), la racine aussi. L'ombre en fait faire plus, par TAA1 ([Tao 2008](https://pmc.ncbi.nlm.nih.gov/articles/PMC2442466)). Les sucres l'augmentent ([Sairanen 2012](https://pmc.ncbi.nlm.nih.gov/articles/PMC3556965)), mais ils circulent : ce n'est pas la lumière reçue par la cellule. | contraire au réel | Fabrication liée à la jeunesse (`young_production`, en essai), puis sucre à l'échelle de la plante et ombre. |
+| L'auxine coupe l'effet de la cytokinine partout (`ck_block`). | Dans la pointe de tige, l'auxine éteint ARR7 et ARR15 et renforce la réponse à la cytokinine ([Zhao 2010](https://www.nature.com/articles/nature09126)). L'opposition vaut dans la racine. Dans les jeunes organes, le frein est local : AHP6, déclenché par l'auxine ([Besnard 2014](https://ideas.repec.org/a/nat/nature/v505y2014i7483d10.1038_nature12791.html)). | contraire au réel dans la tige | Dans la tige, l'auxine lève les freins ; un inhibiteur mobile de type AHP6, fait là où l'auxine culmine, coupe localement. |
+| La lecture « vers la voisine la plus riche » additionne les voisines (`pin_fair` 0) : la peau pompe vers l'intérieur. | Dans l'épiderme, PIN1 pointe vers des pics situés dans l'épiderme ([Jönsson 2006](https://www.pnas.org/doi/10.1073/pnas.0510457103), non vérifié). | contraire au réel (effet du calcul) | `pin_fair` à 1. |
+| Canalisation : les pompes suivent le flux quand la cellule est riche. | Mitchison 1980 ; Bayer 2009 (non vérifié ici). | fidèle | Aucune. |
+| La cytokinine est faite par les cellules éclairées (`ck_light`). | LOG4 dans l'épiderme L1 ([Chickarmane 2012](https://pmc.ncbi.nlm.nih.gov/articles/PMC3309735)) ; la lumière réveille WUS par la cytokinine ([Pfeiffer 2016](https://elifesciences.org/articles/17023)). L'apport principal vient de la racine par la sève. | approximation acceptable | Peau jeune, augmentée par la lumière perçue ; plus tard une source racinaire. |
+| Cytokinine → relais (WUS) → lève les freins ; le relais passe de cellule en cellule. | [Leibfried 2005](https://www.doi.org/10.1038/nature04270), [Gordon 2009](https://ui.adsabs.harvard.edu/abs/2009PNAS..10616529G), [Yadav 2011](https://pmc.ncbi.nlm.nih.gov/articles/PMC3197201). | fidèle | Aucune. |
+| Relais en interrupteur (`relay_steep` 4). | Effet de seuil de WUS (Perales 2016, non vérifié). | approximation acceptable | Garder. |
+| La retenue (CLV3) n'est faite que par la peau qui tient du relais. | CLV3 est exprimé dans les cellules souches de la zone centrale, L1 et L2 surtout ([synthèse](https://pmc.ncbi.nlm.nih.gov/articles/PMC161677)), activé par WUS ([Yadav 2011](https://pmc.ncbi.nlm.nih.gov/articles/PMC3197201)). | approximation discutable | Fabrication par toute cellule à relais modéré, éteinte où il est fort (Perales 2016, non vérifié). |
+| La retenue diffuse. | Peptide sécrété, mobile. | fidèle | Aucune. |
+| Le relais garde les cellules jeunes. | WUS ne tient que les cellules souches ; le reste du dôme reste jeune par STM (non vérifié). | approximation | Plus tard, un signal de type STM. |
+| Une forte dose d'auxine garde jeune (racine). | Gradients PLT (non vérifié ici). | fidèle | Aucune. |
+| La jeunesse revient si les hormones reviennent. | Une cellule mûre se dédifférencie rarement (cal, blessure). | approximation douteuse | Mûrir vite, rajeunir très lentement, sauf tissus restés compétents. |
+| Seuil de jeunesse pour se diviser. | La capacité de division se perd à la différenciation. | approximation acceptable | Aucune. |
+| Division en travers du grand axe, avec hasard. | Règle d'Errera aléatoire (Besson et Dumais 2011, non vérifié). | fidèle | Aucune. |
+| La réserve de graine garde jeune tout l'embryon. | Les sucres activent les méristèmes par TOR ([Xiong 2013](https://www.scilit.net/publications/efe71d344b8db1842931466db7bc3726)) ; l'embryon arrive polarisé, et la germination est d'abord un allongement sans division ([Gendreau 1997](https://pmc.ncbi.nlm.nih.gov/articles/PMC158305)). | béquille partielle | Réserve dans un organe (cotylédon) qui livre du sucre ; le sucre active seulement les cellules capables de se diviser. |
+| Allongement : direction donnée par le flux d'auxine. | La direction suit les microfibrilles et les microtubules, alignés sur les contraintes mécaniques ([Hamant 2008](https://resolver.caltech.edu/CaltechAUTHORS:HAMsci08)). | cause différente | Direction alignée sur la tension subie ; l'auxine règle l'intensité. |
+| Mécanique de particules : les cellules glissent et changent de voisines. | Les cellules végétales sont collées par leurs parois. | contraire au réel, assumé | À long terme, voisines fixes (modèle à sommets) ; en attendant, adhésion plus forte. |
+| La pression freine la croissance (Lockhart). | Retour mécanique réel ([Hamant 2008](https://resolver.caltech.edu/CaltechAUTHORS:HAMsci08)). | approximation acceptable | Aucune. |
+| Sol : frottement et dureté. | [Bengough 2011](https://discovery.dundee.ac.uk/en/publications/root-elongation-water-stress-and-mechanical-impedance-a-review-of/). | fidèle | Aucune. |
+| Lumière atténuée dans le sol et par les cellules du dessus. | Beer-Lambert. | fidèle | Aucune. |
+| L'auxine déclenche sa neutralisation (`burn`, GH3). | [Staswick 2005](https://pmc.ncbi.nlm.nih.gov/articles/PMC548830). | fidèle | Aucune. |
+| Éteint : allongement dans le noir (`dark_stretch`). | Étiolement réel ([Gendreau 1997](https://pmc.ncbi.nlm.nih.gov/articles/PMC158305)). | fidèle, éteint | À rallumer quand l'auxine ne dépendra plus de la lumière. |
+| Éteint : cytokinine faite selon l'auxine (`ck_production`). | Dans la tige, l'auxine freine plutôt sa fabrication (Nordström 2004, non vérifié). | contraire, éteint à raison | Aucune. |
+| Éteint : la peau ne sent pas la gravité (`grav_skin`). | Plus proche du réel que le réglage actuel. | fidèle, éteint | Avec la première correction. |
+
+## Les cinq à corriger d'abord (par effet probable sur la plante)
+
+1. La gravité sentie partout : elle crée tout l'axe tige-racine, alors que le réel s'appuie sur une
+   polarité transmise et sur quelques cellules spécialisées.
+2. L'auxine faite selon la lumière reçue : sens inversé (l'ombre en fait faire plus) et sources au
+   mauvais endroit. Correction en essai : `young_production` (journal du 2026-12-02).
+3. `ck_block` dans la tige : le réel fait l'inverse, et c'est cette règle qui perd la pointe quand
+   `pin_fair` est allumé.
+4. La peau qui pompe vers l'intérieur (`pin_fair` 0) : effet du calcul, il empêche les taches du
+   flanc, donc les feuilles.
+5. La direction d'allongement donnée par le flux d'auxine : dans le réel, les contraintes
+   mécaniques la fixent ; cause possible de la tige qui s'évase (non mesuré).
+
+Ensuite : la réserve de graine qui rend tout l'embryon jeune sans structure de départ.
+
+Les corrections 1 et 2 risquent de défaire l'équilibre actuel des réglages, déjà étroit ; la 3 et
+la 4 peuvent s'essayer ensemble sur le banc.

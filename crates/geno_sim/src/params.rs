@@ -61,6 +61,11 @@ pub struct Params {
     /// Auxin a cell makes on top of that, per step, per unit of its volume, in full light (light
     /// feeds the sugars from which auxin is made).
     pub light_production: f32,
+    /// Auxin a cell makes on top of that, per step, per unit of its volume, when fully young:
+    /// young tissues make the most auxin, and a leaf makes about a hundred times less once it has
+    /// grown (Ljung et al. 2001). 0: youth changes nothing.
+    /// PROTOTYPE (2026-12-02), off in the default genome.
+    pub young_production: f32,
     /// Fraction of hormone lost per step.
     pub decay: f32,
     /// Fraction of its auxin a cell full of it breaks down per step, on top of `decay`: auxin
@@ -203,6 +208,7 @@ impl Params {
             "grav_skin" => &mut self.grav_skin,
             "production" => &mut self.production,
             "light_production" => &mut self.light_production,
+            "young_production" => &mut self.young_production,
             "decay" => &mut self.decay,
             "burn" => &mut self.burn,
             "burn_half" => &mut self.burn_half,
@@ -266,6 +272,7 @@ impl Default for Params {
             grav_skin: 0.0,
             production: 0.001,
             light_production: 0.03,
+            young_production: 0.0,
             decay: 0.001,
             // BALANCE, measured 2026-11-28 on the card at 16000 cells: root 23 wide at 0, 18 at
             // 0.005, 17 here, 14 at 0.02, the stem unchanged (126 high for 30 wide). While the tip
