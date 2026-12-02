@@ -54,6 +54,11 @@ de mémoire. État du code : avant l'allumage de `young_production` (éteint par
   racine, même avec la graine polarisée), et la coiffe pousse l'auxine vers le bas au lieu de la
   renvoyer de côté.
 
+- 2026-12-02, point 5 mesuré : avec des pompes qui tiennent leur place, le flux d'auxine n'a plus de
+  direction commune et les cellules de la tige s'allongent au hasard (grand axe vertical 0,5 contre
+  0,8). La direction par le flux ne tenait que par un flux forcé à la verticale. À faire : mesurer
+  dans le juge si les forces de contact portent une direction lisible.
+
 ## Les cinq à corriger d'abord (par effet probable sur la plante)
 
 1. La gravité sentie partout : elle crée tout l'axe tige-racine, alors que le réel s'appuie sur une

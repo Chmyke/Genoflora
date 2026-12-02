@@ -234,6 +234,35 @@ pub fn peaks(c: &Cells, p: &Params, keep: impl Fn(&[f32; 4]) -> bool) -> (f32, V
     (mean, out)
 }
 
+/// The cells around a point: how many, how young, how rich in auxin.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Patch {
+    pub cells: usize,
+    /// Mean youth, and mean auxin concentration.
+    pub youth: f32,
+    pub auxin: f32,
+}
+
+/// The cells whose centre lies within `reach` of `at`. Around an auxin peak of the skin it tells
+/// whether the peak is a lone cell on mature tissue or sits in a patch of young cells that hold
+/// auxin: only the second can grow out into an organ.
+pub fn patch(c: &Cells, at: [f32; 3], reach: f32) -> Patch {
+    let mut out = Patch::default();
+    for i in 0..c.count {
+        let q = c.pr[i];
+        let d2: f32 = (0..3).map(|k| (q[k] - at[k]).powi(2)).sum();
+        if d2 <= reach * reach {
+            out.cells += 1;
+            out.youth += c.youth[i];
+            out.auxin += c.h[i][crate::cells::AUXIN] / (q[3] * q[3] * q[3]);
+        }
+    }
+    let n = out.cells.max(1) as f32;
+    out.youth /= n;
+    out.auxin /= n;
+    out
+}
+
 /// The lit cells at one distance from a point (the centre of a focus, usually).
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Ring {
@@ -925,6 +954,20 @@ mod tests {
         assert!(start.toward[0] > 0.99, "{start:?}");
         // One cell alone heads nowhere.
         assert_eq!(heading(&cells, |q| q[0] < 1.0, 4.0), None);
+    }
+
+    #[test]
+    fn the_patch_around_a_point_reads_the_cells_within_reach_only() {
+        let p = bare();
+        // Cells every 1.5 down a column, the n-th of youth n / 10; auxin 2 in the second.
+        let mut cells = column(p.surface + 20.0);
+        cells.h[1][crate::cells::AUXIN] = 2.0;
+        let top = [0.0, p.surface + 20.0, 0.0];
+        let near = patch(&cells, top, 2.0);
+        assert_eq!((near.cells, near.auxin), (2, 1.0));
+        assert!((near.youth - 0.05).abs() < 1e-6);
+        // Nothing within reach: an empty patch.
+        assert_eq!(patch(&cells, [50.0, 0.0, 0.0], 2.0), Patch::default());
     }
 
     #[test]

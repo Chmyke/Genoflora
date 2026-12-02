@@ -92,14 +92,20 @@ Le reste de ce fichier est le journal des mesures : n'y chercher qu'une section 
 - Bilan (2026-12-02, `restraint_made=0.1`), carte de 32768, pas 30000, quatre graines : tige 127 à
   135 × 36 à 38, racine 59 à 67 × 25 à 27, pointe 1100 à 1200 cellules, jeunesse 0,69 contre 0,10.
   Avec la retenue à 0,12 (référence) : tige 134 à 144 × 34 à 37, racine 61 à 72 × 25 à 39.
-- Défauts connus : tige nue qui s'évase (20 à la base, 31 en haut), pointe qui grossit encore
-  sur une grande carte, fenêtre de réglage étroite (20 %), une pointe perdue ne revient pas.
+- Défauts connus : tige large (29 à 37) dont les cellules s'allongent au hasard depuis le 2026-12-02
+  (grand axe vertical 0,5 contre 0,8 : le flux d'auxine n'a plus de direction commune), pointe de
+  tige vidée de son auxine, pointe qui grossit encore sur une grande carte, fenêtre de réglage
+  étroite, une pointe perdue ne revient pas. Les grains lourds construisent encore l'axe de la
+  racine (sans eux, pas de racine).
 - Éteints, dans le code : `grav_skin`, `pin_fair` (font perdre la pointe ou épaississent la
   racine), `dark_stretch` (n'a pas servi). La fontaine de la racine est mise de côté.
 - Dette : la réserve de graine loge dans une case libre de la forme (`shape::RESERVE`).
 - Chantier en cours (avis de Mickaël, 2026-11-28 : ajouter des mécaniques plutôt que s'acharner
   sur les réglages) : les feuilles, c'est-à-dire la sortie du flanc par l'auxine de la peau.
-  2026-12-02 : `pin_fair` perd la pointe parce que l'auxine gardée par la peau bloque la cytokinine
+  2026-12-02 (soir) : les taches sont nombreuses (6 à 18) mais d'une cellule chacune, à une dose
+  (1 à 7) que le flanc ne lit pas ; deux décisions attendent Mickaël (réponse du flanc à une tache,
+  direction d'allongement par les contraintes). Détail : trois dernières sections du journal.
+  2026-12-02 (matin) : `pin_fair` perd la pointe parce que l'auxine gardée par la peau bloque la cytokinine
   (`ck_block`) ; sur le banc, des taches d'auxine naissent sur le flanc (lecture équitable, peau sans
   gravité, pompes « vers la voisine riche », transport fort) ; sur la carte, pas encore près du
   sommet. Mesure : `checks::peaks`. Détail : dernière section du journal.
@@ -1819,3 +1825,77 @@ Deux écarts au réel que la mesure désigne :
 - Dans le réel, les cellules de coiffe ne poussent pas l'auxine vers le bas : elles la renvoient
   de côté, vers le flanc inférieur, et c'est l'écart d'allongement entre les deux flancs qui courbe
   la racine. Ici le redressement se fait par déplacement du maximum, pas par courbure.
+
+### Les taches du flanc : nombreuses, mais une cellule chacune, à une dose que le flanc ne lit pas (2026-12-02)
+
+Aucune règle ajoutée. Outil neuf : `checks::patch` (les cellules autour d'un point : effectif,
+jeunesse, auxine), avec son test ; la sonde `report` l'imprime autour de chaque tache, à 2 et à 5.
+
+Nouvelle référence, carte de 32768, pas 30000, quatre graines : 6 à 18 taches à moins de 30 du
+sommet (2 à 10 avant les pompes qui tiennent leur place), de 2 à 19 fois la peau (moyenne de la peau
+0,35 à 0,5), dont plusieurs à 2 à 9 sous le sommet. Les taches ne sont donc plus rares.
+
+Autour des taches (graines 2 et 4) :
+
+| Où | Dose de la tache | Dose moyenne à 5 autour | Jeunesse à 2 / à 5 autour |
+|---|---|---|---|
+| 2 à 9 sous le sommet | 0,4 à 3,7 | 0,15 à 0,8 | 0,6 à 0,77 / 0,5 à 0,74 (la zone jeune de la pointe) |
+| 12 à 29 sous le sommet | 0,6 à 7,6 | 0,2 à 1 (2,5 pour la plus forte) | 0,17 à 0,59 / 0,13 à 0,38 |
+
+Lecture : une tache est une cellule isolée, pas une plage. Près de la pointe elle tombe dans un
+tissu déjà jeune, où elle ne change rien ; plus bas elle est seule sur un tissu mûr et ne le
+rajeunit qu'à peine (0,59 contre 0,34 pour la plus forte). Deux choses manquent pour qu'un organe
+en sorte : que la tache soit une plage de plusieurs cellules, et qu'une cellule du flanc réponde à
+la dose qu'une tache atteint (1 à 7). Aujourd'hui l'auxine ne garde jeune qu'à la dose d'un bout de
+racine (`youth_half=10`, bout de racine à 30 à 60) et ne pousse la croissance qu'à la même échelle
+(`half_sat=10`).
+
+Essai sans règle neuve, pour vérifier la lecture (pas 20000 à 30000, carte de 32768) :
+
+| Réglage | Plante | Foyers jeunes en l'air |
+|---|---|---|
+| référence | tige 134 à 144 × 34 à 37 | 4 à 14 |
+| `youth_half=5` | tige 117 × 40, racine 61 × 31 | 24 au pas 20000 |
+| `youth_half=3` | carte pleine au pas 20000 : tige 93 × 37, racine 51 × 29 | 29 |
+
+À l'image (`sorties/planches/cmp2.jpg`, non versionnée) : avec `youth_half=3`, chaque tache du
+flanc devient une plage ronde de cellules jeunes, espacée des autres, et des excroissances sortent
+au bas de la tige. La réponse à la dose est donc bien ce qui manque. Mais ce réglage est celui
+qu'on a quitté le 2026-11-28 (l'auxine y choisit qui se divise dans toute la tige) : la tige
+s'élargit et la racine aussi. Dans le réel, la réponse est propre au flanc : le maximum d'auxine y
+allume, par MONOPTEROS, les gènes AINTEGUMENTA et PLETHORA 3, 5, 7 qui font proliférer l'ébauche
+(Prasad et al. 2011, Pinon et al. 2013, non vérifiés en ligne), et il ramollit la paroi (expansines,
+Fleming et al. 1997, non vérifié en ligne). Décision à prendre avec Mickaël.
+
+Vu à l'image : sur la peau, l'auxine dessine un réseau de cordons qui se rejoignent, comme des
+nervures. Non mesuré.
+
+### Reste de l'audit : l'allongement n'a plus de direction dans la tige (2026-12-02)
+
+Mesuré sur la nouvelle référence (sonde `report`, « upright » : 1 quand le grand axe des cellules
+est vertical, 0,5 quand il est tiré au hasard) :
+
+| Génome | Tige, grand axe vertical | Racine |
+|---|---|---|
+| gravité sentie partout (ancienne béquille) | 0,87 à 0,95 | |
+| référence du matin (pompes lentes) | 0,57 à 0,83 | |
+| nouvelle référence (pompes qui tiennent leur place) | 0,49 à 0,54 | 0,49 à 0,55 |
+| la même, `align` de 100 à 10 000 000 | 0,50 à 0,56 | 0,53 à 0,64 |
+
+Les cellules s'allongent toujours (2 à 2,5 fois plus longues que larges), mais dans n'importe quel
+sens : la tige gagne en largeur ce qu'elle perd en hauteur (100 × 29 contre 120 × 25 à 16384
+cellules). Tourner plus fort vers le flux n'y change rien : ce n'est pas un flux trop faible, c'est
+un flux sans direction commune. Avec des pompes qui tiennent leur place, l'auxine ne descend plus en
+nappe droite, elle court dans un réseau de cordons (pompes polarisées à 1,0, tournées vers le bas à
+0,2 à 0,5 seulement).
+
+C'est le point 5 de l'audit, maintenant mesuré : la direction d'allongement donnée par le flux
+d'auxine ne tenait que parce que la gravité, puis des pompes lentes, forçaient un flux vertical.
+Dans le réel, la direction vient des contraintes mécaniques (Hamant 2008). Obstacle à lever avant
+d'écrire la règle : dans un organe réel, c'est la peau tendue par la pression des tissus internes
+qui porte la contrainte lue par les cellules ; la mécanique de particules d'ici n'a pas de peau
+tendue (toutes les cellules collent de la même façon). Il faudra d'abord mesurer si les forces de
+contact portent une direction lisible (tenseur des forces par cellule), dans le juge.
+
+Non faits : la réserve de graine dans un organe (cotylédon), la retenue faite par toute cellule à
+relais modéré (source Perales 2016 non vérifiée).

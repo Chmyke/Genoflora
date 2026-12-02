@@ -19,8 +19,8 @@
 //! `seed_relay` is the relay the seed cell holds at first (an embryo already carries its tip).
 use geno_gpu::{Adapter, GpuSim};
 use geno_sim::checks::{
-    Layer, across, budget, foci, heading, kept_neighbours, length_over_width, long_axis, peaks, profile,
-    pumps_across, run, under,
+    Layer, across, budget, foci, heading, kept_neighbours, length_over_width, long_axis, patch, peaks,
+    profile, pumps_across, run, under,
 };
 use geno_sim::{Cells, Engine, Params};
 
@@ -196,12 +196,22 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     .filter(|&(m, _)| m != n)
                     .map(|(_, o)| (0..3).map(|d| (o.at[d] - k.at[d]).powi(2)).sum::<f32>().sqrt())
                     .fold(f32::INFINITY, f32::min);
+                // What lies around the peak: a peak that starts an organ sits in a patch of
+                // young cells that hold auxin, not in one lone cell on mature tissue.
+                let patch: Vec<String> = PEAK_PATCHES
+                    .iter()
+                    .map(|&reach| {
+                        let around = patch(&cells, k.at, reach);
+                        format!("{}/{:.2}/{:.2}", around.cells, around.youth, around.auxin)
+                    })
+                    .collect();
                 println!(
-                    "  {:>6.1} under the summit, {:>5.1} from its vertical, {:>6.1} times the skin, nearest peak {:>5.1}",
+                    "  {:>6.1} under the summit, {:>5.1} from its vertical, {:>6.1} times the skin, nearest peak {:>5.1}, cells/youth/auxin within 2 and 5: {}",
                     top[1] - k.at[1],
                     (k.at[0] - top[0]).hypot(k.at[2] - top[2]),
                     k.over_skin,
-                    nearest
+                    nearest,
+                    patch.join(" ")
                 );
             }
         }
@@ -295,6 +305,8 @@ const ACROSS_NEAR: f32 = 4.0;
 const ACROSS_FAR: f32 = 12.0;
 const ACROSS_THICK: f32 = 2.0;
 const ACROSS_LAYERS: usize = 20;
+/// How far around each auxin peak of the skin its patch is read.
+const PEAK_PATCHES: [f32; 2] = [2.0, 5.0];
 /// How far under the summit the auxin peaks of the skin are looked for.
 const PEAK_REACH: f32 = 30.0;
 
