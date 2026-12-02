@@ -1783,3 +1783,39 @@ Limites : la tige reste plus large qu'avant (29 à 37 selon l'effectif) ; une po
 auxine n'est pas le réel (dans une vraie pointe la peau conduit l'auxine vers le haut, vers les
 ébauches ; ici toutes les cellules héritent d'une polarité vers le bas) ; les pompes du bout de
 racine pointent encore en tous sens (0,24 vers le bas), la coiffe n'est pas un tissu.
+
+### Une graine couchée : la coiffe redresse la racine, et la polarité de la graine ne compte plus (2026-12-02)
+
+Outils neufs : `seed_tilt` (environnement : l'angle, en degrés, entre le bout racine de la graine et
+la verticale) et `checks::heading` (le bout d'un organe est sa cellule la plus riche en auxine ; son
+cap va du milieu des cellules situées entre 12 et 24 du bout vers le milieu de celles à moins de
+12), avec leurs tests. La sonde `report` imprime à chaque relevé la profondeur du bout de racine,
+son écart à la graine et son cap. Le cap lu sur 6 seulement saute trop (30 à 86° sur une graine
+droite) : la cellule la plus riche change d'un relevé à l'autre dans un bout large de 20.
+
+Référence, carte de 16384, pas 24000 :
+
+| Graine | Bout de racine, profondeur / écart | Cap, degrés hors de la verticale |
+|---|---|---|
+| droite | 46 / 17 | 23 |
+| couchée (90°), graines 1, 2, 3 | 44 / 4, 46 / 17, 43 / 10 | 9, 6, 12 |
+| retournée (180°) | 46 / 8 | 11 |
+| couchée, sans sens de la gravité (`gravisense=0`) | 2 / 23 | 100 |
+| droite, sans sens de la gravité | 8 / 15 | 47 (racine 15 × 30, 11 foyers) |
+| droite, graine non polarisée (`seed_polarity=0`) | 45 / 4 | 12 (racine 45 × 21, 2 foyers) |
+
+Lecture : les cellules à grains lourds, là où l'auxine culmine, font leur travail de coiffe. La
+racine descend quelle que soit la pose de la graine, et la plante est la même. Contrôle
+d'émergence : `a_seed_lying_on_its_side_still_sends_its_root_down`.
+
+Deux écarts au réel que la mesure désigne :
+
+- La polarité de la graine ne sert plus à rien : sans elle la plante est la même, et sans gravité
+  elle ne suffit pas à faire une racine (15 de profondeur, 11 foyers). Dans le réel, c'est
+  l'inverse : une racine pousse dans le sens de sa polarité même sans gravité (clinostat, mutants
+  sans amidon), la gravité ne fait que la courber. Ici les grains lourds construisent encore l'axe.
+  Avec `statolith_half=3`, toute cellule à dose 3 porte la moitié de ses grains : c'est toute la
+  pointe de racine, pas quelques cellules de coiffe.
+- Dans le réel, les cellules de coiffe ne poussent pas l'auxine vers le bas : elles la renvoient
+  de côté, vers le flanc inférieur, et c'est l'écart d'allongement entre les deux flancs qui courbe
+  la racine. Ici le redressement se fait par déplacement du maximum, pas par courbure.

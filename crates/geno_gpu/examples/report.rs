@@ -238,7 +238,7 @@ fn print_root_cut(cells: &Cells, p: &Params, tip: [f32; 3], above: f32) {
 }
 
 /// How far from the root tip its heading is read.
-const HEADING_REACH: f32 = 6.0;
+const HEADING_REACH: f32 = 12.0;
 /// Thickness of the bands of the auxin budget of the root.
 const BUDGET_THICK: f32 = 4.0;
 

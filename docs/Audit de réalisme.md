@@ -49,6 +49,11 @@ de mémoire. État du code : avant l'allumage de `young_production` (éteint par
   le courant de la racine. Remplacée par des pompes qui tiennent leur place par elles-mêmes
   (`pin_hold=1`, `pin_rate=0.01`) : racine de 59 à 67 au lieu de 35. Mesure : `checks::budget`.
 
+- 2026-12-02, graine couchée : la racine descend quelle que soit la pose de la graine (cap à 6 à 12°
+  de la verticale). Reste du point 1 : les grains lourds construisent encore l'axe (sans eux, pas de
+  racine, même avec la graine polarisée), et la coiffe pousse l'auxine vers le bas au lieu de la
+  renvoyer de côté.
+
 ## Les cinq à corriger d'abord (par effet probable sur la plante)
 
 1. La gravité sentie partout : elle crée tout l'axe tige-racine, alors que le réel s'appuie sur une

@@ -3,7 +3,7 @@
 //! (the software adapter would take hours).
 
 use geno_gpu::{Adapter, GpuSim};
-use geno_sim::checks::{across, foci, lie, packing, run};
+use geno_sim::checks::{across, foci, heading, lie, packing, run};
 use geno_sim::{Cells, Engine, EngineError, Params};
 
 /// Grows a seed until the tissue is nearly full, or `None` without a graphics card.
@@ -435,5 +435,41 @@ fn a_tip_held_by_the_relay_alone_keeps_its_size_on_a_rising_stem() -> Result<(),
         // On a stem, not a ball.
         assert!(height > 2.5 * width, "seed {seed}: {height} x {width}");
     }
+    Ok(())
+}
+
+// Nothing tells the root where down is but the heavy grains of the cells where its auxin peaks
+// (the cap of a real root). A seed lying on its side, its root end pointing across gravity, still
+// sends its root down; the same seed whose cells sense no gravity makes no root at all, its auxin
+// peak stays near the surface. Measured 2026-12-02, three seeds lying: the peak ends 43 to 46 deep
+// and heads 6 to 12 degrees off the vertical; without the sense of gravity, 2 deep, heading 100.
+#[test]
+fn a_seed_lying_on_its_side_still_sends_its_root_down() -> Result<(), EngineError> {
+    let lying = Params {
+        seed_tilt: 90.0,
+        ..Params::default()
+    };
+    let numb = Params {
+        gravisense: 0.0,
+        ..lying
+    };
+    // How deep under the surface the auxin peak of the root lies, and how far off the vertical
+    // the root heads there, in degrees.
+    let tip = |p: &Params, cells: &Cells| {
+        let end = heading(cells, |q| geno_sim::soil::share(p, &q[..3]) >= 0.5, 12.0);
+        end.map_or((0.0, 180.0), |e| {
+            let down: f32 = (0..3).map(|k| e.toward[k] * p.gravity[k]).sum();
+            (p.surface - e.tip[1], down.clamp(-1.0, 1.0).acos().to_degrees())
+        })
+    };
+    let (Some(a), Some(b)) = (grow(&lying)?, grow(&numb)?) else {
+        return Ok(());
+    };
+    let (sensing, blind) = (tip(&lying, &a), tip(&numb, &b));
+    eprintln!(
+        "root tip, depth and degrees off the vertical: lying seed {sensing:?}, without the sense of gravity {blind:?}"
+    );
+    assert!(sensing.0 >= 30.0, "{sensing:?}");
+    assert!(blind.0 <= 15.0, "{blind:?}");
     Ok(())
 }
