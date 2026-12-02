@@ -71,10 +71,25 @@ fn stretched_cells_line_up_with_the_auxin_flow() -> Result<(), EngineError> {
         (1, [0.6, 0.0, 0.8]),
     ];
     let (mut turning, mut control) = (0.0, 0.0);
+    // The pumps of the genome the rule was measured on (`checks::bare`): every cell senses gravity
+    // and the seed has no polarity of its own, so that a tilted gravity sets the flow alone. Since
+    // 2026-12-02 the reference keeps a polarity from the embryo and senses gravity only where
+    // auxin peaks: there, the first seed lines up at 0.649 against 0.52.
+    let bare = geno_sim::checks::bare();
     for (seed, gravity) in runs {
         let p = Params {
             seed,
             gravity,
+            polar: bare.polar,
+            pin_rate: bare.pin_rate,
+            pin_switch: bare.pin_switch,
+            pin_fair: bare.pin_fair,
+            grav_skin: bare.grav_skin,
+            statolith_half: bare.statolith_half,
+            seed_polarity: bare.seed_polarity,
+            light_production: bare.light_production,
+            young_production: bare.young_production,
+            auxin_lifts: bare.auxin_lifts,
             ..stretching()
         };
         let (Some(a), Some(b)) = (grow(&p)?, grow(&Params { align: 0.0, ..p })?) else {

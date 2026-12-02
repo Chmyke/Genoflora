@@ -31,6 +31,7 @@ fn step(@builtin(global_invocation_id) g: vec3<u32>) {
     var disp = vec3<f32>(0.0);
     var spread = vec4<f32>(0.0);
     var pumped = 0.0;
+    var facing = 0.0;
     var flux = vec3<f32>(0.0);
     var richer = vec3<f32>(0.0);
     var richness = 0.0;
@@ -71,7 +72,11 @@ fn step(@builtin(global_invocation_id) g: vec3<u32>) {
                     let gap = (t.h / vj - hi / vi) * level;
                     spread += gap;
                     let qj = pin[t.id].xyz;
-                    let moved = t.h.x * max(dot(qj, u), 0.0) - hi.x * max(-dot(qi, u), 0.0);
+                    // A cell cannot send more than it holds (mirrors rules::interact).
+                    let mine = max(-dot(qi, u), 0.0);
+                    let moved = t.h.x * max(dot(qj, u), 0.0) / max(P.polar * sq.c.w, 1.0)
+                        - hi.x * mine / max(P.polar * si.c.w, 1.0);
+                    facing += mine;
                     pumped += moved;
                     let cj = t.h.x / vj;
                     richer -= cj * u;
@@ -129,7 +134,9 @@ fn step(@builtin(global_invocation_id) g: vec3<u32>) {
     let room = max(1.0 - si.c.y / (P.r_div * P.max_half_length), 0.0);
     // Light holds the lengthening back (mirrors finish).
     let eps = P.elong * (ca / (P.e_half + ca)) * (P.e_block / (P.e_block + ca)) * room * slowed * (1.0 + P.dark_stretch * (1.0 - lit));
-    shape_out[i] = with_dir(grow_along(grow_even(si, even / pi.w), a, eps), a);
+    var grown = with_dir(grow_along(grow_even(si, even / pi.w), a, eps), a);
+    grown.c.w = facing;
+    shape_out[i] = grown;
     pos_out[i] = vec4<f32>(pi.xyz + held * disp, even * pow(1.0 + eps, 1.0 / 3.0));
     // Pumps: toward richer neighbours, along the flow, down (mirrors rules::polarise).
     let follow = ca / (P.pin_switch + ca);
@@ -137,7 +144,12 @@ fn step(@builtin(global_invocation_id) g: vec3<u32>) {
     let along = follow / (P.flux_half + sqrt(dot(flux, flux)));
     // Read fairly, even neighbours pull the pumps nowhere; the skin holds no heavy grains.
     let fair = P.pin_fair * richness / max(neighbours, 1.0);
-    let down = P.gravisense * max(1.0 - P.grav_skin * skin, 0.0);
+    // Heavy grains form where auxin peaks (mirrors rules::polarise).
+    var grains = 1.0;
+    if (P.statolith_half > 0.0) {
+        grains = ca / (P.statolith_half + ca);
+    }
+    let down = P.gravisense * grains * max(1.0 - P.grav_skin * skin, 0.0);
     let goal = uphill * (richer + fair * around) + along * flux + down * vec3<f32>(P.gx, P.gy, P.gz);
     let n = qi + P.pin_rate * (goal - qi);
     let len = sqrt(dot(n, n));

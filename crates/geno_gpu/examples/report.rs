@@ -17,7 +17,6 @@
 //!        [capacity=16384] [profile=0] [seed_relay=0] [any parameter of the genome, as name=value]
 //! `profile=1` prints the centre-to-edge profile at every snapshot, not only at the last.
 //! `seed_relay` is the relay the seed cell holds at first (an embryo already carries its tip).
-
 use geno_gpu::{Adapter, GpuSim};
 use geno_sim::checks::{
     Layer, across, foci, kept_neighbours, length_over_width, long_axis, peaks, profile, pumps_across, run,

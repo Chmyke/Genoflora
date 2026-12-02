@@ -20,6 +20,11 @@ pub const DIR: usize = 6;
 pub const HALF: usize = 9;
 /// Index of the seed reserve the cell holds (an amount, shared at division).
 pub const RESERVE: usize = 10;
+/// Index of how much auxin the cell sent out at the last step, per unit of what it holds and of
+/// `polar` (the sum over its neighbours of how squarely its pumps face each). Its neighbours read
+/// it to take no more than the cell holds (PITFALL: it rides here for the same reason as the
+/// reserve).
+pub const OUTFLOW: usize = 11;
 
 fn dot(a: &[f32], b: &[f32]) -> f32 {
     a[0] * b[0] + a[1] * b[1] + a[2] * b[2]

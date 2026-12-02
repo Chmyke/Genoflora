@@ -35,6 +35,9 @@ pub fn bare() -> Params {
         light_production: 0.03,
         young_production: 0.0,
         auxin_lifts: 0.0,
+        pin_rate: 0.01,
+        statolith_half: 0.0,
+        seed_polarity: 0.0,
         ..Params::default()
     }
 }

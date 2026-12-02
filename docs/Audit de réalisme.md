@@ -40,6 +40,10 @@ de mémoire. État du code : avant l'allumage de `young_production` (éteint par
 - 2026-12-02 : corrigés dans la référence, les points 2 (`young_production`, `light_production`
   à 0), 3 (`auxin_lifts`, `ck_block` devenu l'effet AHP6) et 4 (`pin_fair=1`). La peau ne sent
   plus la gravité (`grav_skin=5`), première moitié du point 1. Détail : Feuille de route.
+- 2026-12-02, point 1 en grande partie : graine née polarisée et polarité gardée
+  (`seed_polarity`, `pin_rate=0.001`), grains lourds seulement là où l'auxine culmine
+  (`statolith_half=3`). Reste : la racine plus courte qu'avec la béquille, l'endoderme de la tige
+  non distingué, une graine couchée à essayer.
 
 ## Les cinq à corriger d'abord (par effet probable sur la plante)
 

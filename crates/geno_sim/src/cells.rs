@@ -55,21 +55,28 @@ impl Cells {
 
     /// A single round cell of radius `p.r_div` at the origin: the starting point of a plant.
     /// Its growth direction is drawn from the run's seed, so it is aligned with nothing in
-    /// particular, its auxin pumps are spread evenly (no polarity), and it is young. It holds
-    /// the reserve of the genome (`seed_reserve`).
+    /// particular, and it is young. It holds the reserve of the genome (`seed_reserve`). Its auxin
+    /// pumps point toward its root end as much as `seed_polarity` says (an embryo comes polarised
+    /// from the mother plant); the seed lies root end down.
     pub fn seed(p: &crate::Params, capacity: usize, hormone: f32) -> Self {
         let mut cells = Self::empty(capacity.max(1));
         cells.count = 1;
         let a = crate::hash::axis(p.seed, 0, u32::MAX);
         let mut shape = sphere(p.r_div, a);
         shape[crate::shape::RESERVE] = p.seed_reserve * p.r_div * p.r_div * p.r_div;
+        let g = p.gravity;
         cells.set(
             0,
             Cell {
                 pr: [0.0, 0.0, 0.0, p.r_div],
                 shape,
                 h: [hormone, 0.0, 0.0, 0.0],
-                pin: [0.0; 4],
+                pin: [
+                    p.seed_polarity * g[0],
+                    p.seed_polarity * g[1],
+                    p.seed_polarity * g[2],
+                    0.0,
+                ],
                 youth: 1.0,
             },
         );
@@ -121,5 +128,25 @@ impl Cells {
     /// Pump polarities of the living cells.
     pub fn polarity(&self) -> &[[f32; 4]] {
         &self.pin[..self.count]
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_seed_comes_with_its_pumps_toward_its_root_end() {
+        let p = crate::Params {
+            seed_polarity: 0.8,
+            ..crate::Params::default()
+        };
+        let seed = Cells::seed(&p, 4, 0.0);
+        assert_eq!(seed.pin[0], [0.0, -0.8, 0.0, 0.0]);
+        let flat = crate::Params {
+            seed_polarity: 0.0,
+            ..p
+        };
+        assert_eq!(Cells::seed(&flat, 4, 0.0).pin[0], [0.0; 4]);
     }
 }

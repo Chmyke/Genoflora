@@ -84,7 +84,10 @@ Le reste de ce fichier est le journal des mesures : n'y chercher qu'une section 
   `seed_reserve`, relais en interrupteur `relay_steep`, retenue de la peau), auxine qui se
   neutralise (`burn=0.01`), cellules qui s'allongent ; auxine faite par les cellules jeunes et non
   par la lumière, auxine qui aide la cytokinine dans la tige (`auxin_lifts`), peau qui lit les
-  écarts et ne sent pas la gravité : des taches d'auxine naissent sur le flanc. L'ancien génome :
+  écarts et ne sent pas la gravité : des taches d'auxine naissent sur le flanc ; graine née
+  polarisée, pompes qui gardent leur place, gravité sentie seulement là où l'auxine culmine
+  (`seed_polarity`, `pin_rate=0.001`, `statolith_half`), transport borné à ce qu'une cellule
+  tient. L'ancien génome :
   `checks::bare()`. Audit de réalisme : `docs/Audit de réalisme.md`.
 - Bilan, carte de 32768, pas 30000 : tige 161 × 31, racine 68 × 17, pointe 1880 cellules,
   jeunesse 0,67 contre 0,10. Tous les contrôles d'émergence passent.
@@ -1655,3 +1658,67 @@ Reste de l'audit, dans l'ordre : 1. la gravité sentie partout (toujours `gravis
 peau) ; 2. la direction d'allongement donnée par le flux d'auxine plutôt que par les tensions ;
 puis la réserve de graine qui rend tout l'embryon jeune, la retenue faite par la seule peau, le
 rajeunissement trop facile, et la source de cytokinine (racine, sève).
+
+### La gravité rendue aux seules cellules qui la sentent : polarité héritée de l'embryon (2026-12-02)
+
+Même mandat. Mesure d'abord, sur la référence du matin (pas 20000) : ce que la gravité tient encore.
+
+| `gravisense` | Tige | Racine | Foyers jeunes en l'air |
+|---|---|---|---|
+| 0,3 (référence) | 100 × 27 | 48 | 7 |
+| 0,1 | 82 × 40 | 24 | 51 |
+| 0,03 | 65 × 39 | 20 | 52 |
+| 0 | 64 × 43 | 19 | 58 |
+
+Sans gravité, la plante garde une tige et une racine, mais se couvre de pointes : la descente
+d'auxine imposée par la gravité jouait aussi la dominance de la pointe. Dans le réel, ce courant
+vient d'une polarité du tissu, posée dans l'embryon et gardée à chaque division.
+
+Mesuré avec la sonde, sans gravité : une graine née polarisée seule ne suffit pas (62 foyers) ; il
+faut aussi que les pompes gardent longtemps leur place (`pin_rate` 0,001 au lieu de 0,01) : tige
+83 × 23, 8 foyers, mais racine de 16.
+
+Deux gènes neufs, nés dans le juge avec leurs tests, recopiés sur la carte et comparés :
+
+- `seed_polarity` : la graine naît avec ses pompes tournées vers son bout racine (l'embryon arrive
+  polarisé), et les filles gardent la polarité de leur mère (déjà le cas). La graine est posée bout
+  racine en bas (`the_seed_comes_with_its_pumps_toward_its_root_end`).
+- `statolith_half` : une cellule ne porte de grains lourds qu'à la mesure de son auxine (la coiffe
+  se forme au maximum d'auxine, Sabatini 1999). Essayé le 2026-11-28 sans polarité héritée : le
+  maximum fondait ; avec elle, il tient
+  (`only_a_cell_rich_in_auxin_holds_the_heavy_grains_that_pull_its_pumps_down`,
+  `heavy_grains_follow_auxin_like_on_the_judge`).
+
+Graine polarisée, `pin_rate=0.001`, pas 20000 :
+
+| Grains lourds | `pin_switch` | Tige | Racine | Foyers | Taches |
+|---|---|---|---|---|---|
+| aucun | 1 | 83 × 24 | 16 | 8 | 7 |
+| `statolith_half=3` | 1 | 96 × 24 | 27 | 1 | 8 |
+| `statolith_half=10` | 1 | 96 × 22 | 23 | 1 | 9 |
+| `statolith_half=3` | 10 | 61 × 29 | 33 | 20 | 10 |
+| `statolith_half=3`, `gravisense=1` | 1 | 94 × 23 | 31 | 1 | 2 |
+
+Retenu `seed_polarity=1 pin_rate=0.001 statolith_half=3 pin_switch=1`, et `polar` reste à 0,3 (à
+0,1 à 0,2 la pointe faiblit et les taches disparaissent).
+
+Écart de calcul trouvé et corrigé en route : avec un transport fort, une cellule envoyait plus
+d'auxine qu'elle n'en tenait (somme sur ses voisines de `polar` fois la part de pompes face à
+chacune, jusqu'à 3 ou 4) ; l'auxine passait sous zéro et la carte plantait (graine 2 du contrôle
+d'alignement, violation d'accès au pas 7000). Une cellule ne peut pas envoyer plus qu'elle ne
+tient : elle retient sa somme de sortie du pas précédent (`shape::OUTFLOW`, case libre de la
+forme, même dette que la réserve) et ses voisines en prennent leur part
+(`a_cell_never_pumps_out_more_auxin_than_it_holds`, `bounded_pumping_like_on_the_judge`). Sans effet
+tant que `polar` fois cette somme reste sous 1, donc sur tous les génomes d'avant.
+
+Nouvelle référence, quatre graines, pas 24000 : tiges de 107 à 120 de haut pour 25 à 34 de large,
+une ou deux pointes en l'air, 2 à 10 taches sous le sommet, racines de 31 à 35. Les neuf contrôles
+passent. Le contrôle d'alignement garde ses gènes de pompes d'origine (sur la nouvelle référence,
+0,649 pour un plancher de 0,65 : sa graine penchée suppose que toutes les cellules sentent la
+gravité).
+
+Limites : la racine reste courte (31 à 35 contre 48 avec la béquille) ; la gravité tire encore les
+pompes partout où l'auxine est forte, pas seulement dans la coiffe ; la graine est toujours posée
+droite (une graine couchée reste à essayer : c'est là que la coiffe doit faire son travail) ; les
+cellules de l'intérieur de la tige (l'endoderme, qui sent la gravité dans le réel) ne sont pas
+distinguées.

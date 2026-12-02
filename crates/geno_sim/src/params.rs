@@ -56,6 +56,10 @@ pub struct Params {
     /// that is skin by 0.2 or more senses none. The skin of a plant holds no heavy grains. On (5)
     /// in the default genome since 2026-12-02.
     pub grav_skin: f32,
+    /// Auxin concentration at which a cell holds half of its heavy grains: they form where auxin
+    /// peaks, like the cap of a root at its auxin maximum (Sabatini et al. 1999). 0: every cell
+    /// holds them all.
+    pub statolith_half: f32,
     /// Auxin every cell makes per step, per unit of its volume, in the dark.
     pub production: f32,
     /// Auxin a cell makes on top of that, per step, per unit of its volume, in full light (light
@@ -158,6 +162,10 @@ pub struct Params {
     /// embryo is young all over for about as many rounds as `seed_reserve` holds doublings of
     /// `reserve_half`, then its cells fall back on their hormones.
     pub seed_reserve: f32,
+    /// How polarised the auxin pumps of the seed are at first, toward its root end, from 0 to 1.
+    /// An embryo comes with its top-bottom axis set (its auxin flows toward the root pole before
+    /// it germinates), and the daughters of a cell keep its polarity.
+    pub seed_polarity: f32,
     /// Reserve concentration that keeps a cell half young and makes it grow at half its pace.
     pub reserve_half: f32,
     /// Longest half-length of a cell, in units of `r_div`: a cell that reaches it divides.
@@ -212,6 +220,7 @@ impl Params {
             "flux_half" => &mut self.flux_half,
             "gravisense" => &mut self.gravisense,
             "grav_skin" => &mut self.grav_skin,
+            "statolith_half" => &mut self.statolith_half,
             "production" => &mut self.production,
             "light_production" => &mut self.light_production,
             "young_production" => &mut self.young_production,
@@ -245,6 +254,7 @@ impl Params {
             "youth_half" => &mut self.youth_half,
             "seed_reserve" => &mut self.seed_reserve,
             "reserve_half" => &mut self.reserve_half,
+            "seed_polarity" => &mut self.seed_polarity,
             "max_half_length" => &mut self.max_half_length,
             "align" => &mut self.align,
             "surface" => &mut self.surface,
@@ -271,17 +281,21 @@ impl Default for Params {
             reach: 1.2,
             diffusion: 0.02,
             polar: 0.3,
-            pin_rate: 0.01,
-            pin_switch: 10.0,
+            pin_rate: 0.001,
+            pin_switch: 1.0,
             pin_fair: 1.0,
             flux_half: 0.01,
             gravisense: 0.3,
             grav_skin: 5.0,
+            statolith_half: 3.0,
             production: 0.001,
             light_production: 0.0,
             // BALANCE, measured 2026-12-02 on the card at 16384 cells: at 0.005 the auxin peaks of
             // the skin stay low on the stem, at 0.01 they form just under the tip, at 0.02 the tip
-            // is lost. With `polar` 0.3 and `pin_switch` 10 (at 0.1 or 1 the skin makes no peak).
+            // is lost. With `polar` 0.3 (at 0.1 the skin makes no peak). The pumps keep their place
+            // long (`pin_rate` 0.001): with the polarity of the seed, that holds the stream of auxin
+            // down the stem with no gravity pulling it (measured 2026-12-02: 1 young focus in the air
+            // against 58 with neither).
             young_production: 0.01,
             decay: 0.001,
             // BALANCE, measured 2026-11-28 on the card at 16000 cells: root 23 wide at 0, 18 at
@@ -334,6 +348,7 @@ impl Default for Params {
             // is lost once auxin breaks itself down.
             seed_reserve: 64.0,
             reserve_half: 1.0,
+            seed_polarity: 1.0,
             max_half_length: 2.25,
             align: 10.0,
             divide_every: 1,

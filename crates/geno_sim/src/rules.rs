@@ -3,7 +3,7 @@
 use crate::cells::{Cell, Cells};
 use crate::hash::axis;
 use crate::params::{INV_CBRT2, LENGTH_MARGIN, Params, YOUNG};
-use crate::shape::{HALF, RESERVE, dir, extent, grow_along, grow_even, stretched, with_dir};
+use crate::shape::{HALF, OUTFLOW, RESERVE, dir, extent, grow_along, grow_even, stretched, with_dir};
 use crate::soil;
 
 /// What a cell gathers from its neighbours during one step.
@@ -16,6 +16,9 @@ pub struct Gathered {
     pub spread: [f32; 4],
     /// Auxin pumped in by the neighbours minus auxin pumped out to them (PIN transport).
     pub pumped: f32,
+    /// Sum over the neighbours of how squarely the pumps of the cell face each: what it would
+    /// send out at full pace, per unit of what it holds and of `polar`.
+    pub facing: f32,
     /// Net auxin flow through the cell, as a vector (sum of what each neighbour sends, along the
     /// line from that neighbour to the cell).
     pub flux: [f32; 3],
@@ -82,9 +85,14 @@ pub fn interact(me: &Cell, other: &Cell, p: &Params, g: &mut Gathered) {
     }
     // Active transport: each cell pumps auxin out on the side its pumps sit, in proportion to how
     // squarely the neighbour faces that side. `u` points from `other` to `me`. Both cells compute
-    // exact opposites, so what one pumps out is exactly what the other receives.
+    // exact opposites, so what one pumps out is exactly what the other receives. A cell cannot send
+    // more than it holds: when its pumps faced its neighbours so squarely at the last step that it
+    // would have sent more, it shares what it holds between them.
     let (qi, qj) = (&me.pin, &other.pin);
-    let moved = hj[0] * dot(qj, &u).max(0.0) - hi[0] * (-dot(qi, &u)).max(0.0);
+    let share = |c: &Cell| (p.polar * c.shape[OUTFLOW]).max(1.0);
+    let mine = (-dot(qi, &u)).max(0.0);
+    let moved = hj[0] * dot(qj, &u).max(0.0) / share(other) - hi[0] * mine / share(me);
+    g.facing += mine;
     g.pumped += moved;
     let cj = hj[0] / vj;
     g.richer[0] -= cj * u[0];
@@ -218,7 +226,8 @@ pub fn finish(me: &Cell, g: &Gathered, p: &Params) -> Cell {
     // Light holds that growth back: in the dark a cell stretches faster.
     let dark = 1.0 + p.dark_stretch * (1.0 - lit);
     let eps = p.elong * (ca / (p.e_half + ca)) * (p.e_block / (p.e_block + ca)) * room * slowed * dark;
-    let shape = with_dir(&grow_along(&grow_even(s, even / pi[3]), &a, eps), a);
+    let mut shape = with_dir(&grow_along(&grow_even(s, even / pi[3]), &a, eps), a);
+    shape[OUTFLOW] = g.facing;
     let mut pin = polarise(me, g, p, ca);
     pin[3] = lit;
     // A cell stays young where auxin gathers (root tip), or where cytokinin gathers while auxin
@@ -259,7 +268,14 @@ fn polarise(me: &Cell, g: &Gathered, p: &Params, auxin: f32) -> [f32; 4] {
     // what is left is how they differ, which even neighbours do not.
     let even = p.pin_fair * g.richness / g.neighbours.max(1.0);
     // The skin holds no heavy grains: as far as a cell is skin, it senses gravity less.
-    let down = p.gravisense * (1.0 - p.grav_skin * skin(g)).max(0.0);
+    // Heavy grains form where auxin peaks (the cap of a root forms at its auxin maximum,
+    // Sabatini et al. 1999): a cell holds them as far as it holds auxin.
+    let grains = if p.statolith_half > 0.0 {
+        auxin / (p.statolith_half + auxin)
+    } else {
+        1.0
+    };
+    let down = p.gravisense * grains * (1.0 - p.grav_skin * skin(g)).max(0.0);
     let t = [0, 1, 2]
         .map(|k| uphill * (g.richer[k] + even * g.around[k]) + along * g.flux[k] + down * p.gravity[k]);
     let n = [0, 1, 2].map(|k| q[k] + p.pin_rate * (t[k] - q[k]));
@@ -488,6 +504,83 @@ mod tests {
         };
         let q = pumps_after(&numb, 1.0, &inner, 1000);
         assert!((q[1] + p.gravisense).abs() < 0.01, "{q:?}");
+    }
+
+    #[test]
+    fn only_a_cell_rich_in_auxin_holds_the_heavy_grains_that_pull_its_pumps_down() {
+        // An inner cell, nothing richer around it and no flow: only gravity places its pumps.
+        let inner = Gathered {
+            neighbours: 6.0,
+            ..Gathered::default()
+        };
+        let p = Params {
+            statolith_half: 3.0,
+            ..bare()
+        };
+        let down = |auxin: f32| -pumps_after(&p, auxin, &inner, 2000)[1];
+        // Half the grains at `statolith_half`, a tenth of them at a ninth of it.
+        assert!((down(3.0) - 0.5 * p.gravisense).abs() < 0.005, "{}", down(3.0));
+        assert!(
+            (down(1.0 / 3.0) - 0.1 * p.gravisense).abs() < 0.005,
+            "{}",
+            down(1.0 / 3.0)
+        );
+        // Off, every cell holds them all.
+        let all = Params {
+            statolith_half: 0.0,
+            ..p
+        };
+        assert!((-pumps_after(&all, 1.0 / 3.0, &inner, 2000)[1] - p.gravisense).abs() < 0.005);
+    }
+
+    #[test]
+    fn a_cell_never_pumps_out_more_auxin_than_it_holds() {
+        use crate::Engine;
+        // A tissue frozen in place, every pump turned fully the same way, no other move of auxin.
+        let still = Params {
+            growth: 0.0,
+            elong: 0.0,
+            mob_rep: 0.0,
+            mob_adh: 0.0,
+            diffusion: 0.0,
+            production: 0.0,
+            light_production: 0.0,
+            decay: 0.0,
+            burn: 0.0,
+            pin_rate: 0.0,
+            youth_rate: 0.0,
+            ..bare()
+        };
+        let mut start = crate::checks::lattice(200, 200, &still);
+        for i in 0..start.count {
+            start.pin[i] = [1.0, 0.0, 0.0, 0.0];
+            start.youth[i] = 0.0;
+        }
+        // One step to let each cell read how squarely its pumps face its neighbours...
+        let mut first = crate::Reference::new(&Params { polar: 0.0, ..still }, &start);
+        first.step();
+        let read = first.snapshot().unwrap_or(start);
+        // ...then pumps strong enough to send several times what a cell holds.
+        let strong = Params { polar: 5.0, ..still };
+        let lowest = |p: &Params| {
+            let mut sim = crate::Reference::new(p, &read);
+            for _ in 0..20 {
+                sim.step();
+            }
+            let c = sim.snapshot().unwrap_or_else(|_| read.clone());
+            (0..c.count).map(|i| c.h[i][0]).fold(f32::INFINITY, f32::min)
+        };
+        // A cell may send all it holds, down to the last rounding digit (amounts are below one).
+        assert!(lowest(&strong) >= -1e-6, "{}", lowest(&strong));
+        // Unbounded (as if no cell had read anything), the same pumps drive auxin below zero.
+        let mut blind = read.clone();
+        for i in 0..blind.count {
+            blind.shape[i][OUTFLOW] = 0.0;
+        }
+        let mut sim = crate::Reference::new(&strong, &blind);
+        sim.step();
+        let c = sim.snapshot().unwrap_or(blind);
+        assert!((0..c.count).any(|i| c.h[i][0] < 0.0));
     }
 
     #[test]
