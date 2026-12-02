@@ -13,7 +13,7 @@
 //! dies. The last lines tell where the cells that hold enough relay lie around the axis.
 
 use geno_sim::cells::{AUXIN, RELAY};
-use geno_sim::checks::{Layer, across, under};
+use geno_sim::checks::{Layer, across, peaks, under};
 use geno_sim::{Cells, Engine, Params, Reference};
 
 /// Steps the cells are left to settle against each other before the tissue is frozen.
@@ -135,6 +135,26 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         lit.iter().copied().fold(0.0, f32::max),
         mean(&dark)
     );
+    // The auxin peaks of the whole skin, lit or not: where each one lies (depth under the summit,
+    // angle around the axis) and how far it is from the nearest other one.
+    let (skin_mean, found) = peaks(&cells, &p, |_| true);
+    println!("auxin peaks on the skin (mean {skin_mean:.3}): {}", found.len());
+    for (n, k) in found.iter().enumerate() {
+        let nearest = found
+            .iter()
+            .enumerate()
+            .filter(|&(m, _)| m != n)
+            .map(|(_, o)| (0..3).map(|d| (o.at[d] - k.at[d]).powi(2)).sum::<f32>().sqrt())
+            .fold(f32::INFINITY, f32::min);
+        println!(
+            "  {:>5.1} under the summit, {:>4.1} from the axis, at {:>4.0} degrees, {:>5.1} times the skin, nearest peak {:>5.1}",
+            top[1] - k.at[1],
+            k.at[0].hypot(k.at[2]),
+            k.at[2].atan2(k.at[0]).to_degrees(),
+            k.over_skin,
+            nearest
+        );
+    }
     // Where the cells that hold enough relay lie: how far from the axis and how deep under the
     // summit at most, against the tissue itself. A spot is narrower than the tissue.
     let off_axis = |i: usize| cells.pr[i][0].hypot(cells.pr[i][2]);

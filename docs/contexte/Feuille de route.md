@@ -90,9 +90,12 @@ Le reste de ce fichier est le journal des mesures : n'y chercher qu'une section 
 - Éteints, dans le code : `grav_skin`, `pin_fair` (font perdre la pointe ou épaississent la
   racine), `dark_stretch` (n'a pas servi). La fontaine de la racine est mise de côté.
 - Dette : la réserve de graine loge dans une case libre de la forme (`shape::RESERVE`).
-- Prochain chantier pressenti (avis de Mickaël, 2026-11-28 : ajouter des mécaniques plutôt que
-  s'acharner sur les réglages) : les feuilles, c'est-à-dire la sortie du flanc par l'auxine de la
-  peau. Commencer par mesurer sur le banc figé pourquoi `pin_fair` fait perdre la pointe.
+- Chantier en cours (avis de Mickaël, 2026-11-28 : ajouter des mécaniques plutôt que s'acharner
+  sur les réglages) : les feuilles, c'est-à-dire la sortie du flanc par l'auxine de la peau.
+  2026-12-02 : `pin_fair` perd la pointe parce que l'auxine gardée par la peau bloque la cytokinine
+  (`ck_block`) ; sur le banc, des taches d'auxine naissent sur le flanc (lecture équitable, peau sans
+  gravité, pompes « vers la voisine riche », transport fort) ; sur la carte, pas encore près du
+  sommet. Mesure : `checks::peaks`. Détail : dernière section du journal.
 - Outils : `report` (bilan, 5 s), `geno_view --capture` (image), `relay_loop` (banc figé),
   recherche au hasard de génomes par un script autour de `report` (150 génomes en 10 minutes).
 
@@ -1490,3 +1493,54 @@ d'elle-même depuis que l'auxine se neutralise : le bout de racine tient moins d
 contre 26 à 45), et les pompes « le long du flux » pèsent moins. `grav_skin` et `pin_fair`
 restent éteints. Piste : reprendre la fontaine par la mesure du bilan d'auxine du bout de racine
 sur cette référence, avant toute règle.
+
+### Vers les feuilles : pourquoi `pin_fair` perd la pointe, et des taches d'auxine sur le banc (2026-12-02)
+
+Mandat de Mickaël : « fais la suite, le plus pertinent ». Aucune règle ajoutée, génome par défaut
+inchangé. Outil neuf : `checks::peaks` (taches d'auxine de la peau : cellule de peau, au sens
+`rules::skin` ≥ 0,35, plus riche que toutes ses voisines et que deux fois la moyenne de la peau),
+avec son test. Le banc `relay_loop` et la sonde `report` (dernier relevé, 30 sous le sommet) les
+listent : profondeur sous le sommet, distance à l'axe, force, tache la plus proche.
+
+Pourquoi la lecture équitable perd la pointe (carte, référence, `pin_fair=1`) : aucun foyer dès le
+pas 5000. La peau garde son auxine, et l'auxine bloque l'appel de la cytokinine (`ck_block`), donc
+le relais ne se fait plus et l'interrupteur s'éteint. Vérifié : à `ck_block=10` ou `100`, la pointe
+vit avec `pin_fair=1` (tige 114 × 39 au pas 20000, pointe 2446). Mais la tige est alors plus large
+(39 contre 25) et la peau reste plate à l'image : aucune tache.
+
+Sur le banc figé (dôme de rayon 6, auxine remise, 6000 pas) :
+
+| Réglage | Taches sur le flanc (hors bas du banc) | Pic / moyenne de la peau |
+|---|---|---|
+| référence, `pin_fair` 0 ou 1 | aucune | 3 à 7, toutes au bas fermé du banc (artefact connu) |
+| `pin_fair=1 gravisense=0 pin_switch=100 polar=0.5` | 4, de 0 à 6 sous le sommet, à 6 à 10 l'une de l'autre | 8 à 11 |
+| `pin_fair=1 grav_skin=5 pin_switch=100 polar=0.3` | 3, de 14 à 19 sous le sommet | 4 à 17 |
+| `pin_fair=1 grav_skin=5 pin_switch=10 polar=0.5` | 4, de 13 à 20 sous le sommet | 5 à 18 |
+| les mêmes, `polar` 0,1 ou `pin_switch=1` | aucune | |
+
+Lecture : des taches naissent quand trois conditions se rejoignent, chacune déjà dans le code et
+fidèle au réel : la peau lit les écarts entre voisines (`pin_fair`), elle ne sent pas la gravité
+(`grav_skin`, l'épiderme n'a pas de grains lourds), et dans la peau les pompes suivent surtout
+« vers la voisine riche » plutôt que le flux (Bayer 2009 : c'est le cas de la couche externe), avec
+un transport assez fort. Le relais tient sur le banc même à `ck_block=1` (486 à 506 cellules).
+
+Sur la carte (`grav_skin=5 pin_fair=1`, 16384 cellules, pas 20000) :
+
+| Réglage | Plante | Taches à moins de 30 du sommet |
+|---|---|---|
+| `polar=0.1` | pointe perdue, 308 cellules en l'air | aucune |
+| `polar=0.3 pin_switch=10` | pointe qui vacille (4 à 12 cellules), 33 × 20 | 6, surtout à 19 à 27 sous le sommet |
+| les mêmes, `ck_block=10` | tige 71 × 34, pointe 1748 | 9, sur les épaules de la tige (19 à 27 sous le sommet, 23 à 31 de l'axe) |
+| `polar=0.5 pin_switch=100 ck_block=10` | la sonde s'arrête (probablement la divergence ci-dessous) | |
+
+À l'image (`sorties/planches/spots.png`, non versionnée), inattendu : l'auxine dessine dans la tige
+des cordons verticaux réguliers, comme des faisceaux conducteurs, et des taches jaunes au collet.
+Pas de tache près du sommet. Non mesuré.
+
+Écart vu au passage : sans lecture équitable, `polar=0.5` diverge sur le banc (auxine négative,
+10⁹) : le transport explicite dépasse ce qu'une cellule tient. À borner avant tout transport fort.
+
+Ce qui manque pour des feuilles sur la plante : que les taches naissent près du sommet de la jeune
+pousse sans tuer sa pointe. Sur le banc, les taches vident le centre de son auxine, ce qui
+laisse la pointe vivre ; sur la carte, la jeune pousse n'a pas encore de motif et sa peau uniforme
+bloque la cytokinine. Décision à prendre avec Mickaël.

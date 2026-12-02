@@ -20,7 +20,8 @@
 
 use geno_gpu::{Adapter, GpuSim};
 use geno_sim::checks::{
-    Layer, across, foci, kept_neighbours, length_over_width, long_axis, profile, pumps_across, run, under,
+    Layer, across, foci, kept_neighbours, length_over_width, long_axis, peaks, profile, pumps_across, run,
+    under,
 };
 use geno_sim::{Cells, Engine, Params};
 
@@ -170,6 +171,29 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 println!("  across the stem {depth:.0} under the summit, from its axis outward");
                 print_layers(&across(&cells, &p, top, depth, ACROSS_THICK, ACROSS_LAYERS));
             }
+            // Where auxin gathers on the skin near the summit: in a real shoot, each peak starts
+            // an organ (a leaf), apart from the others.
+            let near = |q: &[f32; 4]| in_air(q) && top[1] - q[1] < PEAK_REACH;
+            let (mean, found) = peaks(&cells, &p, near);
+            println!(
+                "  auxin peaks on the skin within {PEAK_REACH:.0} of the summit (skin mean {mean:.3}): {}",
+                found.len()
+            );
+            for (n, k) in found.iter().enumerate() {
+                let nearest = found
+                    .iter()
+                    .enumerate()
+                    .filter(|&(m, _)| m != n)
+                    .map(|(_, o)| (0..3).map(|d| (o.at[d] - k.at[d]).powi(2)).sum::<f32>().sqrt())
+                    .fold(f32::INFINITY, f32::min);
+                println!(
+                    "  {:>6.1} under the summit, {:>5.1} from its vertical, {:>6.1} times the skin, nearest peak {:>5.1}",
+                    top[1] - k.at[1],
+                    (k.at[0] - top[0]).hypot(k.at[2] - top[2]),
+                    k.over_skin,
+                    nearest
+                );
+            }
         }
         let tip = soil.iter().min_by(|a, b| a[1].total_cmp(&b[1]));
         if let Some(q) = tip.filter(|_| every_profile || shot == shots || full) {
@@ -215,6 +239,8 @@ const ACROSS_NEAR: f32 = 4.0;
 const ACROSS_FAR: f32 = 12.0;
 const ACROSS_THICK: f32 = 2.0;
 const ACROSS_LAYERS: usize = 20;
+/// How far under the summit the auxin peaks of the skin are looked for.
+const PEAK_REACH: f32 = 30.0;
 
 fn print_layers(layers: &[Layer]) {
     println!("  layer cells youth light skin auxin cytokinin restraint relay making");

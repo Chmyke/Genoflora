@@ -173,6 +173,55 @@ pub fn foci(c: &Cells, p: &Params, keep: impl Fn(&[f32; 4]) -> bool) -> Vec<Focu
     out
 }
 
+/// A place of the skin where auxin gathers: in a real shoot each one starts an organ (Reinhardt
+/// et al. 2003).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Peak {
+    pub at: [f32; 3],
+    /// Concentration in the cell, over the mean of the skin.
+    pub over_skin: f32,
+}
+
+/// Whether a cell counts as skin for `peaks`: what `rules::skin` reads on a flat side, about one
+/// half, against below a fifth inside a tissue.
+pub const SKIN: f32 = 0.35;
+/// How far above the mean of the skin a cell must be to make a peak.
+pub const PEAK_OVER_SKIN: f32 = 2.0;
+
+/// The auxin peaks of the skin among the cells that `keep` retains: skin cells that hold more
+/// auxin than every neighbour, and more than `PEAK_OVER_SKIN` times the mean of those skin cells.
+/// An even skin has none; a skin where the pumps gather auxin has a few, apart. Returns the mean
+/// of the skin and the peaks, the strongest first.
+pub fn peaks(c: &Cells, p: &Params, keep: impl Fn(&[f32; 4]) -> bool) -> (f32, Vec<Peak>) {
+    let auxin = |i: usize| {
+        let r = c.pr[i][3];
+        c.h[i][crate::cells::AUXIN] / (r * r * r)
+    };
+    let skin: Vec<usize> = (0..c.count)
+        .filter(|&i| keep(&c.pr[i]) && crate::rules::skin(&gathered(c, p, i)) >= SKIN)
+        .collect();
+    let mean = skin.iter().map(|&i| auxin(i)).sum::<f32>() / skin.len().max(1) as f32;
+    let mut out: Vec<Peak> = skin
+        .iter()
+        .copied()
+        .filter(|&i| auxin(i) > PEAK_OVER_SKIN * mean)
+        .filter(|&i| {
+            let me = c.get(i);
+            (0..c.count).filter(|&j| j != i).all(|j| {
+                let mut g = crate::rules::Gathered::default();
+                crate::rules::interact(&me, &c.get(j), p, &mut g);
+                g.neighbours == 0.0 || auxin(j) < auxin(i)
+            })
+        })
+        .map(|i| Peak {
+            at: [c.pr[i][0], c.pr[i][1], c.pr[i][2]],
+            over_skin: auxin(i) / mean.max(1e-12),
+        })
+        .collect();
+    out.sort_by(|a, b| b.over_skin.total_cmp(&a.over_skin));
+    (mean, out)
+}
+
 /// The lit cells at one distance from a point (the centre of a focus, usually).
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Ring {
@@ -652,6 +701,34 @@ mod tests {
         // opposite ones: inside.
         assert_eq!(layers[0].skin, 1.0);
         assert!(layers[3].skin < 1e-6, "{}", layers[3].skin);
+    }
+
+    /// Three pairs of touching cells, far apart: a cell of a pair has its one neighbour on one
+    /// side, so every cell is skin. The given auxin concentrations, two per pair.
+    fn pairs(h: f32, auxin: [f32; 6]) -> Cells {
+        let mut cells = Cells::empty(6);
+        cells.count = 6;
+        for (i, a) in auxin.iter().enumerate() {
+            cells.pr[i] = [10.0 * (i / 2) as f32, h + 1.5 * (i % 2) as f32, 0.0, 1.0];
+            cells.h[i][crate::cells::AUXIN] = *a;
+        }
+        cells
+    }
+
+    #[test]
+    fn a_skin_cell_richer_than_its_neighbours_and_than_the_skin_is_a_peak() {
+        let p = bare();
+        let all = |_: &[f32; 4]| true;
+        let (mean, even) = peaks(&pairs(p.surface + 20.0, [1.0; 6]), &p, all);
+        assert_eq!(mean, 1.0);
+        assert!(even.is_empty(), "{even:?}");
+        // Mean 3: the cell at 10 is a peak; the one at 4.5 is richer than its neighbour but not
+        // twice the mean.
+        let (mean, found) = peaks(&pairs(p.surface + 20.0, [10.0, 1.0, 4.5, 0.5, 1.0, 1.0]), &p, all);
+        assert_eq!(mean, 3.0);
+        assert_eq!(found.len(), 1, "{found:?}");
+        assert_eq!(found[0].at[0], 0.0);
+        assert!((found[0].over_skin - 10.0 / 3.0).abs() < 1e-5);
     }
 
     #[test]
