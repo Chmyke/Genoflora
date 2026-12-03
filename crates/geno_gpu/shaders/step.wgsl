@@ -15,9 +15,9 @@
 // Pump polarity (xyz; w: light received, display only), read by cell id: neighbours are looked up unsorted.
 @group(0) @binding(12) var<storage, read> pin: array<vec4<f32>>;
 @group(0) @binding(13) var<storage, read_write> pin_out: array<vec4<f32>>;
-// x: youth, y: how far the cell is skin. Read by cell id, like the pumps.
-@group(0) @binding(14) var<storage, read> youth: array<vec2<f32>>;
-@group(0) @binding(15) var<storage, read_write> youth_out: array<vec2<f32>>;
+// Youth, skin and stress felt (see Life). Read by cell id, like the pumps.
+@group(0) @binding(14) var<storage, read> life: array<Life>;
+@group(0) @binding(15) var<storage, read_write> life_out: array<Life>;
 
 @compute @workgroup_size(256)
 fn step(@builtin(global_invocation_id) g: vec3<u32>) {
@@ -45,7 +45,14 @@ fn step(@builtin(global_invocation_id) g: vec3<u32>) {
     var press_d = vec3<f32>(0.0);
     var press_o = vec3<f32>(0.0);
     let qi = pin[i].xyz;
-    let ski = youth[i].y;
+    let mine = life[i];
+    let ski = mine.a.y;
+    // Stress felt: xx, yy, zz then xy, xz, yz, and how the neighbours differ (mirrors
+    // Gathered::shared).
+    let felt_d = vec3<f32>(mine.a.z, mine.a.w, mine.b.x);
+    let felt_o = mine.b.yzw;
+    var shared_d = vec3<f32>(0.0);
+    var shared_o = vec3<f32>(0.0);
     // PERF: the furthest any two cells hold each other, tested before the skin of the neighbour
     // is looked up.
     let widest = P.reach * (1.0 + P.skin_reach);
@@ -64,7 +71,7 @@ fn step(@builtin(global_invocation_id) g: vec3<u32>) {
                     let halves = si.c.y + sq.c.y;
                     if (d2 >= widest * widest * halves * halves || d2 <= 1e-12) { continue; }
                     // Two skin cells hold each other harder and from further (mirrors interact).
-                    let both_skin = ski * youth[t.id].y;
+                    let both_skin = ski * life[t.id].a.y;
                     let hold_reach = P.reach * (1.0 + P.skin_reach * both_skin);
                     let far = hold_reach * halves;
                     if (d2 >= far * far) { continue; }
@@ -87,16 +94,19 @@ fn step(@builtin(global_invocation_id) g: vec3<u32>) {
                     neighbours += 1.0;
                     cover += max(dot(u, vec3<f32>(P.gx, P.gy, P.gz)), 0.0);
                     squeeze += max(s, 0.0);
+                    let theirs = life[t.id];
+                    shared_d += vec3<f32>(theirs.a.z, theirs.a.w, theirs.b.x) - felt_d;
+                    shared_o += theirs.b.yzw - felt_o;
                     let vj = q.w * q.w * q.w;
                     let level = 2.0 * vi * vj / (vi + vj);
                     let gap = (t.h / vj - hi / vi) * level;
                     spread += gap;
                     let qj = pin[t.id].xyz;
                     // A cell cannot send more than it holds (mirrors rules::interact).
-                    let mine = max(-dot(qi, u), 0.0);
+                    let faced = max(-dot(qi, u), 0.0);
                     let moved = t.h.x * max(dot(qj, u), 0.0) / max(P.polar * sq.c.w, 1.0)
-                        - hi.x * mine / max(P.polar * si.c.w, 1.0);
-                    facing += mine;
+                        - hi.x * faced / max(P.polar * si.c.w, 1.0);
+                    facing += faced;
                     pumped += moved;
                     let cj = t.h.x / vj;
                     richer -= cj * u;
@@ -108,7 +118,7 @@ fn step(@builtin(global_invocation_id) g: vec3<u32>) {
         }
     }
     let lit = light(pi.xyz) * exp(-P.shade * cover);
-    let made = (P.production + P.light_production * lit + P.young_production * youth[i].x) * vi;
+    let made = (P.production + P.light_production * lit + P.young_production * mine.a.x) * vi;
     // Auxin switches on its own breakdown (mirrors finish).
     let dose = hi.x / vi;
     let burnt = P.burn * hi.x * dose / (P.burn_half + dose);
@@ -149,12 +159,12 @@ fn step(@builtin(global_invocation_id) g: vec3<u32>) {
     let even = max(min(pi.w + P.growth * min(drive, 1.0) * slowed, P.r_div), pi.w);
     let old = sh_dir(si);
     let turn = P.align * dot(old, flux);
-    // Away from the way the cell is stretched the most, and within the skin as far as the cell
+    // Away from the way the cell feels stretched the most, and within the skin as far as the cell
     // is skin (mirrors finish).
     let eased = vec3<f32>(
-        press_d.x * old.x + press_o.x * old.y + press_o.y * old.z,
-        press_o.x * old.x + press_d.y * old.y + press_o.z * old.z,
-        press_o.y * old.x + press_o.z * old.y + press_d.z * old.z);
+        felt_d.x * old.x + felt_o.x * old.y + felt_o.y * old.z,
+        felt_o.x * old.x + felt_d.y * old.y + felt_o.z * old.z,
+        felt_o.y * old.x + felt_o.z * old.y + felt_d.z * old.z);
     let a0 = old + turn * flux + P.stress_align * eased;
     let outward = around / max(sqrt(dot(around, around)), 1e-12);
     let a1 = a0 - (ski * dot(a0, outward)) * outward;
@@ -194,7 +204,14 @@ fn step(@builtin(global_invocation_id) g: vec3<u32>) {
     // Skin: an identity taken on where part of the walls faces no cell (mirrors finish).
     let outside = pow(exposed, P.skin_steep);
     let becoming = outside / (pow(P.skin_half, P.skin_steep) + outside);
-    youth_out[i] = vec2<f32>(
-        youth[i].x + P.youth_rate * (calls - youth[i].x),
-        ski + P.skin_rate * (becoming - ski));
+    // Stress felt: toward what the neighbours do to the cell, evened out with theirs (mirrors
+    // finish).
+    let now_d = felt_d + (P.stress_memory * (press_d - felt_d) + P.stress_spread * shared_d);
+    let now_o = felt_o + (P.stress_memory * (press_o - felt_o) + P.stress_spread * shared_o);
+    life_out[i] = Life(
+        vec4<f32>(
+            mine.a.x + P.youth_rate * (calls - mine.a.x),
+            ski + P.skin_rate * (becoming - ski),
+            now_d.x, now_d.y),
+        vec4<f32>(now_d.z, now_o));
 }

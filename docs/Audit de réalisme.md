@@ -73,6 +73,13 @@ de mémoire. État du code : avant l'allumage de `young_production` (éteint par
   ([résumé](https://boris.unibe.ch/116955)) ; pour les tissus internes, rien d'établi
   ([Bou Daher 2018](https://elifesciences.org/articles/38161.pdf)).
 
+- 2026-12-03, point 5 corrigé dans la référence : chaque cellule garde une contrainte ressentie,
+  partagée avec ses voisines (`stress_memory`, `stress_spread`), et sa direction d'allongement se
+  détourne de sa plus forte traction (`stress_align=5`) ; le flux d'auxine ne règle plus la direction
+  (`align=0`). Une graine couchée donne une tige aux cellules verticales (0,80 à 0,95). Réserve : la
+  direction vient surtout de la compression du dedans, que la littérature lue n'établit pas ; la
+  tenue de la peau n'y change rien. Détail : Feuille de route.
+
 ## Les cinq à corriger d'abord (par effet probable sur la plante)
 
 1. La gravité sentie partout : elle crée tout l'axe tige-racine, alors que le réel s'appuie sur une

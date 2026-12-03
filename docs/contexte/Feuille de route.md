@@ -80,32 +80,32 @@
 
 Le reste de ce fichier est le journal des mesures : n'y chercher qu'une section précise.
 
-- Référence (`Params::default`, 2026-12-02) : pointe de tige autonome (graine née sur sa réserve
+- Référence (`Params::default`, 2026-12-03) : pointe de tige autonome (graine née sur sa réserve
   `seed_reserve`, relais en interrupteur `relay_steep`, retenue de la peau), auxine qui se
   neutralise (`burn=0.01`), cellules qui s'allongent ; auxine faite par les cellules jeunes et non
   par la lumière, auxine qui aide la cytokinine dans la tige (`auxin_lifts`), peau qui lit les
   écarts et ne sent pas la gravité : des taches d'auxine naissent sur le flanc ; graine née
   polarisée, pompes qui tiennent leur place par elles-mêmes, gravité sentie seulement là où
   l'auxine culmine (`seed_polarity`, `pin_hold`, `statolith_half`), transport borné à ce qu'une
-  cellule tient. L'ancien génome :
-  `checks::bare()`. Audit de réalisme : `docs/Audit de réalisme.md`.
-- Bilan (2026-12-02, `restraint_made=0.1`), carte de 32768, pas 30000, quatre graines : tige 127 à
-  135 × 36 à 38, racine 59 à 67 × 25 à 27, pointe 1100 à 1200 cellules, jeunesse 0,69 contre 0,10.
-  Avec la retenue à 0,12 (référence) : tige 134 à 144 × 34 à 37, racine 61 à 72 × 25 à 39.
-- Défauts connus : tige large (29 à 37) dont les cellules s'allongent au hasard depuis le 2026-12-02
-  (grand axe vertical 0,5 contre 0,8 : le flux d'auxine n'a plus de direction commune), pointe de
-  tige vidée de son auxine, pointe qui grossit encore sur une grande carte, fenêtre de réglage
-  étroite, une pointe perdue ne revient pas. Les grains lourds construisent encore l'axe de la
-  racine (sans eux, pas de racine).
-- Éteints, dans le code : `dark_stretch` (n'a pas servi), `seed_axis` (faux pour une graine
-  couchée), la peau qui tient et `stress_align` (en mesure, 2026-12-03). La fontaine de la racine
-  est mise de côté.
+  cellule tient ; depuis le 2026-12-03, direction d'allongement lue dans la contrainte que la
+  cellule ressent et partage avec ses voisines (`stress_align=5`, `stress_memory`,
+  `stress_spread`), identité de peau (`skin_rate=0.01`), embryon aux cellules déjà allongées selon
+  son axe (`seed_axis=1`), et le flux d'auxine ne règle plus la direction (`align=0`). L'ancien
+  génome : `checks::bare()`. Audit de réalisme : `docs/Audit de réalisme.md`.
+- Bilan (2026-12-03), carte de 32768, pas 30000, quatre graines, droites et couchées : tige 134 à
+  147 × 26 à 30, racine 63 à 75 × 21 à 37, pointe 660 à 1190 cellules, un foyer le plus souvent,
+  grand axe des cellules vertical à 0,80 à 0,95 dans la tige et 0,65 à 0,94 dans la racine. La
+  plante pousse moins vite (17000 à 26000 cellules au pas 30000, contre 32000 avant).
+- Défauts connus : tige encore large (26 à 30), pointe de tige vidée de son auxine, pointe qui
+  grossit encore sur une grande carte, fenêtre de réglage étroite, une pointe perdue ne revient
+  pas, cap du bout de racine très variable (11 à 96° de la verticale, comme avant). Les grains
+  lourds construisent encore l'axe de la racine (sans eux, pas de racine).
+- Éteints, dans le code : `dark_stretch` (n'a pas servi), `align` (mauvaise cause et mauvaise
+  direction), la tenue de la peau (`skin_hold`, `skin_reach`). La fontaine de la racine est mise
+  de côté.
 - Dette : la réserve de graine loge dans une case libre de la forme (`shape::RESERVE`).
-- Chantier en cours (2026-12-03) : la direction d'allongement par les contraintes. La peau qui tient
-  existe (`skin_rate`, `skin_hold`, `skin_reach`, éteints) et se tend, plus autour de la tige qu'en
-  long ; la direction lue dans les contraintes (`stress_align`, éteint) ne passe pas le contrôle de
-  la graine couchée, parce qu'une cellule seule lit du bruit : il faut lire un champ. Détail :
-  dernière section du journal.
+- Chantier clos (2026-12-03) : la direction d'allongement par les contraintes. Détail : dernières
+  sections du journal.
 - Chantier suivant (avis de Mickaël, 2026-11-28 : ajouter des mécaniques plutôt que s'acharner
   sur les réglages) : les feuilles, c'est-à-dire la sortie du flanc par l'auxine de la peau.
   2026-12-02 (soir) : les taches sont nombreuses (6 à 18) mais d'une cellule chacune, à une dose
@@ -2077,3 +2077,75 @@ Suite, dans l'ordre :
 2. Rendre la tenue de la peau fidèle (une paroi qui ne tire qu'étirée et qui cède), pour qu'elle
    n'écrase plus l'embryon ni la pointe.
 3. La réponse propre au flanc (signal de type AINTEGUMENTA/PLETHORA), inchangée.
+
+### La contrainte ressentie et partagée : la graine couchée donne une tige aux cellules verticales (2026-12-03)
+
+Premier point de la suite, fait. Chaque cellule garde une contrainte ressentie (`Cell::felt`, six
+nombres, rangés comme `Gathered::press`) : elle va lentement vers ce que ses voisines lui font
+(`stress_memory`) et s'égalise avec celle de ses voisines (`stress_spread`), parce que les parois
+d'un tissu forment une charpente continue. La direction d'allongement (`stress_align`) lit cette
+contrainte ressentie, plus ce que les contacts du moment disent. Les filles héritent de la
+contrainte de leur mère. Trois tests chiffrés dans le juge (la prise lente, le partage sans perte,
+le champ qui devient lisse sur un tissu figé), recopie dans `step.wgsl` (la peau et les six nombres
+logent avec la jeunesse : huit nombres par cellule, même tampon), comparaison cellule par cellule
+au juge sur les deux adaptateurs (écart de contrainte ressentie sous 1e-5).
+
+Contrôle prévu, **passé** : graine couchée (`seed_tilt=90 seed_axis=1 align=0 skin_rate=0.01`,
+`stress_memory=0.002 stress_spread=0.02`), carte de 16384, pas 24000, grand axe vertical des
+cellules de la tige (plus basse et plus haute des cinq tranches sous la pointe ; la pointe,
+encore ronde, lit 0,5 à 0,65) :
+
+| Réglage | Graine droite | Graine couchée | Plante couchée |
+|---|---|---|---|
+| héritage seul (rappel du 2026-12-02, sans peau) | 0,98 | 0,23 à 0,45 | tige 68 × 32 |
+| `stress_align=0` (identité de peau seule) | 0,52 | 0,50 à 0,52 | tige 98 × 30 |
+| `stress_align=1`, `skin_hold=3` | 0,57 à 0,81 | 0,64 à 0,84 | tige 101 × 29 |
+| `stress_align=2` | | 0,68 à 0,88 | tige 105 × 26 |
+| `stress_align=5`, `skin_hold=3`, graines 1 à 3 et référence | 0,64 à 0,86 | 0,61 à 0,92 | tiges 97 à 110 × 24 à 26 |
+| `stress_align=5`, sans tenue (`skin_hold=0`) | | 0,75 à 0,93 | tige 111 × 26, racine 59 × 21 |
+| `stress_align=5`, sans axe hérité (`seed_axis=0`) | 0,78 à 0,91 | 0,71 à 0,87 | tige 99 × 27 |
+| `stress_align=10`, `skin_hold=3` | | 0,79 à 0,93 | tige 105 × 26 |
+| `stress_align=25`, `skin_hold=3` | 0,82 à 0,92 | pointe perdue (3100 cellules) | |
+| `stress_align=5` sans partage (`stress_memory=0.02 stress_spread=0`) | | 0,54 à 0,65 | tige 105 × 29 |
+| `stress_align=5`, partage quatre fois plus lent (`stress_spread=0.005`) | | 0,50 à 0,88 | tige 101 × 30 |
+| `stress_align=5`, mémoire cinq fois plus rapide (`stress_memory=0.01`) | | 0,57 à 0,84 | 7900 cellules, 5 foyers |
+| `stress_align=5`, sans identité de peau (`skin_rate=0`) | | 0,76 à 0,91 | pointe perdue (4300 cellules, 8 foyers) |
+| `stress_align=5`, graine penchée à 45° | | 0,78 à 0,92 | tige 110 × 28 |
+
+Lecture :
+
+- La direction ne vient plus de la pose de la graine : droite, penchée ou couchée, avec ou sans axe
+  hérité, les cellules de la tige finissent le long de la tige. C'est le partage qui la donne :
+  sans lui, la même règle rend à peu près le hasard (0,54 à 0,65).
+- La tenue de la peau n'y est pour rien : sans elle le résultat est le même. Ce qui porte la
+  direction ici est la compression du dedans, plus forte le long de la tige qu'en travers (8 contre
+  2,5 millièmes, sonde `report`), et non la tension de la peau (0,6 millième sans tenue). L'émulation
+  hors ligne du 2026-12-03 disait que le champ du dedans suit les cellules et ne redresse rien : sur
+  la plante qui pousse, il redresse. Pour les tissus internes, les sources lues ne tranchent pas
+  (Bou Daher 2018) : la règle codée est celle des parois (s'allonger en travers de sa plus forte
+  traction, Hamant 2008), appliquée à toutes les cellules. À garder en tête : c'est fidèle pour la
+  peau, plausible et non établi pour le dedans.
+- L'identité de peau est nécessaire : sans elle la direction des cellules du dehors sort du plan de
+  la peau et la pointe se perd.
+- Trop fort (25), une graine couchée perd sa pointe.
+
+Adopté dans la référence (mandat de Mickaël : l'option la plus fidèle, sans redemander) :
+`stress_align=5`, `skin_rate=0.01`, `seed_axis=1`, `align=0` (le flux d'auxine ne règle plus la
+direction : cause différente du réel, point 5 de l'audit, et direction fausse, mesuré le
+2026-12-02). Comparaison à conditions égales, carte de 32768, pas 30000, quatre graines, droites
+et couchées :
+
+| | Ancienne référence | Nouvelle référence |
+|---|---|---|
+| Tige | 134 à 146 × 32 à 37 | 134 à 147 × 26 à 30 |
+| Racine | 59 à 73 × 25 à 41 | 63 à 75 × 21 à 37 |
+| Foyers jeunes de six cellules ou plus | 4 à 13 | 1 à 7 (1 dans cinq cas sur huit) |
+| Grand axe vertical, tige / racine | 0,5 / 0,5 (mesure du 2026-12-02) | 0,80 à 0,95 / 0,65 à 0,94 |
+| Cap du bout de racine | 7 à 87° | 11 à 96° |
+| Cellules au pas 30000 | 30500 à 32768 | 17400 à 26200 |
+
+Contrôle d'émergence ajouté (`a_seed_lying_on_its_side_grows_a_stem_whose_cells_stand_along_it`) :
+0,88 sur deux graines couchées, contre 0,53 et 0,54 sans partage. Le test de la racine d'une graine
+couchée a vu son seuil bouger (sans sens de la gravité, le pic d'auxine reste à 15 de profondeur au
+lieu de 2, la plante s'étalant sous la surface ; avec, 61) : le fait mesuré tient.
+

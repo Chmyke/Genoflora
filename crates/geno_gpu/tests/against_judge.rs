@@ -417,7 +417,8 @@ fn pumps_hold_their_place_like_on_the_judge() -> Result<(), EngineError> {
 // Heavy grains only where auxin peaks: same pumps on the card as on the judge.
 // A skin that holds, and growth directions that turn away from the strongest pull: outer cells
 // become skin within the run (fast here), hold each other from beyond the reach of a neighbour,
-// and every cell reads what its neighbours do to it.
+// and every cell takes in what its neighbours do to it, shares it with them and turns by it
+// (fast here too).
 #[test]
 fn the_skin_holds_and_cells_turn_across_the_pull_like_on_the_judge() -> Result<(), EngineError> {
     on_each_adapter(|adapter| {
@@ -426,6 +427,8 @@ fn the_skin_holds_and_cells_turn_across_the_pull_like_on_the_judge() -> Result<(
             skin_hold: 3.0,
             skin_reach: 0.3,
             stress_align: 20.0,
+            stress_memory: 0.2,
+            stress_spread: 0.03,
             align: 0.0,
             ..stretching()
         };
@@ -434,7 +437,11 @@ fn the_skin_holds_and_cells_turn_across_the_pull_like_on_the_judge() -> Result<(
         let gap = gap_to_judge(&mut gpu, &p, &start, exact_steps(adapter))?;
         assert_eq!(gap.counts.0, gap.counts.1, "{adapter:?} {gap:?}");
         assert!(
-            gap.position <= 1e-3 && gap.mass <= 1e-4 && gap.skin <= 1e-4 && gap.direction <= 1e-4,
+            gap.position <= 1e-3
+                && gap.mass <= 1e-4
+                && gap.skin <= 1e-4
+                && gap.direction <= 1e-4
+                && gap.felt <= 1e-5,
             "{adapter:?} {gap:?}"
         );
         // The run is about something: a skin formed, and the directions turned.

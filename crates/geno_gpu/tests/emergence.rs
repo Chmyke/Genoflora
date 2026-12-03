@@ -41,10 +41,14 @@ fn grow_watched(p: &Params, every: u32, mut watch: impl FnMut(&Cells)) -> Result
     Err(EngineError("the tissue never filled up".into()))
 }
 
-/// A genome whose cells stretch where auxin is moderate and turn toward the auxin flow. Its cells
-/// stay young, make no cytokinin and cast no shadow unless a test says otherwise.
+/// A genome whose cells stretch where auxin is moderate and turn toward the auxin flow, and toward
+/// nothing else (no skin, no stress read, a seed whose growth direction is drawn at random). Its
+/// cells stay young, make no cytokinin and cast no shadow unless a test says otherwise.
 fn stretching() -> Params {
     Params {
+        seed_axis: 0.0,
+        skin_rate: 0.0,
+        stress_align: 0.0,
         youth_rate: 0.0,
         ck_light: 0.0,
         ck_block: 0.1,
@@ -382,7 +386,6 @@ fn autonomous() -> Params {
         e_half: 0.2,
         e_block: 1.0,
         max_half_length: 2.25,
-        align: 10.0,
         ..Params::default()
     }
 }
@@ -443,6 +446,8 @@ fn a_tip_held_by_the_relay_alone_keeps_its_size_on_a_rising_stem() -> Result<(),
 // sends its root down; the same seed whose cells sense no gravity makes no root at all, its auxin
 // peak stays near the surface. Measured 2026-12-02, three seeds lying: the peak ends 43 to 46 deep
 // and heads 6 to 12 degrees off the vertical; without the sense of gravity, 2 deep, heading 100.
+// Measured again 2026-12-03, once cells lengthen by the stress they feel: 61 deep against 15 (the
+// plant spreads under the surface, 43 wide, and sends nothing down: 10 to 16 deep on three seeds).
 #[test]
 fn a_seed_lying_on_its_side_still_sends_its_root_down() -> Result<(), EngineError> {
     let lying = Params {
@@ -470,6 +475,52 @@ fn a_seed_lying_on_its_side_still_sends_its_root_down() -> Result<(), EngineErro
         "root tip, depth and degrees off the vertical: lying seed {sensing:?}, without the sense of gravity {blind:?}"
     );
     assert!(sensing.0 >= 30.0, "{sensing:?}");
-    assert!(blind.0 <= 15.0, "{blind:?}");
+    assert!(blind.0 <= 20.0, "{blind:?}");
+    Ok(())
+}
+
+/// How upright the long cells of the stem lie, between a fifth and four fifths of its height
+/// (neither foot nor tip): the mean of the cosine between their long axis and the vertical. 1 when
+/// they all stand along the stem, 0.5 when they lie at random.
+fn upright_stem(cells: &Cells, p: &Params) -> f64 {
+    let (_, height, _) = aerial(cells, p);
+    let lying: Vec<f64> = (0..cells.count)
+        .filter(|&i| {
+            let at = (cells.pr[i][1] - p.surface) / height.max(1e-6);
+            (0.2..0.8).contains(&at)
+        })
+        .filter_map(|i| geno_sim::checks::long_axis(&cells.shape[i]))
+        .map(|a| (0..3).map(|k| a[k] * f64::from(p.gravity[k])).sum::<f64>().abs())
+        .collect();
+    lying.iter().sum::<f64>() / lying.len().max(1) as f64
+}
+
+// Nothing says "lengthen along the stem". Each cell takes in what its neighbours do to it, shares
+// it with them, and turns its growth direction away from the way it feels stretched the most; a
+// skin cell keeps it in the plane of the skin. The seed lies on its side, its cells lengthened
+// along its own axis, which is across the stem to come: inherited alone that direction leaves the
+// cells of the stem lying across it. Measured 2026-12-03, two seeds: 0.88 upright against 0.23 to
+// 0.45 with the inherited direction alone (2026-12-02); 0.53 and 0.54 when each cell feels only
+// its own contacts, which is chance.
+#[test]
+fn a_seed_lying_on_its_side_grows_a_stem_whose_cells_stand_along_it() -> Result<(), EngineError> {
+    for seed in [20_261_124, 3] {
+        let lying = Params {
+            seed,
+            seed_tilt: 90.0,
+            ..Params::default()
+        };
+        let alone = Params {
+            stress_spread: 0.0,
+            ..lying
+        };
+        let (Some(a), Some(b)) = (grow(&lying)?, grow(&alone)?) else {
+            return Ok(());
+        };
+        let (shared, unshared) = (upright_stem(&a, &lying), upright_stem(&b, &alone));
+        eprintln!("seed {seed}: stem cells upright by {shared:.2}, {unshared:.2} without sharing");
+        assert!(shared >= 0.78, "seed {seed}: {shared}");
+        assert!(unshared <= 0.65, "seed {seed}: {unshared}");
+    }
     Ok(())
 }

@@ -29,6 +29,10 @@ pub struct Cell {
     /// How far the cell has become skin, from 0 to 1: an identity it takes on where it lies on the
     /// outside, keeps for a while and hands to its daughters (`rules::finish`).
     pub skin: f32,
+    /// The stress the cell feels in its walls, direction by direction, laid out as
+    /// `rules::Gathered::press`: what its neighbours do to it, taken in slowly and shared with
+    /// them (`rules::finish`).
+    pub felt: [f32; 6],
 }
 
 /// A cell's index is its stable identifier (cells never die yet). Vectors are `capacity` long;
@@ -42,6 +46,7 @@ pub struct Cells {
     pub pin: Vec<[f32; 4]>,
     pub youth: Vec<f32>,
     pub skin: Vec<f32>,
+    pub felt: Vec<[f32; 6]>,
 }
 
 impl Cells {
@@ -55,6 +60,7 @@ impl Cells {
             pin: vec![[0.0; 4]; capacity],
             youth: vec![1.0; capacity],
             skin: vec![0.0; capacity],
+            felt: vec![[0.0; 6]; capacity],
         }
     }
 
@@ -100,6 +106,7 @@ impl Cells {
                 ],
                 youth: 1.0,
                 skin: 0.0,
+                felt: [0.0; 6],
             },
         );
         cells
@@ -117,6 +124,7 @@ impl Cells {
             pin: self.pin[i],
             youth: self.youth[i],
             skin: self.skin[i],
+            felt: self.felt[i],
         }
     }
 
@@ -127,6 +135,7 @@ impl Cells {
         self.pin[i] = cell.pin;
         self.youth[i] = cell.youth;
         self.skin[i] = cell.skin;
+        self.felt[i] = cell.felt;
     }
 
     /// The living cells: positions with radius.
@@ -163,6 +172,7 @@ mod tests {
     fn the_seed_comes_with_its_pumps_toward_its_root_end() {
         let p = crate::Params {
             seed_polarity: 0.8,
+            seed_axis: 0.0,
             ..crate::Params::default()
         };
         let seed = Cells::seed(&p, 4, 0.0);

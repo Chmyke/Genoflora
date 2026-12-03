@@ -8,8 +8,8 @@
 @group(0) @binding(6) var<storage, read_write> indirect: array<u32>;
 @group(0) @binding(7) var<storage, read_write> shape: array<Shape>;
 @group(0) @binding(8) var<storage, read_write> pin: array<vec4<f32>>;
-// x: youth, y: how far the cell is skin (both go to the daughter).
-@group(0) @binding(9) var<storage, read_write> youth: array<vec2<f32>>;
+// Youth, skin and stress felt (see Life): all go to the daughter.
+@group(0) @binding(9) var<storage, read_write> life: array<Life>;
 
 fn mix(v: u32) -> u32 {
     var x = v;
@@ -44,7 +44,7 @@ fn flag(@builtin(global_invocation_id) g: vec3<u32>) {
     if (i < S.count) {
         // 1.001 = geno_sim::params::LENGTH_MARGIN, 0.5 = geno_sim::params::YOUNG.
         let ready = pos[i].w >= P.r_div || shape[i].c.y >= P.r_div * P.max_half_length * 1.001;
-        if (youth[i].x > 0.5 && ready) { f = 1u; }
+        if (life[i].a.x > 0.5 && ready) { f = 1u; }
     }
     flags[i] = f;
 }
@@ -74,7 +74,7 @@ fn apply(@builtin(global_invocation_id) g: vec3<u32>) {
     hh[i] = h;
     hh[j] = h;
     pin[j] = pin[i];
-    youth[j] = youth[i];
+    life[j] = life[i];
 }
 
 @compute @workgroup_size(1)

@@ -41,6 +41,9 @@ pub struct Gathered {
     /// symmetric matrix `[xx, yy, zz, xy, xz, yz]`. Read along a unit vector `v` (`v^T M v`), it
     /// tells how squeezed or stretched the cell is that way.
     pub press: [f32; 6],
+    /// Sum over the neighbours of how the stress each one feels differs from what the cell feels
+    /// (`Cell::felt`), entry by entry: what would pass between them if they evened it out.
+    pub shared: [f32; 6],
 }
 
 /// `v^T M v` for a symmetric matrix laid out as `Gathered::press`.
@@ -112,6 +115,9 @@ pub fn interact(me: &Cell, other: &Cell, p: &Params, g: &mut Gathered) {
     g.neighbours += 1.0;
     g.cover += dot(&u, &p.gravity).max(0.0);
     g.squeeze += s.max(0.0);
+    for ((sum, theirs), mine) in g.shared.iter_mut().zip(other.felt).zip(me.felt) {
+        *sum += theirs - mine;
+    }
     // Diffusion follows concentrations: a big cell does not leak into a small one as rich as it.
     // Moving (cj - ci) vi vj / (vi + vj) would level the pair exactly; `diffusion` is the share of
     // that move made per step (twice it, so that equal cells swap diffusion * amount difference).
@@ -271,7 +277,10 @@ pub fn finish(me: &Cell, g: &Gathered, p: &Params) -> Cell {
     // It turns away from the way the cell is stretched the most, too: the fibres of a wall line
     // up with the strongest pull on it and hold against it, so the cell grows across that pull
     // (Hamant et al. 2008), which is toward where it is the least stretched or the most squeezed.
-    let eased = apply(&g.press, &old);
+    // WHY: the stress it feels, not `g.press`. Measured 2026-12-03: what one cell reads from its
+    // few contacts is noise (the most squeezed direction lies at random, and stays so for a
+    // thousand steps); the direction of the organ is in the field its walls share.
+    let eased = apply(&me.felt, &old);
     let a = [0, 1, 2].map(|k| old[k] + turn * g.flux[k] + p.stress_align * eased[k]);
     // The wall that bears the pull on a skin cell is its outer one: as far as the cell is skin,
     // its growth direction stays in the plane of the skin.
@@ -305,6 +314,12 @@ pub fn finish(me: &Cell, g: &Gathered, p: &Params) -> Cell {
     let outside = exposed.powf(p.skin_steep);
     let becoming = outside / (p.skin_half.powf(p.skin_steep) + outside);
     let skin = me.skin + p.skin_rate * (becoming - me.skin);
+    // The walls of a tissue are one continuous frame: the stress in the walls of a cell follows
+    // what its neighbours do to it, and evens out with the stress in the walls next to it.
+    let mut felt = me.felt;
+    for (k, f) in felt.iter_mut().enumerate() {
+        *f += p.stress_memory * (g.press[k] - *f) + p.stress_spread * g.shared[k];
+    }
     Cell {
         pr: [
             pi[0] + held * g.disp[0],
@@ -317,6 +332,7 @@ pub fn finish(me: &Cell, g: &Gathered, p: &Params) -> Cell {
         pin,
         youth,
         skin,
+        felt,
     }
 }
 
@@ -393,6 +409,7 @@ pub fn divide(cells: &mut Cells, p: &Params, epoch: u32) {
             let pin = cells.pin[i];
             let youth = cells.youth[i];
             let skin = cells.skin[i];
+            let felt = cells.felt[i];
             cells.set(
                 i,
                 Cell {
@@ -402,6 +419,7 @@ pub fn divide(cells: &mut Cells, p: &Params, epoch: u32) {
                     pin,
                     youth,
                     skin,
+                    felt,
                 },
             );
             cells.set(
@@ -413,6 +431,7 @@ pub fn divide(cells: &mut Cells, p: &Params, epoch: u32) {
                     pin,
                     youth,
                     skin,
+                    felt,
                 },
             );
         }
@@ -434,6 +453,7 @@ mod tests {
             pin: [0.0; 4],
             youth: 1.0,
             skin: 0.0,
+            felt: [0.0; 6],
         }
     }
 
@@ -1336,11 +1356,18 @@ mod tests {
             stress_align: 1.0,
             ..bare()
         };
-        // Where the growth direction of a cell ends, from what its neighbours do to it.
+        // Where the growth direction of a cell ends, from the stress it feels (given here as
+        // `g.press`, and felt for good: nothing changes it within the test).
+        let p = Params {
+            stress_memory: 0.0,
+            stress_spread: 0.0,
+            ..p
+        };
         let turned = |p: &Params, skin: f32, g: &Gathered| {
             let mut c = Cell {
                 shape: sphere(1.0, [0.6, 0.48, 0.64]),
                 skin,
+                felt: g.press,
                 ..cell([0.0; 3], 1.0, [0.0; 2])
             };
             for _ in 0..4000 {
@@ -1379,6 +1406,142 @@ mod tests {
             ..p
         };
         assert_eq!(turned(&off, 0.0, &stretched), [0.6, 0.48, 0.64]);
+        // What the neighbours do at the moment turns nothing: only what the cell feels does.
+        let mut unfelt = cell([0.0; 3], 1.0, [0.0; 2]);
+        unfelt.shape = sphere(1.0, [0.6, 0.48, 0.64]);
+        assert_eq!(dir(&finish(&unfelt, &stretched, &p).shape), [0.6, 0.48, 0.64]);
+    }
+
+    #[test]
+    fn a_cell_takes_in_slowly_the_stress_its_neighbours_put_on_it() {
+        let p = Params {
+            stress_memory: 0.01,
+            stress_spread: 0.0,
+            ..bare()
+        };
+        // Stretched along x, squeezed along z, sheared in xy, the same at every step.
+        let load = [-0.02, 0.0, 0.01, 0.004, 0.0, 0.0];
+        let g = Gathered {
+            press: load,
+            neighbours: 6.0,
+            ..Gathered::default()
+        };
+        let after = |p: &Params, steps: i32| {
+            let mut c = cell([0.0; 3], 1.0, [0.0; 2]);
+            for _ in 0..steps {
+                c.felt = finish(&c, &g, p).felt;
+            }
+            c.felt
+        };
+        // One part in a hundred at the first step, 1 - 0.99^n after n, all of it in the end.
+        for (steps, share) in [(1, 0.01), (100, 1.0 - 0.99_f32.powi(100)), (5000, 1.0)] {
+            let felt = after(&p, steps);
+            for k in 0..6 {
+                assert!((felt[k] - share * load[k]).abs() < 1e-6, "{steps}: {felt:?}");
+            }
+        }
+        // Off, a cell feels nothing of what is done to it.
+        let numb = Params {
+            stress_memory: 0.0,
+            ..p
+        };
+        assert_eq!(after(&numb, 100), [0.0; 6]);
+    }
+
+    #[test]
+    fn neighbours_even_out_the_stress_they_feel_and_none_is_lost() {
+        let p = Params {
+            stress_memory: 0.0,
+            stress_spread: 0.1,
+            ..bare()
+        };
+        // Two cells `d` apart, the first feeling a stress and the second none: what each feels
+        // after one step.
+        let felt = [-0.02, 0.01, 0.0, 0.004, 0.0, -0.006];
+        let pair = |p: &Params, d: f32, skins: f32| {
+            let (mut a, mut b) = (cell([d, 0.0, 0.0], 1.0, [0.0; 2]), cell([0.0; 3], 1.0, [0.0; 2]));
+            (a.felt, a.skin, b.skin) = (felt, skins, skins);
+            let (mut ga, mut gb) = (Gathered::default(), Gathered::default());
+            interact(&a, &b, p, &mut ga);
+            interact(&b, &a, p, &mut gb);
+            (finish(&a, &ga, p).felt, finish(&b, &gb, p).felt)
+        };
+        // Touching: a tenth of the gap passes, entry by entry, and what one loses the other gains.
+        let (a, b) = pair(&p, 2.0, 0.0);
+        for k in 0..6 {
+            assert!((b[k] - 0.1 * felt[k]).abs() < 1e-7, "{b:?}");
+            assert!((a[k] + b[k] - felt[k]).abs() < 1e-7, "{a:?} {b:?}");
+        }
+        // Out of reach, nothing passes; nor between two skin cells that only hold each other from
+        // beyond the reach of a neighbour.
+        assert_eq!(pair(&p, 2.5, 0.0), (felt, [0.0; 6]));
+        let holding = Params {
+            skin_hold: 3.0,
+            skin_reach: 0.5,
+            ..p
+        };
+        assert_eq!(pair(&holding, 3.0, 1.0).1, [0.0; 6]);
+        // Off, each cell feels alone.
+        let alone = Params {
+            stress_spread: 0.0,
+            ..p
+        };
+        assert_eq!(pair(&alone, 2.0, 0.0), (felt, [0.0; 6]));
+        // Daughters feel what their mother felt.
+        let mut cells = Cells::seed(&p, 2, 1.0);
+        cells.felt[0] = felt;
+        divide(&mut cells, &p, 0);
+        assert_eq!((cells.count, cells.felt[0], cells.felt[1]), (2, felt, felt));
+    }
+
+    #[test]
+    fn shared_from_cell_to_cell_the_stress_felt_becomes_a_smooth_field() {
+        use crate::Engine;
+        // A tissue frozen in place where nothing pushes nor pulls, each cell feeling at first a
+        // stress of its own, drawn at random around a common one.
+        let p = Params {
+            growth: 0.0,
+            elong: 0.0,
+            mob_rep: 0.0,
+            mob_adh: 0.0,
+            youth_rate: 0.0,
+            stress_memory: 0.0,
+            stress_spread: 0.02,
+            ..bare()
+        };
+        let mut start = crate::checks::lattice(200, 200, &p);
+        let common = [-0.02, 0.01, 0.0, 0.0, 0.003, 0.0];
+        for i in 0..start.count {
+            start.youth[i] = 0.0;
+            let noise = axis(p.seed, i as u32, 99);
+            for k in 0..6 {
+                start.felt[i][k] = common[k] + 0.03 * noise[k % 3];
+            }
+        }
+        // Mean of one entry over the tissue, and how far the cells stand from it.
+        let read = |c: &Cells, k: usize| {
+            let n = c.count as f32;
+            let mean = c.felt[..c.count].iter().map(|f| f[k]).sum::<f32>() / n;
+            let spread = c.felt[..c.count]
+                .iter()
+                .map(|f| (f[k] - mean).powi(2))
+                .sum::<f32>()
+                / n;
+            (mean, spread.sqrt())
+        };
+        let mut sim = crate::Reference::new(&p, &start);
+        for _ in 0..300 {
+            sim.step();
+        }
+        let end = sim.snapshot().unwrap_or_else(|_| start.clone());
+        for k in 0..6 {
+            let ((mean, rough), (kept, smooth)) = (read(&start, k), read(&end, k));
+            assert!((mean - kept).abs() < 1e-5, "entry {k}: {mean} became {kept}");
+            assert!(
+                rough > 0.01 && smooth < 0.2 * rough,
+                "entry {k}: {rough} became {smooth}"
+            );
+        }
     }
 
     #[test]

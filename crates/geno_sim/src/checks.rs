@@ -10,7 +10,8 @@ use crate::reference::Reference;
 /// The cell before the later rules, as the fixture of the tests that watch one rule alone: round
 /// cells, a relay that answers cytokinin in proportion, auxin that keeps young at the dose of a
 /// stem, no auxin breakdown, no seed reserve, auxin made by light, every cell sensing gravity and
-/// reading its neighbours by their sum. It was the reference genome until 2026-11-28.
+/// reading its neighbours by their sum, no skin identity, a growth direction drawn at random that
+/// nothing turns. It was the reference genome until 2026-11-28.
 pub fn bare() -> Params {
     Params {
         burn: 0.0,
@@ -39,6 +40,9 @@ pub fn bare() -> Params {
         pin_hold: 0.0,
         statolith_half: 0.0,
         seed_polarity: 0.0,
+        seed_axis: 0.0,
+        skin_rate: 0.0,
+        stress_align: 0.0,
         ..Params::default()
     }
 }
@@ -680,6 +684,8 @@ pub struct Gap {
     /// Largest cell-to-cell gap between growth directions, as one minus their cosine (short
     /// horizon only).
     pub direction: f64,
+    /// Largest cell-to-cell gap in any entry of the stress a cell feels (short horizon only).
+    pub felt: f64,
 }
 
 /// Same run (with divisions) on the judge and on `engine`, both started from `start`.
@@ -712,9 +718,14 @@ pub fn gap_to_judge(
             1.0 - (0..3).map(|k| f64::from(a[k]) * f64::from(b[k])).sum::<f64>()
         })
         .fold(0.0, f64::max);
+    let felt = (0..both)
+        .flat_map(|i| (0..6).map(move |k| (i, k)))
+        .map(|(i, k)| f64::from((want.felt[i][k] - got.felt[i][k]).abs()))
+        .fold(0.0, f64::max);
     Ok(Gap {
         skin,
         direction,
+        felt,
         counts: (got.count, want.count),
         position: position / mean_radius(&want),
         shape: ((gyration(&want) - gyration(&got)) / gyration(&want)).abs(),

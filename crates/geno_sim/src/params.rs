@@ -176,10 +176,9 @@ pub struct Params {
     /// How far the cells of the seed already lengthen along its root-to-shoot axis, from 0 (a
     /// direction drawn at random) to 1. The cells of an embryo lie in files along its axis and
     /// lengthen along it when it germinates (Gendreau et al. 1997); the daughters of a cell keep
-    /// its growth direction. Off in the default genome: measured 2026-12-02, with nothing else
-    /// to turn the direction (`align` 0) an upright seed gives upright cells, but a seed lying on
-    /// its side gives a plant whose cells lie across its stem. What turns the direction in a real
-    /// plant (the stress in its walls) is still missing.
+    /// its growth direction. On (1) in the default genome since 2026-12-03, once the stress a cell
+    /// feels turns that direction (`stress_align`): alone, it gave a plant whose cells lay across
+    /// its stem when the seed lay on its side.
     pub seed_axis: f32,
     /// How the seed lies in the soil: the angle, in degrees, between its root end and the way
     /// heavy things fall (environment). 0: root end down; 90: the seed lies on its side.
@@ -209,13 +208,24 @@ pub struct Params {
     /// Longest half-length of a cell, in units of `r_div`: a cell that reaches it divides.
     pub max_half_length: f32,
     /// How fast the growth direction of a cell turns toward the line of the auxin flow through it,
-    /// per unit of flow (a weak flow turns it little).
+    /// per unit of flow (a weak flow turns it little). Off in the default genome since 2026-12-03:
+    /// in a plant the stress in the walls sets that direction (`stress_align`), and the flow read
+    /// by a cell goes mostly from the skin inward (measured 2026-12-02: cells laid across the stem).
     pub align: f32,
     /// How fast the growth direction of a cell turns away from the way the cell is stretched the
-    /// most, per unit of what its neighbours do to it (`Gathered::press`, a move per step): the
-    /// fibres of a wall line up with the strongest pull on it, and the cell grows across them
-    /// (Hamant et al. 2008). Sound while it stays well below one over that move. 0: off.
+    /// most, per unit of the stress it feels (`Cell::felt`, a move per step): the fibres of a wall
+    /// line up with the strongest pull on it, and the cell grows across them (Hamant et al. 2008).
+    /// Sound while it stays well below one over that move. 0: off.
     pub stress_align: f32,
+    /// Share of the way the stress a cell feels moves per step toward what its neighbours do to it
+    /// at that step (`Gathered::press`): the walls of a cell take a load in slowly. 0: the cell
+    /// feels nothing of its own.
+    pub stress_memory: f32,
+    /// Share of the gap between the stress a cell feels and the stress each neighbour feels that
+    /// closes per step: the walls of a tissue are one continuous frame, so the stress in them is a
+    /// smooth field, where the contacts of one cell with its few neighbours are uneven. Stable
+    /// while it stays well below one over the number of neighbours. 0: each cell feels alone.
+    pub stress_spread: f32,
     /// Divisions are evaluated every `divide_every` steps (1: each cell divides as soon as it is
     /// ready, which is what real cells do).
     pub divide_every: u32,
@@ -309,6 +319,8 @@ impl Params {
             "skin_reach" => &mut self.skin_reach,
             "align" => &mut self.align,
             "stress_align" => &mut self.stress_align,
+            "stress_memory" => &mut self.stress_memory,
+            "stress_spread" => &mut self.stress_spread,
             "surface" => &mut self.surface,
             "soil_grip" => &mut self.soil_grip,
             "soil_hardness" => &mut self.soil_hardness,
@@ -410,16 +422,29 @@ impl Default for Params {
             reserve_half: 1.0,
             seed_polarity: 1.0,
             seed_tilt: 0.0,
-            seed_axis: 0.0,
+            seed_axis: 1.0,
             max_half_length: 2.25,
-            // Off in the default genome (2026-12-03): the skin that holds is being measured.
-            skin_rate: 0.0,
+            // BALANCE: cells take on the skin identity (measured 2026-12-03 on the card: without it
+            // the growth direction of the outer cells leaves the plane of the skin and the tip is
+            // lost, 4300 cells at step 24000 against 16000). The skin does not hold harder yet
+            // (`skin_hold`, `skin_reach`): as an attraction it crushes the embryo.
+            skin_rate: 0.01,
             skin_half: 0.3,
             skin_steep: 4.0,
             skin_hold: 0.0,
             skin_reach: 0.0,
-            align: 10.0,
-            stress_align: 0.0,
+            align: 0.0,
+            // BALANCE, measured 2026-12-03 on the card, seed upright or lying on its side: long axis
+            // of the stem cells along the stem by 0.76 to 0.88 at 2, 0.85 to 0.95 here, the same
+            // at 10; at 25 a lying seed loses its tip. Without sharing (`stress_spread` 0) 0.55,
+            // which is chance; at a `stress_spread` of 0.005, 0.5 to 0.88.
+            stress_align: 5.0,
+            // BALANCE, emulated 2026-12-03 on an exported reference plant: with these two the most
+            // squeezed direction a cell feels lies along the stem (cosine 0.95 inside, 0.86 in the
+            // skin; 0.56 for what one cell reads alone, 0.5 being chance). A faster memory follows
+            // the contacts more and the stem less (0.90 and 0.82 at 0.005, 0.86 and 0.78 at 0.01).
+            stress_memory: 0.002,
+            stress_spread: 0.02,
             divide_every: 1,
             gravity: [0.0, -1.0, 0.0],
             // The seed lies just under the surface: one dividing radius of soil above it.

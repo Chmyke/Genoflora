@@ -83,10 +83,12 @@ pub struct GpuSim {
     scan_div: Scan,
 }
 
-/// Size of the uniform block: 72 four-byte fields (the last one pads it to sixteen bytes).
-const PARAMS_BYTES: usize = 288;
-/// Bytes of one cell's youth and of how far it is skin, kept side by side.
-const YOUTH_BYTES: usize = 8;
+/// Size of the uniform block: 76 four-byte fields (the last three pad it to sixteen bytes).
+const PARAMS_BYTES: usize = 304;
+/// Numbers kept side by side for one cell: its youth, how far it is skin, the stress it feels
+/// (`Life` in `shaders/common.wgsl`).
+const LIFE_FLOATS: usize = 8;
+const YOUTH_BYTES: usize = 4 * LIFE_FLOATS;
 /// Bytes of one cell's hormones.
 const HORMONE_BYTES: usize = 16;
 
@@ -98,7 +100,7 @@ pub struct Drawn<'a> {
     pub shape: &'a Buffer,
     pub hormones: &'a Buffer,
     pub pin: &'a Buffer,
-    /// Two floats per cell: its youth, and how far it is skin.
+    /// Eight floats per cell: its youth, how far it is skin, the six of the stress it feels.
     pub youth: &'a Buffer,
 }
 
@@ -178,6 +180,10 @@ fn params_bytes(p: &Params, grid: &Grid, capacity: usize) -> Vec<u8> {
         f(p.skin_hold),
         f(p.skin_reach),
         f(p.stress_align),
+        f(p.stress_memory),
+        f(p.stress_spread),
+        f(0.0),
+        f(0.0),
         f(0.0),
     ]
     .concat()
@@ -608,9 +614,10 @@ impl GpuSim {
         cells.h[..count].copy_from_slice(bytemuck::cast_slice(&h));
         cells.shape[..count].copy_from_slice(bytemuck::cast_slice(&shape));
         cells.pin[..count].copy_from_slice(bytemuck::cast_slice(&pin));
-        let pairs: &[[f32; 2]] = bytemuck::cast_slice(&youth);
-        for (i, pair) in pairs.iter().enumerate() {
-            (cells.youth[i], cells.skin[i]) = (pair[0], pair[1]);
+        let lives: &[[f32; LIFE_FLOATS]] = bytemuck::cast_slice(&youth);
+        for (i, life) in lives.iter().enumerate() {
+            (cells.youth[i], cells.skin[i]) = (life[0], life[1]);
+            cells.felt[i].copy_from_slice(&life[2..]);
         }
         Ok(cells)
     }
@@ -627,7 +634,12 @@ impl GpuSim {
             .write_buffer(&self.shape[self.cur], 0, bytemuck::cast_slice(cells.shapes()));
         self.queue
             .write_buffer(&self.pin[self.cur], 0, bytemuck::cast_slice(cells.polarity()));
-        let youth: Vec<[f32; 2]> = (0..n).map(|i| [cells.youth[i], cells.skin[i]]).collect();
+        let youth: Vec<[f32; LIFE_FLOATS]> = (0..n)
+            .map(|i| {
+                let f = cells.felt[i];
+                [cells.youth[i], cells.skin[i], f[0], f[1], f[2], f[3], f[4], f[5]]
+            })
+            .collect();
         self.queue
             .write_buffer(&self.youth[self.cur], 0, bytemuck::cast_slice(&youth));
         self.queue

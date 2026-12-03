@@ -222,6 +222,7 @@ mod tests {
             pin: [0.0; 4],
             youth: 1.0,
             skin: 0.0,
+            felt: [0.0; 6],
         }
     }
 
