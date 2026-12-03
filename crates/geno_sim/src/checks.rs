@@ -689,6 +689,9 @@ pub struct Gap {
     /// Largest cell-to-cell gap in how far the outer wall of a cell has yielded (short horizon
     /// only).
     pub slack: f64,
+    /// Largest cell-to-cell gap in how far a cell has switched on a new organ (short horizon
+    /// only).
+    pub bud: f64,
 }
 
 /// Same run (with divisions) on the judge and on `engine`, both started from `start`.
@@ -728,11 +731,15 @@ pub fn gap_to_judge(
     let slack = (0..both)
         .map(|i| f64::from((want.slack[i] - got.slack[i]).abs()))
         .fold(0.0, f64::max);
+    let bud = (0..both)
+        .map(|i| f64::from((want.bud[i] - got.bud[i]).abs()))
+        .fold(0.0, f64::max);
     Ok(Gap {
         skin,
         direction,
         felt,
         slack,
+        bud,
         counts: (got.count, want.count),
         position: position / mean_radius(&want),
         shape: ((gyration(&want) - gyration(&got)) / gyration(&want)).abs(),

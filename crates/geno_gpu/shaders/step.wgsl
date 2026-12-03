@@ -154,7 +154,7 @@ fn step(@builtin(global_invocation_id) g: vec3<u32>) {
     // The seed reserve feeds growth and keeps young (mirrors finish).
     let cr = si.c.z / vi;
     let fed = cr / (P.reserve_half + cr);
-    let drive = ca / (P.half_sat + ca) + ck_push + fed;
+    let drive = ca / (P.half_sat + ca) + ck_push + fed + mine.c.y;
     // Soil: solid friction on the move, and push-back on walls pressing on it (mirrors finish).
     let soil = soil_share(pi.xyz);
     var exposed = 1.0;
@@ -217,7 +217,11 @@ fn step(@builtin(global_invocation_id) g: vec3<u32>) {
     // w keeps the light received, for display only.
     pin_out[i] = vec4<f32>(n * keep, lit);
     // Youth: toward what the auxin calls for (mirrors finish).
-    let calls = min(ca / (P.youth_half + ca) + told + fed, 1.0);
+    let calls = min(ca / (P.youth_half + ca) + told + fed + mine.c.y, 1.0);
+    // A young skin cell switches on a new organ where its auxin peaks (mirrors finish).
+    let peak = pow(max(ca, 0.0), P.bud_steep);
+    let switched = peak / (pow(P.bud_half, P.bud_steep) + peak);
+    let bud = mine.c.y + P.bud_rate * (ski * mine.a.x * switched - mine.c.y);
     // Skin: an identity taken on where part of the walls faces no cell (mirrors finish).
     let outside = pow(exposed, P.skin_steep);
     let becoming = outside / (pow(P.skin_half, P.skin_steep) + outside);
@@ -231,5 +235,5 @@ fn step(@builtin(global_invocation_id) g: vec3<u32>) {
             ski + P.skin_rate * (becoming - ski),
             now_d.x, now_d.y),
         vec4<f32>(now_d.z, now_o),
-        vec4<f32>(mine.c.x + P.skin_yield * overstretch / max(overstretched, 1e-12), 0.0, 0.0, 0.0));
+        vec4<f32>(mine.c.x + P.skin_yield * overstretch / max(overstretched, 1e-12), bud, 0.0, 0.0));
 }

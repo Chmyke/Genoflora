@@ -107,6 +107,30 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             mean_youth(true),
             mean_youth(false),
         );
+        // The cells that have switched on a new organ: how many near the summit, lower on the
+        // stem and in the soil, and how far the first lie from the axis of the stem on average.
+        let budding: Vec<&[f32; 4]> = (0..cells.count)
+            .filter(|&i| cells.bud[i] >= BUD_ON)
+            .map(|i| &cells.pr[i])
+            .collect();
+        if !budding.is_empty() {
+            let summit = p.surface + height;
+            let near: Vec<&&[f32; 4]> = budding
+                .iter()
+                .filter(|q| in_air(q) && summit - q[1] < PEAK_REACH)
+                .collect();
+            let off = near
+                .iter()
+                .map(|q| (q[0] - axis[0]).hypot(q[2] - axis[1]))
+                .sum::<f32>();
+            println!(
+                "  new organ switched on: {} cells within {PEAK_REACH:.0} of the summit ({:.1} from the axis on average), {} lower on the stem, {} in the soil",
+                near.len(),
+                off / near.len().max(1) as f32,
+                budding.iter().filter(|q| in_air(q)).count() - near.len(),
+                budding.iter().filter(|q| !in_air(q)).count(),
+            );
+        }
         // Where the root ends (its auxin peak) and which way that end heads: a root that senses
         // gravity turns down, however the seed lay.
         if let Some(end) = heading(&cells, |q| !in_air(q), HEADING_REACH) {
@@ -235,6 +259,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     Ok(())
 }
 
+/// A cell counts as having switched on a new organ once it has by this much.
+const BUD_ON: f32 = 0.2;
 /// Share of the height of the stem read for its stress, from the soil up: neither foot nor tip.
 const STRESS_BAND: (f32, f32) = (0.2, 0.85);
 /// Half-thickness of the slice of stem whose middle gives the axis next to a cell.

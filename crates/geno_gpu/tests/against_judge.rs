@@ -522,3 +522,33 @@ fn auxin_breaks_down_like_on_the_judge() -> Result<(), EngineError> {
         Ok(())
     })
 }
+
+// The flank answers auxin: young skin cells switch on a new organ where their auxin peaks, the
+// same on the card as on the judge (the test tissue starts full of auxin, and its outer cells
+// become skin fast).
+#[test]
+fn skin_cells_switch_on_a_new_organ_like_on_the_judge() -> Result<(), EngineError> {
+    on_each_adapter(|adapter| {
+        let p = Params {
+            skin_rate: 0.2,
+            bud_rate: 0.1,
+            bud_half: 0.5,
+            ..stretching()
+        };
+        let start = lattice(500, 4096, &p);
+        let mut gpu = GpuSim::new(&p, &start, adapter)?;
+        let gap = gap_to_judge(&mut gpu, &p, &start, exact_steps(adapter))?;
+        assert_eq!(gap.counts.0, gap.counts.1, "{adapter:?} {gap:?}");
+        assert!(
+            gap.position <= 1e-3 && gap.mass <= 1e-4 && gap.bud <= 1e-4,
+            "{adapter:?} {gap:?}"
+        );
+        let cells = gpu.snapshot()?;
+        let (on, not) = (
+            (0..cells.count).filter(|&i| cells.bud[i] > 0.3).count(),
+            (0..cells.count).filter(|&i| cells.bud[i] < 0.03).count(),
+        );
+        assert!(on > 20 && not > 20, "{adapter:?} {on} switched on, {not} not");
+        Ok(())
+    })
+}

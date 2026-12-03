@@ -36,6 +36,9 @@ pub struct Cell {
     /// How far the outer wall of the cell has yielded, as a share of its extent: the gap to a
     /// skin neighbour up to which that wall is slack and does not pull (`rules::interact`).
     pub slack: f32,
+    /// How far the cell has switched on the genes of a new organ, from 0 to 1: a skin cell does
+    /// where its auxin peaks, and its daughters keep them on for a while (`rules::finish`).
+    pub bud: f32,
 }
 
 /// A cell's index is its stable identifier (cells never die yet). Vectors are `capacity` long;
@@ -51,6 +54,7 @@ pub struct Cells {
     pub skin: Vec<f32>,
     pub felt: Vec<[f32; 6]>,
     pub slack: Vec<f32>,
+    pub bud: Vec<f32>,
 }
 
 impl Cells {
@@ -66,6 +70,7 @@ impl Cells {
             skin: vec![0.0; capacity],
             felt: vec![[0.0; 6]; capacity],
             slack: vec![0.0; capacity],
+            bud: vec![0.0; capacity],
         }
     }
 
@@ -113,6 +118,7 @@ impl Cells {
                 skin: 0.0,
                 felt: [0.0; 6],
                 slack: 0.0,
+                bud: 0.0,
             },
         );
         cells
@@ -132,6 +138,7 @@ impl Cells {
             skin: self.skin[i],
             felt: self.felt[i],
             slack: self.slack[i],
+            bud: self.bud[i],
         }
     }
 
@@ -144,6 +151,7 @@ impl Cells {
         self.skin[i] = cell.skin;
         self.felt[i] = cell.felt;
         self.slack[i] = cell.slack;
+        self.bud[i] = cell.bud;
     }
 
     /// The living cells: positions with radius.

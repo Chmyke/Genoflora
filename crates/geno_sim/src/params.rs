@@ -215,6 +215,16 @@ pub struct Params {
     /// from further than its cells touch pulls them back to contact like a rubber band (measured
     /// 2026-12-03: the embryo, all skin, crushed itself and stayed at 10 cells).
     pub skin_yield: f32,
+    /// Share of the way a cell moves per step toward having the genes of a new organ on or off,
+    /// as its place and its auxin say: where the auxin of the skin peaks on the flank of a shoot,
+    /// its cells switch on genes that make them proliferate and an organ grows out there
+    /// (AINTEGUMENTA and PLETHORA, switched on by auxin through MONOPTEROS: Prasad et al. 2011,
+    /// Pinon et al. 2013). A cell that has them on stays young and grows. 0: no cell ever does.
+    pub bud_rate: f32,
+    /// Auxin concentration at which a young skin cell has those genes half on.
+    pub bud_half: f32,
+    /// How sharply it switches them on around `bud_half`, as the exponent of the dose.
+    pub bud_steep: f32,
     /// Longest half-length of a cell, in units of `r_div`: a cell that reaches it divides.
     pub max_half_length: f32,
     /// How fast the growth direction of a cell turns toward the line of the auxin flow through it,
@@ -328,6 +338,9 @@ impl Params {
             "skin_hold" => &mut self.skin_hold,
             "skin_reach" => &mut self.skin_reach,
             "skin_firm" => &mut self.skin_firm,
+            "bud_rate" => &mut self.bud_rate,
+            "bud_half" => &mut self.bud_half,
+            "bud_steep" => &mut self.bud_steep,
             "skin_yield" => &mut self.skin_yield,
             "align" => &mut self.align,
             "stress_align" => &mut self.stress_align,
@@ -449,6 +462,13 @@ impl Default for Params {
             skin_reach: 0.0,
             skin_firm: 0.05,
             skin_yield: 0.01,
+            // Off in the default genome. Measured 2026-12-03 on the card: switched on, it is the
+            // young skin of the root and of the foot of the seedling that answers most (500 to 5000
+            // cells in the soil against 10 to 150 near the summit) and the plant swells into a
+            // tuber. What tells the flank of a shoot tip from any young skin is still missing.
+            bud_rate: 0.0,
+            bud_half: 2.0,
+            bud_steep: 4.0,
             align: 0.0,
             // BALANCE, measured 2026-12-03 on the card, seed upright or lying on its side: long axis
             // of the stem cells along the stem by 0.76 to 0.88 at 2, 0.85 to 0.95 here, the same

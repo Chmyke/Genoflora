@@ -84,6 +84,11 @@ de mémoire. État du code : avant l'allumage de `young_production` (éteint par
   `skin_yield`). Elle n'écrase plus l'embryon et se tend plus autour de la tige qu'en long, mais ne
   rend pas la plante meilleure : laissée éteinte (`skin_hold=0`).
 
+- 2026-12-03, organes : la réponse propre au flanc existe (`bud_rate`, éteinte) ; mesurée, elle
+  s'allume surtout dans la peau de la racine et au pied de la plantule. Il manque la cause qui
+  distingue le flanc d'une pointe de tige ; la réserve de graine qui rend tout l'embryon jeune y
+  contribue.
+
 ## Les cinq à corriger d'abord (par effet probable sur la plante)
 
 1. La gravité sentie partout : elle crée tout l'axe tige-racine, alors que le réel s'appuie sur une

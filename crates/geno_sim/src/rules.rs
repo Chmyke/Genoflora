@@ -264,7 +264,8 @@ pub fn finish(me: &Cell, g: &Gathered, p: &Params) -> Cell {
     // hormones say: an embryo lives on its food before any signal can tell its cells apart.
     let cr = s[RESERVE] / volume;
     let fed = cr / (p.reserve_half + cr);
-    let drive = ca / (p.half_sat + ca) + ck_push + fed;
+    // A cell that has switched on the genes of a new organ grows and stays young by them (below).
+    let drive = ca / (p.half_sat + ca) + ck_push + fed + me.bud;
     // The soil holds the cell and pushes back on it, but only through the walls that press on soil
     // rather than on other cells: a cell surrounded evenly touches no soil, a lone cell or the tip
     // of a column does. Held everywhere, the cells inside a root could not make room for their
@@ -322,7 +323,15 @@ pub fn finish(me: &Cell, g: &Gathered, p: &Params) -> Cell {
     pin[3] = lit;
     // A cell stays young where auxin gathers (root tip), or where cytokinin gathers while auxin
     // is scarce (shoot tip); it matures elsewhere, and turns young again if they come back.
-    let calls = (ca / (p.youth_half + ca) + told + fed).min(1.0);
+    let calls = (ca / (p.youth_half + ca) + told + fed + me.bud).min(1.0);
+    // The flank of a shoot answers auxin in its own way: where the auxin of the skin peaks, its
+    // cells switch on genes that make them proliferate (AINTEGUMENTA and PLETHORA, through
+    // MONOPTEROS: Prasad et al. 2011, Pinon et al. 2013), as a switch, and only as far as they
+    // are still young (a cell that has matured no longer answers). The daughters of a cell keep
+    // them on, and a cell that leaves the skin or loses its auxin lets them go, slowly.
+    let peak = ca.max(0.0).powf(p.bud_steep);
+    let switched = peak / (p.bud_half.powf(p.bud_steep) + peak);
+    let bud = me.bud + p.bud_rate * (me.skin * me.youth * switched - me.bud);
     let youth = me.youth + p.youth_rate * (calls - me.youth);
     // A cell becomes skin where part of its walls faces no other cell, and stops being so once
     // buried: slowly, so that it is an identity it keeps, not a reading that changes with every
@@ -358,6 +367,7 @@ pub fn finish(me: &Cell, g: &Gathered, p: &Params) -> Cell {
         skin,
         felt,
         slack,
+        bud,
     }
 }
 
@@ -436,6 +446,7 @@ pub fn divide(cells: &mut Cells, p: &Params, epoch: u32) {
             let skin = cells.skin[i];
             let felt = cells.felt[i];
             let slack = cells.slack[i];
+            let bud = cells.bud[i];
             cells.set(
                 i,
                 Cell {
@@ -447,6 +458,7 @@ pub fn divide(cells: &mut Cells, p: &Params, epoch: u32) {
                     skin,
                     felt,
                     slack,
+                    bud,
                 },
             );
             cells.set(
@@ -460,6 +472,7 @@ pub fn divide(cells: &mut Cells, p: &Params, epoch: u32) {
                     skin,
                     felt,
                     slack,
+                    bud,
                 },
             );
         }
@@ -483,6 +496,7 @@ mod tests {
             skin: 0.0,
             felt: [0.0; 6],
             slack: 0.0,
+            bud: 0.0,
         }
     }
 
@@ -657,6 +671,59 @@ mod tests {
         cells.slack[0] = 0.07;
         divide(&mut cells, &p, 0);
         assert_eq!((cells.count, cells.slack[0], cells.slack[1]), (2, 0.07, 0.07));
+    }
+
+    #[test]
+    fn a_young_skin_cell_switches_on_a_new_organ_where_its_auxin_peaks() {
+        let p = Params {
+            bud_rate: 0.01,
+            bud_half: 2.0,
+            bud_steep: 4.0,
+            ..bare()
+        };
+        // How far a cell of volume one has switched on after `steps` steps, from how much it is
+        // skin, how young it is and the auxin it holds (all three held as they are).
+        let after = |p: &Params, skin: f32, youth: f32, auxin: f32, from: f32, steps: u32| {
+            let mut c = cell([0.0; 3], 1.0, [auxin, 0.0]);
+            (c.skin, c.youth, c.bud) = (skin, youth, from);
+            for _ in 0..steps {
+                c.bud = finish(&c, &Gathered::default(), p).bud;
+            }
+            c.bud
+        };
+        // A switch on the dose: half on at `bud_half`, one part in 17 at half of it, 16 in 17 at
+        // twice. Slowly: one part in a hundred of the way at the first step.
+        assert!((after(&p, 1.0, 1.0, 2.0, 0.0, 3000) - 0.5).abs() < 1e-4);
+        assert!((after(&p, 1.0, 1.0, 1.0, 0.0, 3000) - 1.0 / 17.0).abs() < 1e-4);
+        assert!((after(&p, 1.0, 1.0, 4.0, 0.0, 3000) - 16.0 / 17.0).abs() < 1e-4);
+        assert!((after(&p, 1.0, 1.0, 2.0, 0.0, 1) - 0.005).abs() < 1e-6);
+        // Only the skin, and only as far as the cell is still young.
+        assert_eq!(after(&p, 0.0, 1.0, 4.0, 0.0, 100), 0.0);
+        assert_eq!(after(&p, 1.0, 0.0, 4.0, 0.0, 100), 0.0);
+        assert!((after(&p, 1.0, 0.5, 4.0, 0.0, 3000) - 8.0 / 17.0).abs() < 1e-4);
+        // A cell that leaves the skin lets go of it as slowly; off, nothing ever switches.
+        assert!(after(&p, 0.0, 1.0, 4.0, 1.0, 10) > 0.9);
+        assert!(after(&p, 0.0, 1.0, 4.0, 1.0, 3000) < 1e-4);
+        let off = Params { bud_rate: 0.0, ..p };
+        assert_eq!(after(&off, 1.0, 1.0, 4.0, 0.0, 100), 0.0);
+        // Switched on, a mature cell without any hormone turns young again and grows.
+        let mut c = cell([0.0, p.surface - 20.0, 0.0], 0.8, [0.0; 2]);
+        (c.youth, c.bud) = (0.2, 1.0);
+        let next = finish(&c, &Gathered::default(), &p);
+        assert!(
+            (next.youth - 0.2 - p.youth_rate * 0.8).abs() < 1e-6,
+            "{}",
+            next.youth
+        );
+        assert!(next.pr[3] > 0.8);
+        c.bud = 0.0;
+        let plain = finish(&c, &Gathered::default(), &p);
+        assert!(plain.youth < 0.2 && plain.pr[3] == 0.8);
+        // Daughters keep what their mother switched on.
+        let mut cells = Cells::seed(&p, 2, 1.0);
+        cells.bud[0] = 0.6;
+        divide(&mut cells, &p, 0);
+        assert_eq!((cells.count, cells.bud[0], cells.bud[1]), (2, 0.6, 0.6));
     }
 
     #[test]

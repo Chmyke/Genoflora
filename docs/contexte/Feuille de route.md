@@ -106,6 +106,12 @@ Le reste de ce fichier est le journal des mesures : n'y chercher qu'une section 
 - Dette : la réserve de graine loge dans une case libre de la forme (`shape::RESERVE`).
 - Chantier clos (2026-12-03) : la direction d'allongement par les contraintes. Détail : dernières
   sections du journal.
+- Chantier en cours (2026-12-03) : la réponse du flanc (`bud_rate`, éteint). La règle existe et
+  répond, mais surtout dans la racine et au pied de la plantule : il manque ce qui distingue le
+  flanc d'une pointe de tige. Détail : dernière section du journal.
+- Piège d'outil : la sonde `report` se reconstruit à la main après un changement de référence
+  (`cargo build --release -p geno_gpu --example report`), sinon elle mesure l'ancienne ; `check.ps1`
+  prend onze minutes.
 - Chantier suivant (avis de Mickaël, 2026-11-28 : ajouter des mécaniques plutôt que s'acharner
   sur les réglages) : les feuilles, c'est-à-dire la sortie du flanc par l'auxine de la peau.
   2026-12-02 (soir) : les taches sont nombreuses (6 à 18) mais d'une cellule chacune, à une dose
@@ -2191,3 +2197,45 @@ et une paroi lente perd une pointe sur quatre. La direction d'allongement n'en a
 précédente). **Non adopté** : `skin_hold=0` reste la référence ; `skin_firm=0.05` et
 `skin_yield=0.01` sont les valeurs d'essai. La largeur de la tige suit la taille de la pointe, pas
 la tenue de la peau.
+
+### La réponse du flanc : elle existe, mais c'est la racine et le pied de la plantule qui répondent (2026-12-03)
+
+Troisième point de la suite. Sur la nouvelle référence, les taches d'auxine de la peau à moins de
+30 du sommet sont 13 à 14, à une dose de 1 à 4 (2 à 8 fois la moyenne de la peau, 0,43 à 0,49),
+dont la moitié à moins de 10 du sommet dans un tissu encore jeune (0,5 à 0,75).
+
+Règle neuve, née dans le juge avec son test
+(`a_young_skin_cell_switches_on_a_new_organ_where_its_auxin_peaks`), recopiée dans `step.wgsl` et
+comparée au juge : une cellule de peau allume les gènes d'un organe neuf (`Cell::bud`, de 0 à 1)
+là où son auxine culmine, en interrupteur (`bud_half`, `bud_steep`), lentement (`bud_rate`), et
+seulement autant qu'elle est encore jeune ; ses filles en héritent ; allumée, elle reste jeune et
+croît. Rien ne passe aux voisines. La sonde `report` compte les cellules allumées (à 0,2 ou plus)
+près du sommet, plus bas sur la tige et dans le sol.
+
+Carte de 32768 :
+
+| Réglage | Plante | Cellules allumées près du sommet / plus bas / dans le sol |
+|---|---|---|
+| éteint (référence), pas 20000 | 10800 cellules, tige 86 × 24, racine 38 × 25, 1 foyer | |
+| `bud_rate=0.01 bud_half=3`, graine 2, pas 20000 | 30300 cellules, tige 93 × 35, racine 65 × 33, 18 foyers | 27 / 297 / 1019 |
+| `bud_rate=0.01 bud_half=2`, pas 16000 | carte pleine, tige 68 × 49, racine 46 × 44, 11 foyers | 14 / 97 / 698 (au pas 12000 : 82 / 283 / 1537) |
+| `bud_rate=0.01 bud_half=1`, pas 20000 | carte pleine, tige 63 × 55, grand axe des cellules 0,3 à 0,5 | |
+| `bud_rate=0.001 bud_half=2`, pas 12000 | 31400 cellules, tige 54 × 41, racine 44 × 38, 20 foyers | 102 / 884 / 5075 |
+
+Lecture :
+
+- La réponse à la dose marche : des cellules s'allument près du sommet, à 10 à 23 de l'axe, donc
+  sur le flanc, et la plante pousse deux à trois fois plus vite.
+- Mais dix fois plus de cellules s'allument dans le sol : la peau de la racine est jeune et bien
+  plus riche en auxine que le flanc de la tige. Le pied de la plantule s'allume aussi, dès
+  l'embryon (toute sa peau est jeune, par la réserve), et le reste. La plante devient un tubercule.
+- La règle « peau jeune où l'auxine culmine » ne suffit donc pas : rien, dans ce qu'une cellule
+  sent aujourd'hui, ne distingue le flanc d'une pointe de tige d'une autre peau jeune. Dans le
+  réel, la racine a sa propre réponse à l'auxine (les PLETHORA de la pointe, déjà là par
+  `youth_half`) et ses organes latéraux naissent de l'intérieur, pas de la peau.
+
+**Non adopté** : `bud_rate=0` reste la référence. Causes à vérifier dans la littérature avant
+d'en coder une (aucune n'est choisie, pour ne pas poser de béquille) : le contexte propre à la
+pointe de tige (cytokinine, signal de type STM), la lumière reçue par la peau, et la réserve de
+graine qui rend tout l'embryon jeune (déjà notée comme béquille partielle dans l'audit, et qui
+allume ici le pied de la plantule).
