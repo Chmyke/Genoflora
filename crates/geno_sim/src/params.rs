@@ -225,6 +225,13 @@ pub struct Params {
     pub bud_half: f32,
     /// How sharply it switches them on around `bud_half`, as the exponent of the dose.
     pub bud_steep: f32,
+    /// How far the relay a cell holds keeps it from answering auxin (WUS switches off the genes of
+    /// the auxin response, Ma et al. 2019): 1, a cell full of relay does not answer at all; 0, the
+    /// relay changes nothing to it.
+    pub relay_dulls: f32,
+    /// Auxin concentration at which a cell carries half of its full set of auxin pumps: auxin
+    /// switches on the genes of its own pumps (Vieten et al. 2005). 0: every cell carries them all.
+    pub pin_half: f32,
     /// Longest half-length of a cell, in units of `r_div`: a cell that reaches it divides.
     pub max_half_length: f32,
     /// How fast the growth direction of a cell turns toward the line of the auxin flow through it,
@@ -341,6 +348,8 @@ impl Params {
             "bud_rate" => &mut self.bud_rate,
             "bud_half" => &mut self.bud_half,
             "bud_steep" => &mut self.bud_steep,
+            "pin_half" => &mut self.pin_half,
+            "relay_dulls" => &mut self.relay_dulls,
             "skin_yield" => &mut self.skin_yield,
             "align" => &mut self.align,
             "stress_align" => &mut self.stress_align,
@@ -422,10 +431,11 @@ impl Default for Params {
             relay_diffusion: 0.005,
             relay_decay: 0.01,
             relay_half: 2.0,
-            // BALANCE: sets the size of the shoot tip. Measured 2026-12-02 at 16384 cells with pumps
-            // that hold their place (they drain the auxin of the tip, which then hears cytokinin
-            // better): 880 to 1850 cells at 0.1, 640 to 930 here; at 0.16 the tip is lost.
-            restraint_made: 0.12,
+            // BALANCE: sets the size of the shoot tip. Measured 2026-12-03 at 32768 cells, step
+            // 20000, with the relay holding the auxin answer down (`relay_dulls`): 1800 to 2800
+            // cells at 0.12 (stem 36 wide), 800 to 1550 here on four seeds, upright or lying; at 0.2
+            // the tip is lost. Before `relay_dulls` (2026-12-02): 640 to 930 at 0.12, lost at 0.16.
+            restraint_made: 0.16,
             restraint_diffusion: 0.05,
             restraint_decay: 0.01,
             restraint_half: 1.0,
@@ -469,6 +479,13 @@ impl Default for Params {
             bud_rate: 0.0,
             bud_half: 2.0,
             bud_steep: 4.0,
+            // Off in the default genome. Measured 2026-12-03 on the card: the tip keeps the same
+            // auxin within a factor of two at 1 to 5 (0.3 to 0.7 against 0.1 to 0.3), because
+            // every cell of the tip is fully polarised and ships its auxin within thirty steps.
+            pin_half: 0.0,
+            // The relay holds the auxin answer down in full: the tip no longer depends on being
+            // empty of auxin to hear cytokinin.
+            relay_dulls: 1.0,
             align: 0.0,
             // BALANCE, measured 2026-12-03 on the card, seed upright or lying on its side: long axis
             // of the stem cells along the stem by 0.76 to 0.88 at 2, 0.85 to 0.95 here, the same

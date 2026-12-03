@@ -154,8 +154,10 @@ pub fn interact(me: &Cell, other: &Cell, p: &Params, g: &mut Gathered) {
     // more than it holds: when its pumps faced its neighbours so squarely at the last step that it
     // would have sent more, it shares what it holds between them.
     let (qi, qj) = (&me.pin, &other.pin);
-    let mine = (-dot(qi, &u)).max(0.0);
-    let moved = hj[0] * dot(qj, &u).max(0.0) / shared(other, p) - hi[0] * mine / shared(me, p);
+    // A cell carries pumps as far as it holds auxin (`carries`).
+    let mine = (-dot(qi, &u)).max(0.0) * carries(p, hi[0] / vi * answering(p, hi[3] / vi));
+    let theirs = dot(qj, &u).max(0.0) * carries(p, hj[0] / vj * answering(p, hj[3] / vj));
+    let moved = hj[0] * theirs / shared(other, p) - hi[0] * mine / shared(me, p);
     g.facing += mine;
     g.pumped += moved;
     let cj = hj[0] / vj;
@@ -167,6 +169,27 @@ pub fn interact(me: &Cell, other: &Cell, p: &Params, g: &mut Gathered) {
     g.flux[0] += sent * u[0];
     g.flux[1] += sent * u[1];
     g.flux[2] += sent * u[2];
+}
+
+/// Share of what a cell does in answer to auxin that the relay it holds lets through, from 0 to
+/// 1: the centre of a shoot tip holds auxin and senses it, yet WUS switches off the genes of its
+/// auxin response there (Ma et al. 2019).
+#[inline]
+pub fn answering(p: &Params, relay: f32) -> f32 {
+    1.0 - p.relay_dulls * relay / (p.relay_half + relay)
+}
+
+/// Share of its full set of auxin pumps a cell carries, from the auxin it answers to: auxin
+/// switches on the genes of its own pumps, through its response genes (Vieten et al. 2005), so a
+/// cell that holds little, or that the relay keeps from answering, pumps little of it away. All
+/// of them whatever it holds when `pin_half` is zero.
+#[inline]
+pub fn carries(p: &Params, auxin: f32) -> f32 {
+    if p.pin_half > 0.0 {
+        auxin.max(0.0) / (p.pin_half + auxin.max(0.0))
+    } else {
+        1.0
+    }
 }
 
 /// By how much a cell divides what its pumps send to each neighbour, so that it never sends more
@@ -267,7 +290,11 @@ pub fn finish(me: &Cell, g: &Gathered, p: &Params) -> Cell {
     // auxin is scarce.
     let (ca, cc, cw) = (hi[0] / volume, hi[1] / volume, hi[3] / volume);
     let hears = ck_heard(p, ca, cc, cw);
-    let ck_push = hears * (p.ck_block / (p.ck_block + ca));
+    // The relay holds down what a cell does in answer to auxin (`answering`). Switching cytokinin
+    // off where auxin peaks (AHP6) is such an answer.
+    let told = cw / (p.relay_half + cw);
+    let answering = answering(p, cw);
+    let ck_push = hears * (p.ck_block / (p.ck_block + ca * answering));
     // The seed reserve a cell still holds feeds its growth and keeps it young, whatever its
     // hormones say: an embryo lives on its food before any signal can tell its cells apart.
     let cr = s[RESERVE] / volume;
@@ -287,7 +314,6 @@ pub fn finish(me: &Cell, g: &Gathered, p: &Params) -> Cell {
         hi[3] + p.relay_diffusion * g.spread[3] + p.relay_made * reading * volume - p.relay_decay * hi[3];
     // A cell of the skin that holds relay makes the restraint signal, which goes back to where
     // the relay is made.
-    let told = cw / (p.relay_half + cw);
     let restraint = hi[2] + p.restraint_diffusion * g.spread[2] + p.restraint_made * told * skin(g) * volume
         - p.restraint_decay * hi[2];
     let push = dot(&g.disp, &g.disp).sqrt();
@@ -339,13 +365,12 @@ pub fn finish(me: &Cell, g: &Gathered, p: &Params) -> Cell {
     // them on, and a cell that leaves the skin or loses its auxin lets them go, slowly.
     // Auxin alone does not do it. The cell answers only as far as it hears cytokinin: a shoot
     // tip in the dark stops making organs, and cytokinin brings them back (Yoshida et al. 2011).
-    // And the relay holds that answer down: the centre of a tip holds auxin and senses it, yet
-    // makes no organ, because WUS switches off the genes of the auxin response there (Ma et al.
-    // 2019). So the answer lives in a ring around the centre of a tip, wherever the auxin is put
+    // And the relay holds that answer down, like any answer to auxin (above): the centre of a tip
+    // makes no organ. So the answer lives in a ring around the centre of a tip, wherever the auxin is put
     // (Reinhardt et al. 2003), and nowhere in a root, which holds neither light nor cytokinin.
     let peak = ca.max(0.0).powf(p.bud_steep);
     let switched = peak / (p.bud_half.powf(p.bud_steep) + peak);
-    let answers = hears * (1.0 - told);
+    let answers = hears * answering;
     let bud = me.bud + p.bud_rate * (me.skin * me.youth * switched * answers - me.bud);
     let youth = me.youth + p.youth_rate * (calls - me.youth);
     // A cell becomes skin where part of its walls faces no other cell, and stops being so once
@@ -755,6 +780,88 @@ mod tests {
         cells.bud[0] = 0.6;
         divide(&mut cells, &p, 0);
         assert_eq!((cells.count, cells.bud[0], cells.bud[1]), (2, 0.6, 0.6));
+    }
+
+    #[test]
+    fn a_cell_carries_pumps_as_far_as_it_answers_auxin() {
+        let p = Params {
+            diffusion: 0.0,
+            pin_half: 2.0,
+            relay_dulls: 1.0,
+            ..bare()
+        };
+        // Half of them at `pin_half`, all of them whatever it holds when the rule is off.
+        assert_eq!(carries(&p, 2.0), 0.5);
+        assert_eq!(carries(&p, 0.0), 0.0);
+        assert_eq!(carries(&Params { pin_half: 0.0, ..p }, 0.0), 1.0);
+        // The relay lets half of the answer through at `relay_half`, all of it when it dulls nothing.
+        assert_eq!(answering(&p, p.relay_half), 0.5);
+        assert_eq!(
+            answering(
+                &Params {
+                    relay_dulls: 0.0,
+                    ..p
+                },
+                p.relay_half
+            ),
+            1.0
+        );
+        // What the top cell hands down, with its pumps all on its lower side: from the auxin and
+        // the relay it holds.
+        let handed = |p: &Params, auxin: f32, relay: f32| {
+            let mut top = cell([0.0, 1.0, 0.0], 1.0, [auxin, 0.0]);
+            top.pin = [0.0, -1.0, 0.0, 0.0];
+            top.h[crate::cells::RELAY] = relay;
+            let mut g = Gathered::default();
+            interact(&cell([0.0, -1.0, 0.0], 1.0, [0.0; 2]), &top, p, &mut g);
+            g.pumped / auxin
+        };
+        let all = handed(&Params { pin_half: 0.0, ..p }, 2.0, 0.0);
+        assert!(all > 0.0);
+        // At `pin_half` it hands down half of what a full set of pumps would; holding relay at
+        // `relay_half` too, it answers half as much auxin, so a third; and nothing is lost: the
+        // cell under it receives exactly what it sends.
+        assert!((handed(&p, 2.0, 0.0) - 0.5 * all).abs() < 1e-6);
+        assert!((handed(&p, 2.0, p.relay_half) - all / 3.0).abs() < 1e-6);
+        let mut top = cell([0.0, 1.0, 0.0], 1.0, [2.0, 0.0]);
+        top.pin = [0.0, -1.0, 0.0, 0.0];
+        let bottom = cell([0.0, -1.0, 0.0], 1.0, [0.0; 2]);
+        let (mut a, mut b) = (Gathered::default(), Gathered::default());
+        interact(&top, &bottom, &p, &mut a);
+        interact(&bottom, &top, &p, &mut b);
+        assert_eq!(a.pumped, -b.pumped);
+    }
+
+    #[test]
+    fn the_relay_keeps_auxin_from_switching_cytokinin_off() {
+        let p = Params {
+            ck_block: 1.0,
+            relay_dulls: 1.0,
+            ..bare()
+        };
+        // The relay a cell makes in one step tells how strongly cytokinin calls in it.
+        let made = |p: &Params, auxin: f32, relay: f32| {
+            let mut c = cell([0.0; 3], 1.0, [auxin, 1.0e7]);
+            c.h[crate::cells::RELAY] = relay;
+            let next = finish(&c, &Gathered::default(), p);
+            next.h[crate::cells::RELAY] - relay * (1.0 - p.relay_decay)
+        };
+        // Without relay, auxin at `ck_block` halves the call; holding relay at `relay_half`, the
+        // cell answers half of that auxin and the call loses a third only.
+        let (free, blocked) = (made(&p, 0.0, 0.0), made(&p, 1.0, 0.0));
+        assert!(
+            free > 0.0 && (blocked - 0.5 * free).abs() < 1e-4 * free,
+            "{free} {blocked}"
+        );
+        let (free, shielded) = (made(&p, 0.0, p.relay_half), made(&p, 1.0, p.relay_half));
+        assert!((shielded - free / 1.5).abs() < 1e-4 * free, "{free} {shielded}");
+        // When the relay dulls nothing, it shields nothing.
+        let plain = Params {
+            relay_dulls: 0.0,
+            ..p
+        };
+        let (free, blocked) = (made(&plain, 0.0, p.relay_half), made(&plain, 1.0, p.relay_half));
+        assert!((blocked - 0.5 * free).abs() < 1e-4 * free, "{free} {blocked}");
     }
 
     #[test]

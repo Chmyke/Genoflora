@@ -120,8 +120,20 @@ fn step(@builtin(global_invocation_id) g: vec3<u32>) {
                     spread += gap;
                     let qj = pin[t.id].xyz;
                     // A cell cannot send more than it holds (mirrors rules::interact).
-                    let faced = max(-dot(qi, u), 0.0);
-                    let moved = t.h.x * max(dot(qj, u), 0.0) / max(P.polar * sq.c.w, 1.0)
+                    // It carries pumps as far as it holds auxin (mirrors rules::carries).
+                    var carry_i = 1.0;
+                    var carry_j = 1.0;
+                    if (P.pin_half > 0.0) {
+                        // ...and as far as the relay lets it answer (mirrors rules::answering).
+                        let wi = hi.w / vi;
+                        let wj = t.h.w / vj;
+                        let ai = max(hi.x / vi, 0.0) * (1.0 - P.relay_dulls * wi / (P.relay_half + wi));
+                        let aj = max(t.h.x / vj, 0.0) * (1.0 - P.relay_dulls * wj / (P.relay_half + wj));
+                        carry_i = ai / (P.pin_half + ai);
+                        carry_j = aj / (P.pin_half + aj);
+                    }
+                    let faced = max(-dot(qi, u), 0.0) * carry_i;
+                    let moved = t.h.x * max(dot(qj, u), 0.0) * carry_j / max(P.polar * sq.c.w, 1.0)
                         - hi.x * faced / max(P.polar * si.c.w, 1.0);
                     facing += faced;
                     pumped += moved;
@@ -151,7 +163,10 @@ fn step(@builtin(global_invocation_id) g: vec3<u32>) {
     let brakes = frees / (frees + pow(max(cw, 0.0), P.relay_steep)) / (1.0 + P.auxin_lifts * max(ca, 0.0));
     let ck_heard = P.ck_half * (1.0 + P.ck_brake * brakes);
     let hears = cc / (ck_heard + cc);
-    let ck_push = hears * (P.ck_block / (P.ck_block + ca));
+    // The relay holds down what a cell does in answer to auxin (mirrors finish).
+    let told = cw / (P.relay_half + cw);
+    let answering = 1.0 - P.relay_dulls * told;
+    let ck_push = hears * (P.ck_block / (P.ck_block + ca * answering));
     // The seed reserve feeds growth and keeps young (mirrors finish).
     let cr = si.c.z / vi;
     let fed = cr / (P.reserve_half + cr);
@@ -168,7 +183,6 @@ fn step(@builtin(global_invocation_id) g: vec3<u32>) {
     // Relay made where cytokinin calls, restraint signal made by the skin that holds relay.
     let reading = ck_push * (P.restraint_half / (P.restraint_half + hi.z / vi));
     let relay = hi.w + P.relay_diffusion * spread.w + P.relay_made * reading * vi - P.relay_decay * hi.w;
-    let told = cw / (P.relay_half + cw);
     let restraint = hi.z + P.restraint_diffusion * spread.z + P.restraint_made * told * skin * vi - P.restraint_decay * hi.z;
     hh_out[i] = vec4<f32>(auxin, cytokinin, restraint, relay);
     let held = max(1.0 - P.soil_grip * soil * exposed / max(sqrt(dot(disp, disp)), 1e-12), 0.0);
@@ -223,7 +237,7 @@ fn step(@builtin(global_invocation_id) g: vec3<u32>) {
     let peak = pow(max(ca, 0.0), P.bud_steep);
     let switched = peak / (pow(P.bud_half, P.bud_steep) + peak);
     // Only as far as the cell hears cytokinin, and held down by the relay (see `rules::finish`).
-    let bud = mine.c.y + P.bud_rate * (ski * mine.a.x * switched * hears * (1.0 - told) - mine.c.y);
+    let bud = mine.c.y + P.bud_rate * (ski * mine.a.x * switched * hears * answering - mine.c.y);
     // Skin: an identity taken on where part of the walls faces no cell (mirrors finish).
     let outside = pow(exposed, P.skin_steep);
     let becoming = outside / (pow(P.skin_half, P.skin_steep) + outside);

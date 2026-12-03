@@ -188,8 +188,8 @@ fn params_bytes(p: &Params, grid: &Grid, capacity: usize) -> Vec<u8> {
         f(p.bud_rate),
         f(p.bud_half),
         f(p.bud_steep),
-        f(0.0),
-        f(0.0),
+        f(p.pin_half),
+        f(p.relay_dulls),
     ]
     .concat()
 }

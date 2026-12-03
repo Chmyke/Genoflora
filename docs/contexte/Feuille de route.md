@@ -90,13 +90,16 @@ Le reste de ce fichier est le journal des mesures : n'y chercher qu'une section 
   cellule tient ; depuis le 2026-12-03, direction d'allongement lue dans la contrainte que la
   cellule ressent et partage avec ses voisines (`stress_align=5`, `stress_memory`,
   `stress_spread`), identité de peau (`skin_rate=0.01`), embryon aux cellules déjà allongées selon
-  son axe (`seed_axis=1`), et le flux d'auxine ne règle plus la direction (`align=0`). L'ancien
-  génome : `checks::bare()`. Audit de réalisme : `docs/Audit de réalisme.md`.
-- Bilan (2026-12-03), carte de 32768, pas 30000, quatre graines, droites et couchées : tige 134 à
-  147 × 26 à 30, racine 63 à 75 × 21 à 37, pointe 660 à 1190 cellules, un foyer le plus souvent,
-  grand axe des cellules vertical à 0,80 à 0,95 dans la tige et 0,65 à 0,94 dans la racine. La
-  plante pousse moins vite (17000 à 26000 cellules au pas 30000, contre 32000 avant).
-- Défauts connus : tige encore large (26 à 30), pointe de tige vidée de son auxine, pointe qui
+  son axe (`seed_axis=1`), et le flux d'auxine ne règle plus la direction (`align=0`) ; depuis le
+  soir du 2026-12-03, le relais retient ce qu'une cellule fait en réponse à l'auxine
+  (`relay_dulls=1`, avec `restraint_made=0.16`). L'ancien génome : `checks::bare()`. Audit de réalisme : `docs/Audit de réalisme.md`.
+- Bilan (2026-12-03, soir), carte de 32768, pas 30000, quatre graines, droites et couchées : tige
+  152 à 158 × 31 à 32, racine 65 à 75 × 21 à 24, pointe 800 à 1550 cellules, un foyer trois fois
+  sur quatre, grand axe des cellules vertical à 0,79 à 0,95 dans la tige. La carte est pleine ou
+  presque au pas 30000 (30700 à 32768 cellules).
+- Défauts connus : tige encore large (31 à 32), pointe de tige vidée de son auxine (cause mesurée
+  le soir du 2026-12-03 : chaque cellule de la pointe est une pompe pleinement orientée ; dans le
+  réel le centre est riche en auxine), pointe qui
   grossit encore sur une grande carte, fenêtre de réglage étroite, une pointe perdue ne revient
   pas, cap du bout de racine très variable (11 à 96° de la verticale, comme avant). Les grains
   lourds construisent encore l'axe de la racine (sans eux, pas de racine).
@@ -110,7 +113,8 @@ Le reste de ce fichier est le journal des mesures : n'y chercher qu'une section 
   2026-12-03, une cellule ne répond à l'auxine qu'autant qu'elle entend la cytokinine, et le
   relais retient sa réponse : plus rien ne s'allume dans la racine ni au pied de la plantule. Mais
   la réponse reste de quelques cellules (0 à 9 près du sommet) : aucun organe ne sort encore. La
-  réserve de graine n'était pas la cause. Détail : dernière section du journal.
+  réserve de graine n'était pas la cause. Prochaine cause à traiter : la pointe ne retient pas son
+  auxine (dernière section du journal). Détail : deux dernières sections du journal.
 - Piège d'outil : la sonde `report` se reconstruit à la main après un changement de référence
   (`cargo build --release -p geno_gpu --example report`), sinon elle mesure l'ancienne ; `check.ps1`
   prend onze minutes.
@@ -2329,3 +2333,111 @@ Lecture :
   reprendre si une mesure les désigne.
 
 **Non adopté** : `bud_rate=0` reste la référence, la règle corrigée attend qu'un organe sorte.
+
+### Pourquoi aucun organe ne sort : la pointe ne retient pas son auxine (2026-12-03, soir)
+
+Mandat de Mickaël : faire ce qui sert le mieux le réalisme, puis enchaîner.
+
+Sources lues en ligne ce jour (résumé ou texte) :
+
+- Le centre de la pointe n'est pas pauvre en auxine : c'est une zone d'auxine haute et permanente,
+  les pompes de la peau convergent vers lui, et les taches naissent comme des doigts qui en
+  sortent, puis s'en détachent ; elles voyagent dans le tissu, elles ne sont pas attachées à des
+  cellules ([Galvan-Ampudia 2020](https://pmc.ncbi.nlm.nih.gov/articles/PMC7205470/), texte). Le
+  centre y répond peu (même source, et [Ma 2019](https://pmc.ncbi.nlm.nih.gov/articles/PMC6841675/)).
+- L'auxine allume les gènes de ses propres pompes, par sa voie de réponse
+  ([Vieten 2005](https://europepmc.org/article/MED/16192309), résumé). Dans les couches du dedans,
+  les pompes ne montent qu'à l'endroit d'un organe naissant, d'abord sans orientation (Reinhardt
+  2003, texte).
+- Les pompes des voisines se tournent vers les cellules qui répondent fort à l'auxine, y compris
+  d'une couche à l'autre : c'est ce recrutement qui fait une tache de plusieurs cellules
+  ([Bhatia 2016](https://pmc.ncbi.nlm.nih.gov/articles/PMC5154752/), texte). Les pompes de la peau
+  seule suffisent à placer les organes, si la peau reprend l'auxine qui fuit (transporteurs
+  d'entrée ; [Kierzkowski 2013](https://europepmc.org/article/MED/24091013),
+  [Bainbridge 2008](https://europepmc.org/article/MED/18347099), résumés).
+- La bosse est d'abord mécanique et vient du dedans : sous la peau, les pectines changent et la
+  paroi ramollit avant que rien ne sorte, en aval de l'auxine ; cela suffit à faire une bosse, pas
+  un organe ([Peaucelle 2011](https://europepmc.org/article/MED/21982593), résumé ;
+  [Braybrook et Peaucelle 2013](https://pmc.ncbi.nlm.nih.gov/articles/PMC3595255/), texte). La
+  prolifération l'entretient ([Yamaguchi 2013](https://europepmc.org/article/MED/23375585), résumé).
+- L'auxine de la pointe est faite surtout dans les jeunes organes, après leur départ, et monte par
+  la peau (Reinhardt 2003 ; [Cheng 2006](https://europepmc.org/article/MED/16818609), résumé ;
+  Galvan-Ampudia 2020).
+
+Mesures neuves dans la sonde `report` : ce que tiennent les cellules riches en auxine près du
+sommet et ce qu'elles tenaient mille pas avant ; l'orientation des pompes de la pointe (peau et
+dedans) ; le bilan d'auxine du haut de la tige par tranches (`checks::budget`, déjà là pour la
+racine).
+
+Constats sur la référence d'avant ce soir (carte de 32768) :
+
+- Les cellules riches en auxine près du sommet sont rares (0 à 15) et la moitié le reste mille pas :
+  les taches ne clignotent pas, elles manquent d'auxine.
+- La pointe tient 0,1 (dedans) à 0,3 (peau), alors que sa fabrication seule donnerait environ 7.
+  Bilan par tranches de 4 : chaque tranche fabrique 0,7 à 0,9 par pas, en perd 0,03 à 0,09 par
+  usure, et le reste part vers le bas par les pompes. Une cellule renouvelle son auxine en une
+  trentaine de pas.
+- Toutes les cellules de la pointe sont pleinement orientées (0,93 à 0,97), vers le haut et vers
+  la peau dans l'ancienne référence, vers le bas avec `relay_dulls=1 pin_half=1` : la pointe est
+  un tapis roulant dans les deux cas.
+- Ce n'est pas la diffusion : dix fois plus faible (`diffusion=0.002`), la pointe tient la même
+  dose.
+
+Deux règles neuves, nées dans le juge avec leurs tests
+(`a_cell_carries_pumps_as_far_as_it_answers_auxin`,
+`the_relay_keeps_auxin_from_switching_cytokinin_off`), recopiées dans `step.wgsl`, comparées au
+juge sur les deux adaptateurs (`cells_carry_pumps_as_far_as_they_answer_auxin_like_on_the_judge`) :
+
+- `relay_dulls` : le relais retient tout ce qu'une cellule fait en réponse à l'auxine (Ma 2019) :
+  la réponse du flanc (déjà codée ce soir), la coupure de la cytokinine par l'auxine (`ck_block`,
+  l'effet AHP6) et l'allumage des pompes.
+- `pin_half` : une cellule porte ses pompes à proportion de l'auxine à laquelle elle répond
+  (Vieten 2005).
+
+| Réglage (carte 32768) | Plante | Pointe, auxine de sa peau |
+|---|---|---|
+| référence d'avant, pas 20000 | 10800 cellules, tige 86 × 24, racine 38 × 25 | 570 à 980 cellules, 0,34 |
+| `pin_half=0.3`, pas 20000 | 8800, tige 87 × 24 | 250 à 530, 0,36 |
+| `pin_half=1` ou `3`, pas 20000 | 1200 à 1600 cellules | pointe perdue |
+| `relay_dulls=1`, pas 20000 | carte pleine, tige 105 × 36, racine 48 × 23 | 1800 à 2800, 0,25 |
+| `relay_dulls=1 pin_half=1`, pas 15000 | 14100, tige 80 × 28 | 1530, 0,33 |
+| `relay_dulls=1 pin_half=5`, pas 15000 | 12800, tige 76 × 28, racine 27 × 19 | 1400, 0,64 |
+| `relay_dulls=1 restraint_made=0.16`, pas 20000 | 14000, tige 93 × 25, racine 47 × 18 | 1330 |
+| `relay_dulls=1 restraint_made=0.2` ou `0.25` | 2000 à 3300 cellules | pointe perdue |
+
+Lecture :
+
+- Garder l'auxine dans la pointe sans la retenue par le relais perd la pointe : l'auxine y coupe la
+  cytokinine. La pointe de l'ancienne référence ne vivait que vidée de son auxine, à l'inverse du
+  réel. Avec `relay_dulls`, elle tient quelle que soit sa dose.
+- `pin_half` ne remonte la dose que d'un facteur deux : tant que chaque cellule est pleinement
+  orientée, elle expédie ce qu'elle tient. Laissé éteint.
+- Ce qui manque est donc dans l'orientation, pas dans le nombre de pompes : dans le réel, les
+  cellules du dedans de la pointe ne sont pas orientées (elles ne le deviennent que sous un organe
+  naissant, Reinhardt 2003) et la peau converge vers le centre et vers les taches. Dans le modèle,
+  toute cellule naît avec la polarité pleine de sa mère et la garde (`seed_polarity`, `pin_hold`).
+
+**Adopté dans la référence** : `relay_dulls=1`, avec `restraint_made=0.16` pour garder la taille de
+la pointe. Carte de 32768, pas 30000, quatre graines (1 à 3, droites et couchées) :
+
+| | Référence d'avant | Nouvelle référence |
+|---|---|---|
+| Tige | 134 à 147 × 26 à 30 | 152 à 158 × 31 à 32 |
+| Racine | 63 à 75 × 21 à 37 | 65 à 75 × 21 à 24 |
+| Pointe | 660 à 1190 | 800 à 1550 |
+| Foyers jeunes de six cellules ou plus | 1 à 7 | 1, 1, 2 et 6 |
+| Grand axe vertical dans la tige | 0,80 à 0,95 | 0,79 à 0,95 (0,60 sous la pointe) |
+| Cap du bout de racine | 11 à 96° | 14 à 85° |
+| Cellules au pas 30000 | 17400 à 26200 | 30700 à 32768 (carte pleine) |
+
+Prix : la tige est un peu plus large (31 à 32). À remesurer sur cette référence : la réponse du
+flanc (`bud_rate`), mesurée avant l'adoption.
+
+Suite, dans l'ordre que les sources donnent :
+
+1. L'orientation des pompes du dedans de la pointe : ne plus hériter d'une polarité pleine là où
+   rien ne la tient. Contrôle prévu : le centre de la pointe plus riche en auxine que son flanc,
+   sans perdre le courant de la tige ni la racine.
+2. Les pompes des voisines tournées vers la cellule qui répond (et non vers la plus riche) : des
+   taches de plusieurs cellules.
+3. La bosse : la paroi qui ramollit sous la peau là où l'auxine est répondue.

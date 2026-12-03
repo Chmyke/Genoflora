@@ -31,11 +31,13 @@ fn on_each_adapter(check: impl Fn(Adapter) -> Result<(), EngineError>) -> Result
 /// a rounding difference that tips one division moves every later cell (the tissue is chaotic).
 /// The graphics card rounds square roots and divisions less finely than WARP: since the soil
 /// slows growth through both, a division tipped one step apart at step 34 on the card (measured
-/// 2026-11-25; equal for 60 steps without soil), never on WARP.
+/// 2026-11-25; equal for 60 steps without soil), never on WARP. With the reference of 2026-12-03
+/// (the relay holds the auxin answer down), one division and one yielding wall tip at steps 23 to
+/// 27 on the card (measured: equal to the judge for 22 steps, apart at 26).
 fn exact_steps(adapter: Adapter) -> u32 {
     match adapter {
         Adapter::Software => 60,
-        Adapter::Hardware => 30,
+        Adapter::Hardware => 22,
     }
 }
 
@@ -477,6 +479,28 @@ fn heavy_grains_follow_auxin_like_on_the_judge() -> Result<(), EngineError> {
             ..stretching()
         };
         let start = lattice(500, 4096, &p);
+        let mut gpu = GpuSim::new(&p, &start, adapter)?;
+        let gap = gap_to_judge(&mut gpu, &p, &start, exact_steps(adapter))?;
+        assert_eq!(gap.counts.0, gap.counts.1, "{adapter:?} {gap:?}");
+        assert!(gap.position <= 1e-3 && gap.mass <= 1e-4, "{adapter:?} {gap:?}");
+        Ok(())
+    })
+}
+
+// Pumps a cell carries as far as it answers auxin, and the relay that holds that answer down:
+// the same on the card as on the judge (the test tissue starts with relay in every other cell).
+#[test]
+fn cells_carry_pumps_as_far_as_they_answer_auxin_like_on_the_judge() -> Result<(), EngineError> {
+    on_each_adapter(|adapter| {
+        let p = Params {
+            pin_half: 0.5,
+            relay_dulls: 1.0,
+            ..stretching()
+        };
+        let mut start = lattice(500, 4096, &p);
+        for i in (0..start.count).step_by(2) {
+            start.h[i][geno_sim::cells::RELAY] = 3.0;
+        }
         let mut gpu = GpuSim::new(&p, &start, adapter)?;
         let gap = gap_to_judge(&mut gpu, &p, &start, exact_steps(adapter))?;
         assert_eq!(gap.counts.0, gap.counts.1, "{adapter:?} {gap:?}");

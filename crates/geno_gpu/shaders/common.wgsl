@@ -19,7 +19,7 @@ struct Params {
     pin_hold: f32, skin_rate: f32, skin_half: f32, skin_steep: f32,
     skin_hold: f32, skin_reach: f32, stress_align: f32, stress_memory: f32,
     stress_spread: f32, skin_firm: f32, skin_yield: f32, bud_rate: f32,
-    bud_half: f32, bud_steep: f32, pad0: f32, pad1: f32,
+    bud_half: f32, bud_steep: f32, pin_half: f32, relay_dulls: f32,
 }
 struct State { count: u32, epoch: u32, pad0: u32, pad1: u32 }
 // h = hormone amounts (auxin, cytokinin, restraint signal, relay). 32 bytes with its padding.

@@ -142,6 +142,47 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             in_air(q) && summit - q[1] >= PEAK_REACH
         });
         print_young_skin(&cells, "in the soil", |q| !in_air(q));
+        let dose = |c: &Cells, i: usize| c.h[i][0] / c.pr[i][3].powi(3);
+        // Which way the pumps of the tip point: how polarised its cells are, how far down their
+        // pumps point and how far away from the axis of the stem, in its skin and inside.
+        for (name, want_skin) in [("skin", true), ("inside", false)] {
+            let part: Vec<usize> = (0..cells.count)
+                .filter(|&i| {
+                    let q = &cells.pr[i];
+                    in_air(q) && summit - q[1] < TIP_REACH && (cells.skin[i] >= SKIN_IDENTITY) == want_skin
+                })
+                .collect();
+            let n = part.len().max(1) as f32;
+            let mean = |of: &dyn Fn(usize) -> f32| part.iter().map(|&i| of(i)).sum::<f32>() / n;
+            let outward = |i: usize| {
+                let (x, z) = (cells.pr[i][0] - axis[0], cells.pr[i][2] - axis[1]);
+                let r = x.hypot(z).max(1e-6);
+                (cells.pin[i][0] * x + cells.pin[i][2] * z) / r
+            };
+            println!(
+                "  pumps of the tip, {name}: {} cells, polarised {:.2}, pointing down {:.2}, outward {:.2}, auxin {:.2}",
+                part.len(),
+                mean(&|i| (0..3).map(|k| cells.pin[i][k].powi(2)).sum::<f32>().sqrt()),
+                mean(&|i| (0..3).map(|k| cells.pin[i][k] * p.gravity[k]).sum::<f32>()),
+                mean(&outward),
+                mean(&|i| dose(&cells, i)),
+            );
+        }
+        // Does an auxin peak last? The cells near the summit that are rich in auxin now, and what
+        // the same cells held a little before (a cell keeps its index; its daughter gets a new one).
+        let rich: Vec<usize> = (0..earlier.count)
+            .filter(|&i| {
+                let q = &cells.pr[i];
+                in_air(q) && summit - q[1] < PEAK_REACH && dose(&cells, i) >= AUXIN_RICH
+            })
+            .collect();
+        println!(
+            "  cells rich in auxin near the summit: {}, of which {} already were {watched} steps before (they held {:.2} then, {:.2} now)",
+            rich.len(),
+            rich.iter().filter(|&&i| dose(&earlier, i) >= AUXIN_RICH).count(),
+            rich.iter().map(|&i| dose(&earlier, i)).sum::<f32>() / rich.len().max(1) as f32,
+            rich.iter().map(|&i| dose(&cells, i)).sum::<f32>() / rich.len().max(1) as f32,
+        );
         // Where the root ends (its auxin peak) and which way that end heads: a root that senses
         // gravity turns down, however the seed lay.
         if let Some(end) = heading(&cells, |q| !in_air(q), HEADING_REACH) {
@@ -261,7 +302,18 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 println!("  across the root {above:.0} above its tip, from its axis outward");
                 print_root_cut(&cells, &p, [q[0], q[1], q[2]], above);
             }
-            print_budget(&cells, &p, [q[0], q[1], q[2]], depth);
+            print_budget(&cells, &p, "the root, from its tip", [q[0], q[1], q[2]], depth);
+            // The same for the top of the stem: band 0 holds everything under it, the last
+            // band the summit.
+            let reach = SHOOT_BUDGET.min(height);
+            let from = [axis[0], p.surface + height - reach, axis[1]];
+            print_budget(
+                &cells,
+                &p,
+                "the top of the stem (band 0: all that lies under)",
+                from,
+                reach + 0.01,
+            );
         }
         if full {
             break;
@@ -301,6 +353,10 @@ fn print_young_skin(cells: &Cells, place: &str, inside: impl Fn(&[f32; 4]) -> bo
     }
 }
 
+/// Height of the top of the stem whose auxin budget is read.
+const SHOOT_BUDGET: f32 = 30.0;
+/// How far under the summit a cell still counts as part of the tip for its pumps.
+const TIP_REACH: f32 = 10.0;
 /// A young skin cell counts as rich in auxin from this concentration on.
 const AUXIN_RICH: f32 = 2.0;
 /// A cell counts as having switched on a new organ once it has by this much.
@@ -404,8 +460,8 @@ const BUDGET_THICK: f32 = 4.0;
 /// Prints the auxin budget of the root, band by band from its tip up to the soil surface, in
 /// thousandths of a unit of auxin per step: see `checks::budget`. `gain` is what is left once
 /// everything is counted: above zero, the band fills up.
-fn print_budget(cells: &Cells, p: &Params, tip: [f32; 3], depth: f32) {
-    println!("  auxin budget of the root, bands {BUDGET_THICK:.0} thick from its tip up (per step, x1000)");
+fn print_budget(cells: &Cells, p: &Params, what: &str, tip: [f32; 3], depth: f32) {
+    println!("  auxin budget of {what}, bands {BUDGET_THICK:.0} thick going up (per step, x1000)");
     println!(
         "  band cells dose held made decayed burnt in_pumped out_pumped out_diffused gain polarised pumps_down"
     );

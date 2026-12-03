@@ -97,6 +97,15 @@ de mémoire. État du code : avant l'allumage de `young_production` (éteint par
   ([Xiong 2013](https://pmc.ncbi.nlm.nih.gov/articles/PMC4140196/) : le sucre réveille des
   méristèmes déjà posés, il ne rajeunit rien). Reste : aucun organe ne sort (taches trop petites).
 
+- 2026-12-03 (soir), pointe de tige : dans le réel son centre est riche en auxine et y répond peu
+  ([Galvan-Ampudia 2020](https://pmc.ncbi.nlm.nih.gov/articles/PMC7205470/)) ; dans le modèle elle
+  ne vivait que vidée de son auxine. Corrigé dans la référence : le relais retient la réponse à
+  l'auxine (`relay_dulls=1`, coupure de la cytokinine comprise). Codé, éteint : les pompes portées
+  à proportion de l'auxine répondue (`pin_half`, [Vieten 2005](https://europepmc.org/article/MED/16192309)).
+  Contraire au réel, restant : toute cellule de la pointe est pleinement orientée et expédie son
+  auxine, donc la pointe reste vide (0,1 à 0,7) ; dans le réel le dedans de la pointe n'est pas
+  orienté.
+
 ## Les cinq à corriger d'abord (par effet probable sur la plante)
 
 1. La gravité sentie partout : elle crée tout l'axe tige-racine, alors que le réel s'appuie sur une
