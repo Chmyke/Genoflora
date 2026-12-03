@@ -158,30 +158,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             slices(p.surface, -(depth + 0.01))
         );
         println!("  mature cells of the stem kept {kept:.2} of their neighbours over {watched} steps");
-        // How the cells of the stem are pressed or pulled, along the stem and across it, in the
-        // skin and inside: a direction the cells could read to know which way to lengthen.
+        // How the cells of the stem are pressed or pulled along the stem, around it and through
+        // its skin, inside and in the skin: what a cell reads to know which way to lengthen.
         if every_profile || shot == shots {
-            let up = p.gravity.map(|g| -g);
-            for (name, from, to) in [("low", 0.2, 0.4), ("mid", 0.4, 0.7), ("high", 0.7, 0.9)] {
-                let mut sums = [[0.0_f32; 3]; 2];
-                for i in (0..cells.count).step_by(STRESS_EVERY) {
-                    let at = (cells.pr[i][1] - p.surface) / height.max(1e-6);
-                    if at < from || at >= to {
-                        continue;
-                    }
-                    let s = stress(&cells, &p, i, up);
-                    let part = &mut sums[usize::from(s.skin >= geno_sim::checks::SKIN)];
-                    part[0] += 1.0;
-                    part[1] += s.along;
-                    part[2] += s.across;
-                }
-                let [inner, skin] =
-                    sums.map(|s| [s[0], 1000.0 * s[1] / s[0].max(1.0), 1000.0 * s[2] / s[0].max(1.0)]);
-                println!(
-                    "  stress in the {name} stem, along/across (x1000, above zero: squeezed): inside {:.2}/{:.2} ({:.0} cells), skin {:.2}/{:.2} ({:.0} cells)",
-                    inner[1], inner[2], inner[0], skin[1], skin[2], skin[0]
-                );
-            }
+            print_stress(&cells, &p, height);
         }
         let full = cells.count >= capacity * 97 / 100;
         if let Some(f) = top.filter(|_| every_profile || shot == shots || full) {
@@ -253,6 +233,80 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
     }
     Ok(())
+}
+
+/// Share of the height of the stem read for its stress, from the soil up: neither foot nor tip.
+const STRESS_BAND: (f32, f32) = (0.2, 0.85);
+/// Half-thickness of the slice of stem whose middle gives the axis next to a cell.
+const STRESS_SLICE: f32 = 3.0;
+/// A cell closer than this to the axis of the stem has no side to speak of.
+const STRESS_OFF_AXIS: f32 = 2.0;
+/// A cell counts as skin once it is skin by this much.
+const SKIN_IDENTITY: f32 = 0.5;
+
+/// Prints how the cells of the stem are pressed (above zero) or pulled (below) along the stem,
+/// around it and through its skin (`checks::stress`), for its inner cells and for its skin cells:
+/// those that have become skin when the genome has a skin (`skin_rate`), those that lie outside
+/// otherwise. In a real stem the skin is stretched, more around the stem than along it.
+fn print_stress(cells: &Cells, p: &Params, height: f32) {
+    let up = p.gravity.map(|g| -g);
+    let air: Vec<usize> = (0..cells.count)
+        .filter(|&i| geno_sim::soil::share(p, &cells.pr[i][..3]) < 0.5)
+        .collect();
+    // Count, stress along, around and through, how far the cells are skin.
+    let mut sums = [[0.0_f32; 5]; 2];
+    for &i in air.iter().step_by(STRESS_EVERY) {
+        let q = cells.pr[i];
+        let at = (q[1] - p.surface) / height.max(1e-6);
+        if at < STRESS_BAND.0 || at >= STRESS_BAND.1 {
+            continue;
+        }
+        let near: Vec<&[f32; 4]> = air
+            .iter()
+            .map(|&j| &cells.pr[j])
+            .filter(|o| (o[1] - q[1]).abs() < STRESS_SLICE)
+            .collect();
+        let n = near.len().max(1) as f32;
+        let mid = [0, 2].map(|k| near.iter().map(|o| o[k]).sum::<f32>() / n);
+        let out = [q[0] - mid[0], 0.0, q[2] - mid[1]];
+        let off = out[0].hypot(out[2]);
+        if off < STRESS_OFF_AXIS {
+            continue;
+        }
+        let out = out.map(|v| v / off);
+        let round = [
+            up[1] * out[2] - up[2] * out[1],
+            up[2] * out[0] - up[0] * out[2],
+            up[0] * out[1] - up[1] * out[0],
+        ];
+        let along = stress(cells, p, i, up);
+        let is_skin = if p.skin_rate > 0.0 {
+            cells.skin[i] >= SKIN_IDENTITY
+        } else {
+            along.skin >= geno_sim::checks::SKIN
+        };
+        let values = [
+            1.0,
+            along.along,
+            stress(cells, p, i, round).along,
+            stress(cells, p, i, out).along,
+            cells.skin[i],
+        ];
+        for (sum, v) in sums[usize::from(is_skin)].iter_mut().zip(values) {
+            *sum += v;
+        }
+    }
+    for (s, place) in sums.iter().zip(["inside", "in the skin"]) {
+        let n = s[0].max(1.0);
+        println!(
+            "  stress {place}, along/around/through (x1000, above zero: squeezed): {:.2}/{:.2}/{:.2} ({:.0} cells, skin by {:.2})",
+            1000.0 * s[1] / n,
+            1000.0 * s[2] / n,
+            1000.0 * s[3] / n,
+            s[0],
+            s[4] / n
+        );
+    }
 }
 
 /// Heights above the root tip of the slabs read there (a fourth is read at mid-depth).

@@ -26,6 +26,9 @@ pub struct Cell {
     pub pin: [f32; 4],
     /// How young the cell is, from 1 (it can divide) to 0 (mature: it only grows).
     pub youth: f32,
+    /// How far the cell has become skin, from 0 to 1: an identity it takes on where it lies on the
+    /// outside, keeps for a while and hands to its daughters (`rules::finish`).
+    pub skin: f32,
 }
 
 /// A cell's index is its stable identifier (cells never die yet). Vectors are `capacity` long;
@@ -38,6 +41,7 @@ pub struct Cells {
     pub h: Vec<[f32; 4]>,
     pub pin: Vec<[f32; 4]>,
     pub youth: Vec<f32>,
+    pub skin: Vec<f32>,
 }
 
 impl Cells {
@@ -50,6 +54,7 @@ impl Cells {
             h: vec![[0.0; 4]; capacity],
             pin: vec![[0.0; 4]; capacity],
             youth: vec![1.0; capacity],
+            skin: vec![0.0; capacity],
         }
     }
 
@@ -94,6 +99,7 @@ impl Cells {
                     0.0,
                 ],
                 youth: 1.0,
+                skin: 0.0,
             },
         );
         cells
@@ -110,6 +116,7 @@ impl Cells {
             h: self.h[i],
             pin: self.pin[i],
             youth: self.youth[i],
+            skin: self.skin[i],
         }
     }
 
@@ -119,6 +126,7 @@ impl Cells {
         self.h[i] = cell.h;
         self.pin[i] = cell.pin;
         self.youth[i] = cell.youth;
+        self.skin[i] = cell.skin;
     }
 
     /// The living cells: positions with radius.

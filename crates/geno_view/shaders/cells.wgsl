@@ -22,7 +22,7 @@ struct Shape { a: vec4<f32>, b: vec4<f32>, c: vec4<f32> }
 @group(0) @binding(3) var<storage, read> shape: array<Shape>;
 @group(0) @binding(4) var<storage, read> hh: array<vec4<f32>>;
 @group(0) @binding(5) var<storage, read> pin: array<vec4<f32>>;
-@group(0) @binding(6) var<storage, read> youth: array<f32>;
+@group(0) @binding(6) var<storage, read> youth: array<vec2<f32>>;
 
 struct Out {
     @builtin(position) clip: vec4<f32>,
@@ -45,7 +45,7 @@ fn shown(i: u32) -> f32 {
     let q = pin[i];
     switch mode {
         case 0u { return q.w; }
-        case 1u { return youth[i]; }
+        case 1u { return youth[i].x; }
         case 2u { return sqrt(hh[i].x / volume / V.look.z); }
         case 3u { return sqrt(hh[i].y / volume / V.look.z); }
         case 6u { return sqrt(hh[i].w / volume / V.look.z); }

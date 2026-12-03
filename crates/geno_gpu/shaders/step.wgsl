@@ -15,8 +15,9 @@
 // Pump polarity (xyz; w: light received, display only), read by cell id: neighbours are looked up unsorted.
 @group(0) @binding(12) var<storage, read> pin: array<vec4<f32>>;
 @group(0) @binding(13) var<storage, read_write> pin_out: array<vec4<f32>>;
-@group(0) @binding(14) var<storage, read> youth: array<f32>;
-@group(0) @binding(15) var<storage, read_write> youth_out: array<f32>;
+// x: youth, y: how far the cell is skin. Read by cell id, like the pumps.
+@group(0) @binding(14) var<storage, read> youth: array<vec2<f32>>;
+@group(0) @binding(15) var<storage, read_write> youth_out: array<vec2<f32>>;
 
 @compute @workgroup_size(256)
 fn step(@builtin(global_invocation_id) g: vec3<u32>) {
@@ -39,7 +40,15 @@ fn step(@builtin(global_invocation_id) g: vec3<u32>) {
     var neighbours = 0.0;
     var cover = 0.0;
     var squeeze = 0.0;
+    // What the neighbours do to the cell, direction by direction (mirrors Gathered::press):
+    // xx, yy, zz then xy, xz, yz.
+    var press_d = vec3<f32>(0.0);
+    var press_o = vec3<f32>(0.0);
     let qi = pin[i].xyz;
+    let ski = youth[i].y;
+    // PERF: the furthest any two cells hold each other, tested before the skin of the neighbour
+    // is looked up.
+    let widest = P.reach * (1.0 + P.skin_reach);
     for (var z = max(c.z - 1, 0); z <= min(c.z + 1, top); z++) {
         for (var y = max(c.y - 1, 0); y <= min(c.y + 1, top); y++) {
             for (var x = max(c.x - 1, 0); x <= min(c.x + 1, top); x++) {
@@ -52,21 +61,32 @@ fn step(@builtin(global_invocation_id) g: vec3<u32>) {
                     let sq = sshape[k];
                     let dv = pi.xyz - q.xyz;
                     let d2 = dot(dv, dv);
-                    let far = P.reach * (si.c.y + sq.c.y);
-                    if (d2 >= far * far || d2 <= 1e-12) { continue; }
+                    let halves = si.c.y + sq.c.y;
+                    if (d2 >= widest * widest * halves * halves || d2 <= 1e-12) { continue; }
+                    // Two skin cells hold each other harder and from further (mirrors interact).
+                    let both_skin = ski * youth[t.id].y;
+                    let hold_reach = P.reach * (1.0 + P.skin_reach * both_skin);
+                    let far = hold_reach * halves;
+                    if (d2 >= far * far) { continue; }
                     let d = sqrt(d2);
                     let u = dv / d;
                     let rs = extent(si, u) + extent(sq, u);
-                    let reach = P.reach * rs;
-                    if (d >= reach) { continue; }
+                    let held_to = hold_reach * rs;
+                    if (d >= held_to) { continue; }
+                    let s = rs - d;
+                    var f = P.mob_rep * s;
+                    if (s <= 0.0) { f = -(P.mob_adh * (1.0 + P.skin_hold * both_skin)) * min(-s, held_to - d); }
+                    let coef = f / d;
+                    disp += coef * dv;
+                    let push = coef * d;
+                    press_d += push * u * u;
+                    press_o += push * vec3<f32>(u.x * u.y, u.x * u.z, u.y * u.z);
+                    // Beyond the reach of a neighbour, two skin cells only hold each other.
+                    if (d >= P.reach * rs) { continue; }
                     around += u;
                     neighbours += 1.0;
                     cover += max(dot(u, vec3<f32>(P.gx, P.gy, P.gz)), 0.0);
-                    let s = rs - d;
                     squeeze += max(s, 0.0);
-                    var f = P.mob_rep * s;
-                    if (s <= 0.0) { f = -P.mob_adh * min(-s, reach - d); }
-                    disp += (f / d) * dv;
                     let vj = q.w * q.w * q.w;
                     let level = 2.0 * vi * vj / (vi + vj);
                     let gap = (t.h / vj - hi / vi) * level;
@@ -88,7 +108,7 @@ fn step(@builtin(global_invocation_id) g: vec3<u32>) {
         }
     }
     let lit = light(pi.xyz) * exp(-P.shade * cover);
-    let made = (P.production + P.light_production * lit + P.young_production * youth[i]) * vi;
+    let made = (P.production + P.light_production * lit + P.young_production * youth[i].x) * vi;
     // Auxin switches on its own breakdown (mirrors finish).
     let dose = hi.x / vi;
     let burnt = P.burn * hi.x * dose / (P.burn_half + dose);
@@ -129,8 +149,18 @@ fn step(@builtin(global_invocation_id) g: vec3<u32>) {
     let even = max(min(pi.w + P.growth * min(drive, 1.0) * slowed, P.r_div), pi.w);
     let old = sh_dir(si);
     let turn = P.align * dot(old, flux);
-    let a0 = old + turn * flux;
-    let a = a0 * (1.0 / sqrt(max(dot(a0, a0), 1e-12)));
+    // Away from the way the cell is stretched the most, and within the skin as far as the cell
+    // is skin (mirrors finish).
+    let eased = vec3<f32>(
+        press_d.x * old.x + press_o.x * old.y + press_o.y * old.z,
+        press_o.x * old.x + press_d.y * old.y + press_o.z * old.z,
+        press_o.y * old.x + press_o.z * old.y + press_d.z * old.z);
+    let a0 = old + turn * flux + P.stress_align * eased;
+    let outward = around / max(sqrt(dot(around, around)), 1e-12);
+    let a1 = a0 - (ski * dot(a0, outward)) * outward;
+    let len_a = sqrt(dot(a1, a1));
+    var a = old;
+    if (len_a > 1e-6) { a = a1 / len_a; }
     let room = max(1.0 - si.c.y / (P.r_div * P.max_half_length), 0.0);
     // Light holds the lengthening back (mirrors finish).
     let eps = P.elong * (ca / (P.e_half + ca)) * (P.e_block / (P.e_block + ca)) * room * slowed * (1.0 + P.dark_stretch * (1.0 - lit));
@@ -161,5 +191,10 @@ fn step(@builtin(global_invocation_id) g: vec3<u32>) {
     pin_out[i] = vec4<f32>(n * keep, lit);
     // Youth: toward what the auxin calls for (mirrors finish).
     let calls = min(ca / (P.youth_half + ca) + told + fed, 1.0);
-    youth_out[i] = youth[i] + P.youth_rate * (calls - youth[i]);
+    // Skin: an identity taken on where part of the walls faces no cell (mirrors finish).
+    let outside = pow(exposed, P.skin_steep);
+    let becoming = outside / (pow(P.skin_half, P.skin_steep) + outside);
+    youth_out[i] = vec2<f32>(
+        youth[i].x + P.youth_rate * (calls - youth[i].x),
+        ski + P.skin_rate * (becoming - ski));
 }

@@ -15,11 +15,13 @@ pub struct Grid {
 
 impl Grid {
     pub fn for_capacity(capacity: usize, p: &Params) -> Self {
-        // A grid cell must be wider than the longest interaction: reach times two half-lengths,
-        // and a cell divides once its half-length reaches r_div * max_half_length (it may overshoot
-        // by one step of growth, hence the margin).
+        // A grid cell must be wider than the longest interaction: reach times two half-lengths
+        // (two skin cells hold each other from further), and a cell divides once its half-length
+        // reaches r_div * max_half_length (it may overshoot by one step of growth, hence the
+        // margin).
         let longest = p.r_div * p.max_half_length.max(1.0);
-        let cell = (2.5 * p.r_div).max(p.reach * 2.0 * longest * 1.05);
+        let reach = p.reach * (1.0 + p.skin_reach.max(0.0));
+        let cell = (2.5 * p.r_div).max(reach * 2.0 * longest * 1.05);
         let radius = 1.6 * (capacity as f32).cbrt() * longest;
         let g1 = (2.0 * radius / cell).ceil() as u32 + 2;
         Self {

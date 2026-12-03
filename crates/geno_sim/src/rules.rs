@@ -9,7 +9,8 @@ use crate::soil;
 /// What a cell gathers from its neighbours during one step.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Gathered {
-    /// Displacement from pushes and pulls.
+    /// Displacement from pushes and pulls (those of skin cells that hold each other from beyond
+    /// the reach of a neighbour included).
     pub disp: [f32; 3],
     /// Sum over the neighbours of the hormone each would send by passive diffusion, per unit of
     /// diffusion rate.
@@ -35,7 +36,31 @@ pub struct Gathered {
     pub cover: f32,
     /// How hard the neighbours press on the cell: the sum of how deep each one overlaps it.
     pub squeeze: f32,
+    /// What the neighbours do to the cell, direction by direction: each adds the move it gives
+    /// the cell (above zero a push, below a pull) along the line that joins them, as the
+    /// symmetric matrix `[xx, yy, zz, xy, xz, yz]`. Read along a unit vector `v` (`v^T M v`), it
+    /// tells how squeezed or stretched the cell is that way.
+    pub press: [f32; 6],
 }
+
+/// `v^T M v` for a symmetric matrix laid out as `Gathered::press`.
+#[inline]
+pub fn pressed_along(m: &[f32; 6], v: &[f32; 3]) -> f32 {
+    dot(&apply(m, v), v)
+}
+
+/// `M v` for a symmetric matrix laid out as `Gathered::press`.
+#[inline]
+fn apply(m: &[f32; 6], v: &[f32; 3]) -> [f32; 3] {
+    [
+        m[0] * v[0] + m[3] * v[1] + m[4] * v[2],
+        m[3] * v[0] + m[1] * v[1] + m[5] * v[2],
+        m[4] * v[0] + m[5] * v[1] + m[2] * v[2],
+    ]
+}
+
+/// Where each entry of a symmetric matrix laid out as `Gathered::press` sits.
+const PAIRS: [(usize, usize); 6] = [(0, 0), (1, 1), (2, 2), (0, 1), (0, 2), (1, 2)];
 
 fn dot(a: &[f32], b: &[f32]) -> f32 {
     a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
@@ -47,32 +72,46 @@ pub fn interact(me: &Cell, other: &Cell, p: &Params, g: &mut Gathered) {
     let (pi, pj) = (&me.pr, &other.pr);
     let dv = [pi[0] - pj[0], pi[1] - pj[1], pi[2] - pj[2]];
     let d2 = dot(&dv, &dv);
+    // Two skin cells hold each other harder and from further than other cells: the outer wall
+    // they share is the thick one, and it runs from one to the other.
+    let both_skin = me.skin * other.skin;
+    let hold_reach = p.reach * (1.0 + p.skin_reach * both_skin);
     // Cheap bound first: no cell reaches further than its half-length.
-    let far = p.reach * (me.shape[HALF] + other.shape[HALF]);
+    let far = hold_reach * (me.shape[HALF] + other.shape[HALF]);
     if d2 >= far * far || d2 <= 1e-12 {
         return;
     }
     let d = d2.sqrt();
     let u = dv.map(|v| v / d);
     let rs = extent(&me.shape, &u) + extent(&other.shape, &u);
-    let reach = p.reach * rs;
-    if d >= reach {
+    let held = hold_reach * rs;
+    if d >= held {
         return;
     }
-    // Overlap: linear repulsion. Gap: adhesion shaped as a tent that returns to zero at the reach,
-    // so the force has no jump (a jump would amplify rounding differences).
+    // Overlap: linear repulsion. Gap: adhesion shaped as a tent that returns to zero where the
+    // hold ends, so the force has no jump (a jump would amplify rounding differences).
+    let s = rs - d;
+    let pull = (-s).min(held - d);
+    let adhesion = p.mob_adh * (1.0 + p.skin_hold * both_skin);
+    let coef = (if s > 0.0 { p.mob_rep * s } else { -adhesion * pull }) / d;
+    g.disp[0] += coef * dv[0];
+    g.disp[1] += coef * dv[1];
+    g.disp[2] += coef * dv[2];
+    let push = coef * d;
+    for (sum, (i, j)) in g.press.iter_mut().zip(PAIRS) {
+        *sum += push * u[i] * u[j];
+    }
+    // Beyond the reach of any cell, two skin cells only hold each other: they are no neighbours,
+    // and nothing passes between them.
+    if d >= p.reach * rs {
+        return;
+    }
     g.around[0] += u[0];
     g.around[1] += u[1];
     g.around[2] += u[2];
     g.neighbours += 1.0;
     g.cover += dot(&u, &p.gravity).max(0.0);
-    let s = rs - d;
     g.squeeze += s.max(0.0);
-    let pull = (-s).min(reach - d);
-    let coef = (if s > 0.0 { p.mob_rep * s } else { -p.mob_adh * pull }) / d;
-    g.disp[0] += coef * dv[0];
-    g.disp[1] += coef * dv[1];
-    g.disp[2] += coef * dv[2];
     // Diffusion follows concentrations: a big cell does not leak into a small one as rich as it.
     // Moving (cj - ci) vi vj / (vi + vj) would level the pair exactly; `diffusion` is the share of
     // that move made per step (twice it, so that equal cells swap diffusion * amount difference).
@@ -229,13 +268,19 @@ pub fn finish(me: &Cell, g: &Gathered, p: &Params) -> Cell {
     // flow, the faster the stronger the flow. The cell itself never turns.
     let old = dir(s);
     let turn = p.align * dot(&old, &g.flux);
-    let a = [
-        old[0] + turn * g.flux[0],
-        old[1] + turn * g.flux[1],
-        old[2] + turn * g.flux[2],
-    ];
-    let inv = 1.0 / dot(&a, &a).max(1e-12).sqrt();
-    let a = a.map(|v| v * inv);
+    // It turns away from the way the cell is stretched the most, too: the fibres of a wall line
+    // up with the strongest pull on it and hold against it, so the cell grows across that pull
+    // (Hamant et al. 2008), which is toward where it is the least stretched or the most squeezed.
+    let eased = apply(&g.press, &old);
+    let a = [0, 1, 2].map(|k| old[k] + turn * g.flux[k] + p.stress_align * eased[k]);
+    // The wall that bears the pull on a skin cell is its outer one: as far as the cell is skin,
+    // its growth direction stays in the plane of the skin.
+    let out = g.around.map(|v| v / dot(&g.around, &g.around).sqrt().max(1e-12));
+    let through = me.skin * dot(&a, &out);
+    let a = [0, 1, 2].map(|k| a[k] - through * out[k]);
+    let len = dot(&a, &a).sqrt();
+    // A direction that nothing is left of (it pointed straight through the skin) is kept.
+    let a = if len > 1e-6 { a.map(|v| v / len) } else { old };
     // Growth along that direction adds volume, like water taken up: some auxin helps, too much
     // holds it back, and it fades as the cell nears its longest.
     let room = (1.0 - s[HALF] / (p.r_div * p.max_half_length)).max(0.0);
@@ -250,6 +295,16 @@ pub fn finish(me: &Cell, g: &Gathered, p: &Params) -> Cell {
     // is scarce (shoot tip); it matures elsewhere, and turns young again if they come back.
     let calls = (ca / (p.youth_half + ca) + told + fed).min(1.0);
     let youth = me.youth + p.youth_rate * (calls - me.youth);
+    // A cell becomes skin where part of its walls faces no other cell, and stops being so once
+    // buried: slowly, so that it is an identity it keeps, not a reading that changes with every
+    // neighbour.
+    // WHY: not `skin(g)`. Measured 2026-12-03 on a stem of 6000 cells: on a flat, well packed
+    // side the neighbours of a cell spread all around it in the plane of the skin and `skin`
+    // reads zero for four cells of the surface in ten; `exposed` reads 0.22 to 0.72 on the
+    // surface and 0.04 to 0.26 inside.
+    let outside = exposed.powf(p.skin_steep);
+    let becoming = outside / (p.skin_half.powf(p.skin_steep) + outside);
+    let skin = me.skin + p.skin_rate * (becoming - me.skin);
     Cell {
         pr: [
             pi[0] + held * g.disp[0],
@@ -261,6 +316,7 @@ pub fn finish(me: &Cell, g: &Gathered, p: &Params) -> Cell {
         h: [auxin, cytokinin, restraint, relay],
         pin,
         youth,
+        skin,
     }
 }
 
@@ -336,6 +392,7 @@ pub fn divide(cells: &mut Cells, p: &Params, epoch: u32) {
             let h = cells.h[i].map(|v| v * 0.5);
             let pin = cells.pin[i];
             let youth = cells.youth[i];
+            let skin = cells.skin[i];
             cells.set(
                 i,
                 Cell {
@@ -344,6 +401,7 @@ pub fn divide(cells: &mut Cells, p: &Params, epoch: u32) {
                     h,
                     pin,
                     youth,
+                    skin,
                 },
             );
             cells.set(
@@ -354,6 +412,7 @@ pub fn divide(cells: &mut Cells, p: &Params, epoch: u32) {
                     h,
                     pin,
                     youth,
+                    skin,
                 },
             );
         }
@@ -374,6 +433,7 @@ mod tests {
             h: [h[0], h[1], 0.0, 0.0],
             pin: [0.0; 4],
             youth: 1.0,
+            skin: 0.0,
         }
     }
 
@@ -395,6 +455,101 @@ mod tests {
         assert!(pull(2.4 - 1e-4).abs() < 1e-4);
         assert_eq!(pull(2.4 + 1e-4), 0.0);
         assert!(pull(1.5) > 0.0 && pull(2.2) < 0.0);
+    }
+
+    #[test]
+    fn a_cell_on_the_outside_becomes_skin_slowly_and_hands_it_to_its_daughters() {
+        let p = Params {
+            skin_rate: 0.01,
+            skin_half: 0.3,
+            skin_steep: 4.0,
+            ..bare()
+        };
+        // Four neighbours on one side: as much free wall as a cell has. Six evenly around: none.
+        let outside = Gathered {
+            around: [4.0, 0.0, 0.0],
+            neighbours: 4.0,
+            ..Gathered::default()
+        };
+        let inside = Gathered {
+            neighbours: 6.0,
+            ..Gathered::default()
+        };
+        let after = |p: &Params, from: f32, g: &Gathered, steps: u32| {
+            let mut c = cell([0.0; 3], 1.0, [0.0; 2]);
+            c.skin = from;
+            for _ in 0..steps {
+                c.skin = finish(&c, g, p).skin;
+            }
+            c.skin
+        };
+        // Fully outside, it ends as skin as the switch allows, and not at once.
+        let full = 1.0 / (1.0 + 0.3_f32.powi(4));
+        assert!((after(&p, 0.0, &outside, 2000) - full).abs() < 1e-4);
+        let soon = after(&p, 0.0, &outside, 10);
+        assert!(soon > 0.05 && soon < 0.1, "{soon}");
+        // Buried, it stops being skin, as slowly.
+        assert!(after(&p, 1.0, &inside, 2000) < 1e-4);
+        assert!(after(&p, 1.0, &inside, 10) > 0.9);
+        // A switch: with half as much free wall as `skin_half`, a cell is skin by one part in 17.
+        let slightly = Gathered {
+            around: [0.9, 0.0, 0.0],
+            neighbours: 6.0,
+            ..Gathered::default()
+        };
+        assert!((after(&p, 0.0, &slightly, 2000) - 1.0 / 17.0).abs() < 1e-4);
+        // Off, no cell ever becomes skin.
+        let off = Params { skin_rate: 0.0, ..p };
+        assert_eq!(after(&off, 0.0, &outside, 100), 0.0);
+        // Daughters are what their mother was.
+        let mut cells = Cells::seed(&p, 2, 1.0);
+        cells.skin[0] = 0.7;
+        divide(&mut cells, &p, 0);
+        assert_eq!((cells.count, cells.skin[0], cells.skin[1]), (2, 0.7, 0.7));
+    }
+
+    #[test]
+    fn two_skin_cells_hold_each_other_harder_and_from_further_than_other_cells() {
+        let p = Params {
+            skin_hold: 3.0,
+            skin_reach: 0.5,
+            ..bare()
+        };
+        // Two cells of radius one, `d` apart, each skin as far as `skins` says: what the first
+        // gathers from the second.
+        let pair = |p: &Params, d: f32, skins: [f32; 2]| {
+            let (mut a, mut b) = (
+                cell([d, 0.0, 0.0], 1.0, [1.0, 0.0]),
+                cell([0.0; 3], 1.0, [5.0, 0.0]),
+            );
+            (a.skin, b.skin) = (skins[0], skins[1]);
+            let mut g = Gathered::default();
+            interact(&a, &b, p, &mut g);
+            g
+        };
+        // Contact at 2, reach of a neighbour at 2.4, hold of two skin cells up to 3.6.
+        let (plain, both) = (pair(&p, 2.2, [0.0; 2]), pair(&p, 2.2, [1.0; 2]));
+        assert!(plain.disp[0] < 0.0);
+        assert!((both.disp[0] - 4.0 * plain.disp[0]).abs() < 1e-6, "{both:?}");
+        // It takes two: a skin cell holds an inner cell like any cell does.
+        assert_eq!(pair(&p, 2.2, [1.0, 0.0]).disp, plain.disp);
+        // Further than a neighbour reaches, two skin cells still hold each other, and only that:
+        // they are no neighbours, and no hormone passes.
+        let far = pair(&p, 3.0, [1.0; 2]);
+        assert!((far.disp[0] + 4.0 * p.mob_adh * 0.6).abs() < 1e-6, "{far:?}");
+        assert_eq!(
+            (far.neighbours, far.spread[0], far.richness, far.flux),
+            (0.0, 0.0, 0.0, [0.0; 3])
+        );
+        assert_eq!(pair(&p, 3.0, [0.0; 2]).disp, [0.0; 3]);
+        // No jump at contact nor where the hold ends.
+        let pull = |d: f32| pair(&p, d, [1.0; 2]).disp[0];
+        assert!((pull(2.0 - 1e-4) - pull(2.0 + 1e-4)).abs() < 1e-4);
+        assert!(pull(3.6 - 1e-4).abs() < 1e-4);
+        assert_eq!(pull(3.6 + 1e-4), 0.0);
+        // Off, skin cells hold like the others, to the last bit.
+        let off = bare();
+        assert_eq!(pair(&off, 2.2, [1.0; 2]).disp, pair(&off, 2.2, [0.0; 2]).disp);
     }
 
     #[test]
@@ -1173,6 +1328,80 @@ mod tests {
             ..Gathered::default()
         };
         assert!((extent(&finish(&long, &g, &p).shape, &[0.6, -0.8, 0.0]) - 2.0).abs() < 1e-4);
+    }
+
+    #[test]
+    fn the_growth_direction_turns_across_the_strongest_pull_and_stays_in_the_skin() {
+        let p = Params {
+            stress_align: 1.0,
+            ..bare()
+        };
+        // Where the growth direction of a cell ends, from what its neighbours do to it.
+        let turned = |p: &Params, skin: f32, g: &Gathered| {
+            let mut c = Cell {
+                shape: sphere(1.0, [0.6, 0.48, 0.64]),
+                skin,
+                ..cell([0.0; 3], 1.0, [0.0; 2])
+            };
+            for _ in 0..4000 {
+                c.shape = finish(&c, g, p).shape;
+            }
+            dir(&c.shape)
+        };
+        // An inner cell stretched along x: it ends across x. Squeezed along x: along x.
+        let stretched = Gathered {
+            press: [-0.01, 0.0, 0.0, 0.0, 0.0, 0.0],
+            neighbours: 6.0,
+            ..Gathered::default()
+        };
+        let d = turned(&p, 0.0, &stretched);
+        assert!(d[0].abs() < 1e-3, "{d:?}");
+        let squeezed = Gathered {
+            press: [0.01, 0.0, 0.0, 0.0, 0.0, 0.0],
+            ..stretched
+        };
+        assert!(turned(&p, 0.0, &squeezed)[0].abs() > 0.999);
+        // A cell of the skin (its neighbours lie under it, toward -z), stretched twice as much
+        // along x as along y and pushed from below. An inner cell would end along z, where it is
+        // squeezed; the skin cell stays in its skin, across its strongest pull.
+        let hoop = Gathered {
+            press: [-0.02, -0.01, 0.01, 0.0, 0.0, 0.0],
+            around: [0.0, 0.0, 3.0],
+            neighbours: 3.0,
+            ..Gathered::default()
+        };
+        assert!(turned(&p, 0.0, &hoop)[2].abs() > 0.999);
+        let d = turned(&p, 1.0, &hoop);
+        assert!(d[1].abs() > 0.999 && d[2].abs() < 1e-6, "{d:?}");
+        // Off, the direction is inherited as it is.
+        let off = Params {
+            stress_align: 0.0,
+            ..p
+        };
+        assert_eq!(turned(&off, 0.0, &stretched), [0.6, 0.48, 0.64]);
+    }
+
+    #[test]
+    fn a_cell_reads_which_way_its_neighbours_squeeze_it_or_stretch_it() {
+        let p = bare();
+        let read = |d: f32| {
+            let mut g = Gathered::default();
+            interact(
+                &cell([0.0; 3], 1.0, [0.0; 2]),
+                &cell([0.0, d, 0.0], 1.0, [0.0; 2]),
+                &p,
+                &mut g,
+            );
+            g.press
+        };
+        // Overlapping by 0.4 along y: squeezed that way, and no other. A gap of 0.2: stretched.
+        let near = |a: f32, b: f32| (a - b).abs() < 1e-6;
+        let (pushed, pulled) = (read(1.6), read(2.2));
+        assert!(near(pushed[1], p.mob_rep * 0.4), "{pushed:?}");
+        assert!(near(pulled[1], -p.mob_adh * 0.2), "{pulled:?}");
+        assert!(pushed.iter().enumerate().all(|(k, v)| k == 1 || *v == 0.0));
+        assert!(near(pressed_along(&pushed, &[0.0, 1.0, 0.0]), pushed[1]));
+        assert!(near(pressed_along(&pushed, &[0.6, 0.8, 0.0]), 0.64 * pushed[1]));
     }
 
     #[test]

@@ -247,35 +247,15 @@ pub struct Stress {
 
 /// The contact forces on cell `i`, read along the unit vector `axis` and across it: each
 /// neighbour adds its push (overlap) or its pull (gap, adhesion), as the move it gives the cell
-/// in one step, along the line that joins them. In a real organ the walls of a cell line up with
+/// in one step, along the line that joins them (what the cell itself reads, `Gathered::press`). In a real organ the walls of a cell line up with
 /// the direction it is stretched in, and the cell grows across it (Hamant et al. 2008).
 pub fn stress(c: &Cells, p: &Params, i: usize, axis: [f32; 3]) -> Stress {
-    let me = c.get(i);
-    let (mut along, mut trace) = (0.0_f32, 0.0_f32);
-    let mut all = crate::rules::Gathered::default();
-    for j in (0..c.count).filter(|&j| j != i) {
-        let other = c.get(j);
-        let mut g = crate::rules::Gathered::default();
-        crate::rules::interact(&me, &other, p, &mut g);
-        if g.neighbours == 0.0 {
-            continue;
-        }
-        // `around` is the unit vector from the neighbour to the cell: a push moves the cell along
-        // it, a pull against it.
-        let u = g.around;
-        let push: f32 = (0..3).map(|k| g.disp[k] * u[k]).sum();
-        let cos: f32 = (0..3).map(|k| u[k] * axis[k]).sum();
-        along += push * cos * cos;
-        trace += push;
-        for (sum, part) in all.around.iter_mut().zip(u) {
-            *sum += part;
-        }
-        all.neighbours += 1.0;
-    }
+    let g = gathered(c, p, i);
+    let along = crate::rules::pressed_along(&g.press, &axis);
     Stress {
         along,
-        across: 0.5 * (trace - along),
-        skin: crate::rules::skin(&all),
+        across: 0.5 * (g.press[0] + g.press[1] + g.press[2] - along),
+        skin: crate::rules::skin(&g),
     }
 }
 
@@ -695,6 +675,11 @@ pub struct Gap {
     pub shape: f64,
     /// Relative gap of the total hormone.
     pub mass: f64,
+    /// Largest cell-to-cell gap in how far a cell is skin (short horizon only).
+    pub skin: f64,
+    /// Largest cell-to-cell gap between growth directions, as one minus their cosine (short
+    /// horizon only).
+    pub direction: f64,
 }
 
 /// Same run (with divisions) on the judge and on `engine`, both started from `start`.
@@ -714,7 +699,22 @@ pub fn gap_to_judge(
         let d2: f64 = (0..3).map(|k| f64::from(a[k] - b[k]).powi(2)).sum();
         position = position.max(d2.sqrt());
     }
+    let both = want.count.min(got.count);
+    let skin = (0..both)
+        .map(|i| f64::from((want.skin[i] - got.skin[i]).abs()))
+        .fold(0.0, f64::max);
+    let direction = (0..both)
+        .map(|i| {
+            let (a, b) = (
+                crate::shape::dir(&want.shape[i]),
+                crate::shape::dir(&got.shape[i]),
+            );
+            1.0 - (0..3).map(|k| f64::from(a[k]) * f64::from(b[k])).sum::<f64>()
+        })
+        .fold(0.0, f64::max);
     Ok(Gap {
+        skin,
+        direction,
         counts: (got.count, want.count),
         position: position / mean_radius(&want),
         shape: ((gyration(&want) - gyration(&got)) / gyration(&want)).abs(),
@@ -1047,6 +1047,22 @@ mod tests {
         );
         // The top cell has its one neighbour on one side: all skin.
         assert_eq!(stress(&cells, &p, 1, up).skin, 1.0);
+        // Two skin cells that hold each other from beyond the reach of a neighbour: the pull is
+        // read, though they are no neighbours.
+        let holding = Params {
+            skin_hold: 1.0,
+            skin_reach: 0.5,
+            ..p
+        };
+        cells.pr[1][1] = 3.0;
+        cells.pr[2][1] = -3.0;
+        assert_eq!(stress(&cells, &holding, 0, up).along, 0.0);
+        cells.skin[..3].fill(1.0);
+        let held = stress(&cells, &holding, 0, up);
+        assert!(
+            (held.along + 2.0 * 2.0 * p.mob_adh * 0.6).abs() < 1e-6,
+            "{held:?}"
+        );
     }
 
     #[test]

@@ -97,10 +97,16 @@ Le reste de ce fichier est le journal des mesures : n'y chercher qu'une section 
   tige vidée de son auxine, pointe qui grossit encore sur une grande carte, fenêtre de réglage
   étroite, une pointe perdue ne revient pas. Les grains lourds construisent encore l'axe de la
   racine (sans eux, pas de racine).
-- Éteints, dans le code : `grav_skin`, `pin_fair` (font perdre la pointe ou épaississent la
-  racine), `dark_stretch` (n'a pas servi). La fontaine de la racine est mise de côté.
+- Éteints, dans le code : `dark_stretch` (n'a pas servi), `seed_axis` (faux pour une graine
+  couchée), la peau qui tient et `stress_align` (en mesure, 2026-12-03). La fontaine de la racine
+  est mise de côté.
 - Dette : la réserve de graine loge dans une case libre de la forme (`shape::RESERVE`).
-- Chantier en cours (avis de Mickaël, 2026-11-28 : ajouter des mécaniques plutôt que s'acharner
+- Chantier en cours (2026-12-03) : la direction d'allongement par les contraintes. La peau qui tient
+  existe (`skin_rate`, `skin_hold`, `skin_reach`, éteints) et se tend, plus autour de la tige qu'en
+  long ; la direction lue dans les contraintes (`stress_align`, éteint) ne passe pas le contrôle de
+  la graine couchée, parce qu'une cellule seule lit du bruit : il faut lire un champ. Détail :
+  dernière section du journal.
+- Chantier suivant (avis de Mickaël, 2026-11-28 : ajouter des mécaniques plutôt que s'acharner
   sur les réglages) : les feuilles, c'est-à-dire la sortie du flanc par l'auxine de la peau.
   2026-12-02 (soir) : les taches sont nombreuses (6 à 18) mais d'une cellule chacune, à une dose
   (1 à 7) que le flanc ne lit pas ; deux décisions attendent Mickaël (réponse du flanc à une tache,
@@ -1977,3 +1983,92 @@ Non adopté : la référence garde `align=10` et `seed_axis=0`. La suite reste l
 haut (une peau qui tient, puis la direction lue dans la tension des parois), avec une précision :
 la règle devra tourner la direction héritée, pas la créer, et le contrôle à passer est une graine
 couchée dont les cellules de la tige finissent verticales.
+
+### Une peau qui tient : elle se tend, plus autour de la tige qu'en long, mais la direction ne se lit pas cellule par cellule (2026-12-03)
+
+Chantier ouvert dans l'ordre prévu. Quatre résultats, tous mesurés.
+
+**1. L'identité de peau.** Une case de plus par cellule (`Cell::skin`, de 0 à 1) : la cellule
+devient peau là où une part de ses parois ne touche aucune cellule, lentement (`skin_rate`), en
+interrupteur (`skin_half`, `skin_steep`), et ses filles en héritent (dans le réel, la couche externe
+allume ses propres gènes, ATML1, et se divise dans son plan). Trouvé en chemin : la lecture
+`rules::skin`, qui sert à la retenue et à la gravité, vaut zéro sur une surface plane bien rangée
+(les voisines d'une cellule de surface l'entourent dans le plan de la peau) : sur une tige de 6000
+cellules elle manque quatre cellules de surface sur dix. La part de paroi libre (`rules::exposed`)
+sépare mieux : 0,22 à 0,72 en surface, 0,04 à 0,26 dedans. L'identité de peau lit donc `exposed` ;
+`rules::skin` n'est pas touchée (la retenue et la gravité en dépendent, à revoir à part).
+
+**2. La peau qui tient.** Deux cellules de peau se tiennent plus fort (`skin_hold`) et de plus loin
+(`skin_reach`) que les autres ; au-delà de la portée d'une voisine elles ne font que se tenir (ni
+hormone ni voisinage). Mesure (`checks::stress`, lue maintenant le long de la tige, autour d'elle et
+à travers la peau ; sonde `report`), en millièmes, négatif : étirée.
+
+| Plante | Dedans, long / autour / à travers | Peau, long / autour / à travers |
+|---|---|---|
+| référence (identité seule, sans tenue), carte 16384, pas 24000 | 3,8 / 2,5 / 2,5 | 0,8 / -0,3 / 0,5 |
+| `skin_hold=3` dès la graine | 4,0 / 2,6 / 2,7 | -0,5 / -1,1 / 0,4 |
+| `skin_reach=0.15` dès la graine | 3,3 / 1,8 / 2,1 | -0,2 / -1,1 / 0,2 |
+| plante de 6000 cellules poursuivie 1200 pas sur le juge avec `skin_hold=3 skin_reach=0.3` | 4,3 / 3,3 / 3,4 | -0,5 à -2 / -3,1 à -3,3 / 0,2 à 1,2 |
+
+La peau devient donc tendue, et plus autour de la tige qu'en long, comme dans un organe réel
+(Hamant 2008, vérifié en ligne pour le principe ; le rapport de deux entre les deux tensions n'a pas
+été retrouvé dans les sources lues). Avec `skin_reach=0.15` la tige s'affine (94 × 22 contre
+106 × 28), mais la plante pousse moins vite (9800 cellules au pas 24000 contre 16384) : à comparer à
+effectif égal avant de conclure. Limites mesurées :
+
+- Tenue trop forte dès la graine (`skin_reach` de 0,3 ou plus, ou `skin_hold=1` avec 0,15) : la
+  plante reste à 10 cellules ou perd sa pointe. Dans un petit embryon toutes les cellules sont en
+  surface, donc peau ; elles se serrent, et la pression arrête leur croissance (`squeeze_hold`).
+- La cause est dans le modèle de la tenue : une attraction, donc une peau qui se contracte d'elle-même
+  comme une tension de surface. Une paroi réelle ne tire que si on l'étire au-delà de sa longueur, et
+  cède en grandissant (Lockhart). Même leçon que les liens du 2026-11-26 (`bonds.rs`). La version
+  fidèle demande une longueur de repos par paire de cellules, ce que le moteur de la carte ne garde
+  pas aujourd'hui.
+- Trop forte (10 et 0,5), l'ordre s'inverse : plus tendue en long qu'autour.
+
+**3. La direction d'allongement lue dans les contraintes** (`stress_align`). Chaque cellule lit ce
+que ses voisines lui font, direction par direction (`Gathered::press`), et sa direction d'allongement
+se détourne de sa traction la plus forte ; une cellule de peau la garde dans le plan de la peau.
+Règle née dans le juge avec ses tests, recopiée dans `step.wgsl`, comparée cellule par cellule
+(`the_skin_holds_and_cells_turn_across_the_pull_like_on_the_judge`). Contrôle prévu (graine couchée
+dont les cellules de tige finissent verticales) : **non passé**.
+
+| Réglage (`align=0 seed_axis=1`, carte 16384, pas 24000) | Grand axe vertical, tige (graine droite / couchée) |
+|---|---|
+| héritage seul (rappel du 2026-12-02) | 0,98 / 0,23 à 0,45 |
+| `stress_align` 1, 5 ou 25, sans tenue | 0,53 à 0,64 / 0,54 à 0,64 |
+| les mêmes avec `skin_hold=3` | 0,53 à 0,64 / 0,52 à 0,64 |
+
+La règle défait l'axe hérité sans en donner un autre. Cause, mesurée hors ligne sur des plantes
+exportées (`sorties/peau/field.py`, non versionné) : lue par une cellule seule, la direction la plus
+comprimée est presque au hasard (cosinus moyen avec la verticale 0,56, hasard 0,5), parce que les
+contacts d'une cellule avec ses quelques voisines sont irréguliers et figés (elle garde 94 % de ses
+voisines sur 1000 pas : moyenner dans le temps n'y change rien). Moyennée sur le voisinage, la même
+lecture retrouve l'axe de la tige : 0,73 après deux passes, 0,87 après huit (peau, dans son plan :
+0,76 sans tenue, 0,83 avec). La direction est donc dans le champ de contraintes, pas dans les
+contacts d'une cellule : dans un tissu réel les parois sont continues et la contrainte est un champ
+lisse à l'échelle de la cellule.
+
+Deuxième mesure hors ligne, sur une graine couchée aux cellules couchées (héritage seul) : le champ
+de compression du dedans suit les cellules (0,18), pas la tige, car une cellule allongée pousse dans
+son sens. « S'allonger vers sa plus forte compression » s'entretient donc tout seul dans le dedans
+et ne redresse rien ; seule la peau tendue peut porter la direction de l'organe (c'est la thèse de
+la peau qui commande, Kutschera et Niklas 2007 ; pour le dedans, les sources lues disent que rien
+n'est établi, Bou Daher et al. 2018).
+
+Effet de bord trouvé : garder la direction dans le plan de la peau efface l'axe hérité de la graine,
+puisque tout l'embryon est peau (grand axe 0,5 dès qu'il y a une identité de peau, même sans
+`stress_align`).
+
+**4. État du code.** Tout est éteint dans la référence (`skin_rate=0`, `skin_hold=0`,
+`skin_reach=0`, `stress_align=0`), qui ne change pas. La case `skin` voyage avec la jeunesse sur la
+carte (deux nombres par cellule au lieu d'un).
+
+Suite, dans l'ordre :
+
+1. Lire la contrainte comme un champ : chaque cellule garde une contrainte ressentie, qui se
+   partage avec ses voisines de proche en proche (six nombres de plus par cellule), et c'est elle
+   que lit la direction ; d'abord dans la peau seule.
+2. Rendre la tenue de la peau fidèle (une paroi qui ne tire qu'étirée et qui cède), pour qu'elle
+   n'écrase plus l'embryon ni la pointe.
+3. La réponse propre au flanc (signal de type AINTEGUMENTA/PLETHORA), inchangée.

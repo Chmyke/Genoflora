@@ -59,6 +59,20 @@ de mémoire. État du code : avant l'allumage de `young_production` (éteint par
   0,8). La direction par le flux ne tenait que par un flux forcé à la verticale. À faire : mesurer
   dans le juge si les forces de contact portent une direction lisible.
 
+- 2026-12-03, point 5, suite : une peau qui tient (`skin_hold`, `skin_reach`, éteints) devient
+  tendue, plus autour de la tige qu'en long, comme dans le réel. La direction lue dans les contraintes
+  (`stress_align`, éteint) ne passe pas le contrôle de la graine couchée : la contrainte lue par une
+  cellule seule est du bruit de contact, il faut la lire comme un champ partagé entre voisines. La
+  tenue de la peau est une attraction, donc une peau qui se contracte : trop forte, elle écrase
+  l'embryon ; la version fidèle est une paroi qui ne tire qu'étirée et qui cède. Trouvé aussi :
+  `rules::skin` manque quatre cellules de surface sur dix (elle sert à la retenue et à la gravité).
+  Sources vérifiées en ligne ce jour : [Hamant 2008](https://resolver.caltech.edu/CaltechAUTHORS:HAMsci08)
+  (les microtubules suivent la traction la plus forte ; le rapport de deux entre les tensions autour
+  et en long n'a pas été retrouvé), Kutschera et Niklas 2007 (peau tendue qui retient la croissance,
+  [résumé](https://agris.fao.org/search/en/records/65dfe86e4c5aef494fe69656)), Robinson et Kuhlemeier 2018
+  ([résumé](https://boris.unibe.ch/116955)) ; pour les tissus internes, rien d'établi
+  ([Bou Daher 2018](https://elifesciences.org/articles/38161.pdf)).
+
 ## Les cinq à corriger d'abord (par effet probable sur la plante)
 
 1. La gravité sentie partout : elle crée tout l'axe tige-racine, alors que le réel s'appuie sur une

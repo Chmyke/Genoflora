@@ -83,8 +83,10 @@ pub struct GpuSim {
     scan_div: Scan,
 }
 
-/// Size of the uniform block: 68 four-byte fields (the last three pad it to sixteen bytes).
-const PARAMS_BYTES: usize = 272;
+/// Size of the uniform block: 72 four-byte fields (the last one pads it to sixteen bytes).
+const PARAMS_BYTES: usize = 288;
+/// Bytes of one cell's youth and of how far it is skin, kept side by side.
+const YOUTH_BYTES: usize = 8;
 /// Bytes of one cell's hormones.
 const HORMONE_BYTES: usize = 16;
 
@@ -96,6 +98,7 @@ pub struct Drawn<'a> {
     pub shape: &'a Buffer,
     pub hormones: &'a Buffer,
     pub pin: &'a Buffer,
+    /// Two floats per cell: its youth, and how far it is skin.
     pub youth: &'a Buffer,
 }
 
@@ -169,8 +172,12 @@ fn params_bytes(p: &Params, grid: &Grid, capacity: usize) -> Vec<u8> {
         f(p.auxin_lifts),
         f(p.statolith_half),
         f(p.pin_hold),
-        f(0.0),
-        f(0.0),
+        f(p.skin_rate),
+        f(p.skin_half),
+        f(p.skin_steep),
+        f(p.skin_hold),
+        f(p.skin_reach),
+        f(p.stress_align),
         f(0.0),
     ]
     .concat()
@@ -241,8 +248,8 @@ impl GpuSim {
             buffer("pin1", capacity * 16, data),
         ];
         let youth = [
-            buffer("youth0", capacity * 4, data),
-            buffer("youth1", capacity * 4, data),
+            buffer("youth0", capacity * YOUTH_BYTES, data),
+            buffer("youth1", capacity * YOUTH_BYTES, data),
         ];
         let state = buffer("state", 16, data);
         let indirect = buffer("indirect", 16, U::STORAGE | U::INDIRECT | U::COPY_DST);
@@ -252,7 +259,7 @@ impl GpuSim {
         let stage_hh = buffer("stage h", capacity * HORMONE_BYTES, stage);
         let stage_shape = buffer("stage shape", capacity * 48, stage);
         let stage_pin = buffer("stage pin", capacity * 16, stage);
-        let stage_youth = buffer("stage youth", capacity * 4, stage);
+        let stage_youth = buffer("stage youth", capacity * YOUTH_BYTES, stage);
         let stage_state = buffer("stage state", 16, stage);
         let sidx = buffer("sorted idx", capacity * 4, U::STORAGE);
         let spos = buffer("sorted pos", capacity * 16, U::STORAGE);
@@ -594,14 +601,17 @@ impl GpuSim {
         let h = self.read(&self.hh[self.cur], &self.stage_hh, count * HORMONE_BYTES)?;
         let shape = self.read(&self.shape[self.cur], &self.stage_shape, count * 48)?;
         let pin = self.read(&self.pin[self.cur], &self.stage_pin, count * 16)?;
-        let youth = self.read(&self.youth[self.cur], &self.stage_youth, count * 4)?;
+        let youth = self.read(&self.youth[self.cur], &self.stage_youth, count * YOUTH_BYTES)?;
         let mut cells = Cells::empty(self.capacity);
         cells.count = count;
         cells.pr[..count].copy_from_slice(bytemuck::cast_slice(&pr));
         cells.h[..count].copy_from_slice(bytemuck::cast_slice(&h));
         cells.shape[..count].copy_from_slice(bytemuck::cast_slice(&shape));
         cells.pin[..count].copy_from_slice(bytemuck::cast_slice(&pin));
-        cells.youth[..count].copy_from_slice(bytemuck::cast_slice(&youth));
+        let pairs: &[[f32; 2]] = bytemuck::cast_slice(&youth);
+        for (i, pair) in pairs.iter().enumerate() {
+            (cells.youth[i], cells.skin[i]) = (pair[0], pair[1]);
+        }
         Ok(cells)
     }
 
@@ -617,8 +627,9 @@ impl GpuSim {
             .write_buffer(&self.shape[self.cur], 0, bytemuck::cast_slice(cells.shapes()));
         self.queue
             .write_buffer(&self.pin[self.cur], 0, bytemuck::cast_slice(cells.polarity()));
+        let youth: Vec<[f32; 2]> = (0..n).map(|i| [cells.youth[i], cells.skin[i]]).collect();
         self.queue
-            .write_buffer(&self.youth[self.cur], 0, bytemuck::cast_slice(cells.youths()));
+            .write_buffer(&self.youth[self.cur], 0, bytemuck::cast_slice(&youth));
         self.queue
             .write_buffer(&self.state, 0, bytemuck::cast_slice(&[n as u32, epoch, 0, 0]));
         self.queue.write_buffer(

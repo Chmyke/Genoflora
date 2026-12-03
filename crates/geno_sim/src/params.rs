@@ -186,11 +186,36 @@ pub struct Params {
     pub seed_tilt: f32,
     /// Reserve concentration that keeps a cell half young and makes it grow at half its pace.
     pub reserve_half: f32,
+    /// Share of the way a cell moves per step toward being skin or not, as its place says: a cell
+    /// on the outside of a plant becomes its skin (the outer layer switches on its own genes,
+    /// ATML1, by lying outside), keeps that for a while and hands it to its daughters. 0: no cell
+    /// ever becomes skin.
+    pub skin_rate: f32,
+    /// Share of its walls that must face no other cell (`rules::exposed`) for a cell to become
+    /// half skin. Measured 2026-12-03 on a stem: 0.22 to 0.72 on its surface, 0.04 to 0.26 inside.
+    pub skin_half: f32,
+    /// How sharply a cell becomes skin around `skin_half`, as the exponent of that share: a cell
+    /// is skin or is not, like a gene that is on or off.
+    pub skin_steep: f32,
+    /// How many times harder two skin cells hold each other than two other cells do, minus one
+    /// (0: the skin holds like any tissue). The skin of a plant is a layer that holds: its outer
+    /// wall is several times thicker than the others and runs from cell to cell under one
+    /// cuticle, so that the tissues inside, which push to grow, are held by a skin under tension
+    /// (Kutschera and Niklas 2007; Savaldi-Goldstein et al. 2007).
+    pub skin_hold: f32,
+    /// How much further two skin cells hold each other than two other cells do, as a share of
+    /// `reach` (0: no further). Hormones do not pass further for that.
+    pub skin_reach: f32,
     /// Longest half-length of a cell, in units of `r_div`: a cell that reaches it divides.
     pub max_half_length: f32,
     /// How fast the growth direction of a cell turns toward the line of the auxin flow through it,
     /// per unit of flow (a weak flow turns it little).
     pub align: f32,
+    /// How fast the growth direction of a cell turns away from the way the cell is stretched the
+    /// most, per unit of what its neighbours do to it (`Gathered::press`, a move per step): the
+    /// fibres of a wall line up with the strongest pull on it, and the cell grows across them
+    /// (Hamant et al. 2008). Sound while it stays well below one over that move. 0: off.
+    pub stress_align: f32,
     /// Divisions are evaluated every `divide_every` steps (1: each cell divides as soon as it is
     /// ready, which is what real cells do).
     pub divide_every: u32,
@@ -277,7 +302,13 @@ impl Params {
             "seed_tilt" => &mut self.seed_tilt,
             "seed_axis" => &mut self.seed_axis,
             "max_half_length" => &mut self.max_half_length,
+            "skin_rate" => &mut self.skin_rate,
+            "skin_half" => &mut self.skin_half,
+            "skin_steep" => &mut self.skin_steep,
+            "skin_hold" => &mut self.skin_hold,
+            "skin_reach" => &mut self.skin_reach,
             "align" => &mut self.align,
+            "stress_align" => &mut self.stress_align,
             "surface" => &mut self.surface,
             "soil_grip" => &mut self.soil_grip,
             "soil_hardness" => &mut self.soil_hardness,
@@ -381,7 +412,14 @@ impl Default for Params {
             seed_tilt: 0.0,
             seed_axis: 0.0,
             max_half_length: 2.25,
+            // Off in the default genome (2026-12-03): the skin that holds is being measured.
+            skin_rate: 0.0,
+            skin_half: 0.3,
+            skin_steep: 4.0,
+            skin_hold: 0.0,
+            skin_reach: 0.0,
             align: 10.0,
+            stress_align: 0.0,
             divide_every: 1,
             gravity: [0.0, -1.0, 0.0],
             // The seed lies just under the surface: one dividing radius of soil above it.

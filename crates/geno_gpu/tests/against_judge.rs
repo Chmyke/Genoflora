@@ -415,6 +415,48 @@ fn pumps_hold_their_place_like_on_the_judge() -> Result<(), EngineError> {
 }
 
 // Heavy grains only where auxin peaks: same pumps on the card as on the judge.
+// A skin that holds, and growth directions that turn away from the strongest pull: outer cells
+// become skin within the run (fast here), hold each other from beyond the reach of a neighbour,
+// and every cell reads what its neighbours do to it.
+#[test]
+fn the_skin_holds_and_cells_turn_across_the_pull_like_on_the_judge() -> Result<(), EngineError> {
+    on_each_adapter(|adapter| {
+        let p = Params {
+            skin_rate: 0.2,
+            skin_hold: 3.0,
+            skin_reach: 0.3,
+            stress_align: 20.0,
+            align: 0.0,
+            ..stretching()
+        };
+        let start = lattice(500, 4096, &p);
+        let mut gpu = GpuSim::new(&p, &start, adapter)?;
+        let gap = gap_to_judge(&mut gpu, &p, &start, exact_steps(adapter))?;
+        assert_eq!(gap.counts.0, gap.counts.1, "{adapter:?} {gap:?}");
+        assert!(
+            gap.position <= 1e-3 && gap.mass <= 1e-4 && gap.skin <= 1e-4 && gap.direction <= 1e-4,
+            "{adapter:?} {gap:?}"
+        );
+        // The run is about something: a skin formed, and the directions turned.
+        let cells = gpu.snapshot()?;
+        let skin = (0..cells.count).filter(|&i| cells.skin[i] > 0.5).count();
+        let turned = (0..start.count)
+            .filter(|&i| {
+                let (a, b) = (
+                    geno_sim::shape::dir(&start.shape[i]),
+                    geno_sim::shape::dir(&cells.shape[i]),
+                );
+                (0..3).map(|k| a[k] * b[k]).sum::<f32>() < 0.99
+            })
+            .count();
+        assert!(
+            skin > 50 && turned > 50,
+            "{adapter:?} {skin} skin cells, {turned} turned"
+        );
+        Ok(())
+    })
+}
+
 #[test]
 fn heavy_grains_follow_auxin_like_on_the_judge() -> Result<(), EngineError> {
     on_each_adapter(|adapter| {
