@@ -2069,6 +2069,11 @@ Suite, dans l'ordre :
 1. Lire la contrainte comme un champ : chaque cellule garde une contrainte ressentie, qui se
    partage avec ses voisines de proche en proche (six nombres de plus par cellule), et c'est elle
    que lit la direction ; d'abord dans la peau seule.
+   Émulé hors ligne sur la plante de référence (ressentie += mémoire × (lue - ressentie) + partage ×
+   somme des écarts aux voisines, à l'équilibre) : mémoire 0,002 et partage 0,02 donnent 0,95 dedans
+   et 0,86 dans la peau ; 0,005 et 0,02 : 0,90 et 0,82 ; 0,01 et 0,02 : 0,86 et 0,78. Sur la carte, la
+   case `skin` et ces six nombres peuvent loger avec la jeunesse (huit nombres par cellule), sans
+   tampon de plus.
 2. Rendre la tenue de la peau fidèle (une paroi qui ne tire qu'étirée et qui cède), pour qu'elle
    n'écrase plus l'embryon ni la pointe.
 3. La réponse propre au flanc (signal de type AINTEGUMENTA/PLETHORA), inchangée.
