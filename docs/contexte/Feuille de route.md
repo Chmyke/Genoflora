@@ -101,8 +101,8 @@ Le reste de ce fichier est le journal des mesures : n'y chercher qu'une section 
   pas, cap du bout de racine très variable (11 à 96° de la verticale, comme avant). Les grains
   lourds construisent encore l'axe de la racine (sans eux, pas de racine).
 - Éteints, dans le code : `dark_stretch` (n'a pas servi), `align` (mauvaise cause et mauvaise
-  direction), la tenue de la peau (`skin_hold`, `skin_reach`). La fontaine de la racine est mise
-  de côté.
+  direction), la tenue de la peau (`skin_hold`, `skin_reach` : paroi qui cède depuis le
+  2026-12-03, sans gain mesuré sur la plante). La fontaine de la racine est mise de côté.
 - Dette : la réserve de graine loge dans une case libre de la forme (`shape::RESERVE`).
 - Chantier clos (2026-12-03) : la direction d'allongement par les contraintes. Détail : dernières
   sections du journal.
@@ -2147,5 +2147,47 @@ et couchées :
 Contrôle d'émergence ajouté (`a_seed_lying_on_its_side_grows_a_stem_whose_cells_stand_along_it`) :
 0,88 sur deux graines couchées, contre 0,53 et 0,54 sans partage. Le test de la racine d'une graine
 couchée a vu son seuil bouger (sans sens de la gravité, le pic d'auxine reste à 15 de profondeur au
-lieu de 2, la plante s'étalant sous la surface ; avec, 61) : le fait mesuré tient.
+lieu de 2 ; avec, 61 ; trois graines sans ce sens : 8 à 18, cap à 49 à 114°) : le fait mesuré
+tient.
 
+### La tenue de la peau devient une paroi qui cède : elle n'écrase plus l'embryon, sans gain sur la plante (2026-12-03)
+
+Deuxième point de la suite. Mesure de départ sur la nouvelle référence (carte 16384, pas 24000) :
+la tenue en attraction nuit (`skin_hold=3` : tige 89 × 27 contre 106 × 25 ; `skin_hold=10` : pointe
+perdue) et toute portée allongée écrase la plante, même sans tenue plus forte (`skin_reach=0.3`
+seul : 3300 cellules ; avec `skin_hold=3` : 10 cellules). C'est bien l'attraction qui ramène au
+contact des cellules qui ne se touchent pas.
+
+Règle neuve, née dans le juge avec son test
+(`the_outer_wall_of_the_skin_pulls_only_when_stretched_and_gives_way`), recopiée dans `step.wgsl`
+et comparée au juge : la paroi externe de deux cellules de peau ne tire qu'étirée au-delà de sa
+longueur de repos (le contact, plus ce que la paroi de chacune a déjà cédé, `Cell::slack`, un
+nombre par cellule) ; étirée au-delà de ce qu'elle tient (`skin_firm`), elle cède pour de bon
+(`skin_yield`, Lockhart 1965). L'adhérence ordinaire ne change pas et garde sa portée. Sur la
+carte, le tampon de la jeunesse passe à douze nombres par cellule (trois libres). Limite assumée :
+la longueur de repos est tenue par cellule, pas par paire de cellules (la carte ne garde pas de
+paires) ; une paroi par paire reste la version exacte.
+
+| Réglage (`skin_firm=0.05`, carte 16384, pas 24000) | Plante | Peau, long / autour (millièmes, négatif : étirée) |
+|---|---|---|
+| sans tenue (référence) | 13700 cellules, tige 106 × 25 | 0,4 / -0,4 |
+| `skin_hold=3`, `skin_yield=0.01` | 15400, tige 109 × 26 | 1,2 / -0,4 |
+| `skin_hold=10`, `skin_yield=0.01` | carte pleine, tige 105 × 29 | -0,2 / -0,9 |
+| `skin_hold=3 skin_reach=0.3`, `skin_yield=0.01` | carte pleine, tige 98 × 37 | 0,7 / -0,2 |
+| les mêmes, paroi qui ne cède pas (`skin_yield=0`) | 1460 cellules, pointe perdue | -4,1 / -6,4 |
+| `skin_hold=10 skin_reach=0.3`, `skin_yield=0.01` | carte pleine, tige 97 × 33 | 0,2 / -0,4 |
+| `skin_hold=10`, `skin_yield=0.001` | 9150 cellules, tige 97 × 24 | -1,0 / -2,0 |
+| `skin_hold=30 skin_reach=0.3` | 8 cellules | |
+
+Carte de 32768, pas 30000, quatre graines, `skin_hold=10` : avec `skin_yield=0.001`, 4200 à 19500
+cellules, 1 à 8 foyers, une pointe perdue (graine 3), tiges 23 à 36 de large ; avec 0,003, 13200 à
+21300 cellules, tiges 109 à 137 × 26 à 30, pointes de 330 à 530, peau à -1 à -1,6 autour contre
+0 à -1 en long.
+
+Lecture : le but du point est atteint (la paroi qui cède n'écrase plus l'embryon, et la peau se
+tend plus autour de la tige qu'en long, jusqu'au rapport de deux quand elle cède lentement). Mais
+rien de mesuré ne s'améliore sur la plante : la tige n'est pas plus fine, la pousse est plus lente,
+et une paroi lente perd une pointe sur quatre. La direction d'allongement n'en a pas besoin (section
+précédente). **Non adopté** : `skin_hold=0` reste la référence ; `skin_firm=0.05` et
+`skin_yield=0.01` sont les valeurs d'essai. La largeur de la tige suit la taille de la pointe, pas
+la tenue de la peau.

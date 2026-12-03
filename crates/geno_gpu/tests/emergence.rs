@@ -446,8 +446,8 @@ fn a_tip_held_by_the_relay_alone_keeps_its_size_on_a_rising_stem() -> Result<(),
 // sends its root down; the same seed whose cells sense no gravity makes no root at all, its auxin
 // peak stays near the surface. Measured 2026-12-02, three seeds lying: the peak ends 43 to 46 deep
 // and heads 6 to 12 degrees off the vertical; without the sense of gravity, 2 deep, heading 100.
-// Measured again 2026-12-03, once cells lengthen by the stress they feel: 61 deep against 15 (the
-// plant spreads under the surface, 43 wide, and sends nothing down: 10 to 16 deep on three seeds).
+// Measured again 2026-12-03, once cells lengthen by the stress they feel: 61 deep against 15
+// (three seeds without the sense of gravity: 8 to 18 deep, heading 49 to 114 degrees).
 #[test]
 fn a_seed_lying_on_its_side_still_sends_its_root_down() -> Result<(), EngineError> {
     let lying = Params {

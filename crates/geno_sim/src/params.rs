@@ -196,15 +196,25 @@ pub struct Params {
     /// How sharply a cell becomes skin around `skin_half`, as the exponent of that share: a cell
     /// is skin or is not, like a gene that is on or off.
     pub skin_steep: f32,
-    /// How many times harder two skin cells hold each other than two other cells do, minus one
-    /// (0: the skin holds like any tissue). The skin of a plant is a layer that holds: its outer
-    /// wall is several times thicker than the others and runs from cell to cell under one
-    /// cuticle, so that the tissues inside, which push to grow, are held by a skin under tension
-    /// (Kutschera and Niklas 2007; Savaldi-Goldstein et al. 2007).
+    /// How hard the outer wall of two skin cells pulls them together once stretched, in units of
+    /// `mob_adh` (0: the skin holds like any tissue). The skin of a plant is a layer that holds:
+    /// its outer wall is several times thicker than the others and runs from cell to cell under
+    /// one cuticle, so that the tissues inside, which push to grow, are held by a skin under
+    /// tension (Kutschera and Niklas 2007; Savaldi-Goldstein et al. 2007). It is a wall: it pulls
+    /// only when stretched beyond its rest length, which is the contact of the two cells plus what
+    /// their walls have yielded (`Cell::slack`).
     pub skin_hold: f32,
     /// How much further two skin cells hold each other than two other cells do, as a share of
     /// `reach` (0: no further). Hormones do not pass further for that.
     pub skin_reach: f32,
+    /// Stretch the outer wall of a skin cell holds without yielding, as a share of the extents of
+    /// the two cells it runs between.
+    pub skin_firm: f32,
+    /// Share of the stretch beyond that which the wall gives up for good at every step: a wall
+    /// grows by yielding under tension (Lockhart 1965). 0: it never yields, and a skin that holds
+    /// from further than its cells touch pulls them back to contact like a rubber band (measured
+    /// 2026-12-03: the embryo, all skin, crushed itself and stayed at 10 cells).
+    pub skin_yield: f32,
     /// Longest half-length of a cell, in units of `r_div`: a cell that reaches it divides.
     pub max_half_length: f32,
     /// How fast the growth direction of a cell turns toward the line of the auxin flow through it,
@@ -317,6 +327,8 @@ impl Params {
             "skin_steep" => &mut self.skin_steep,
             "skin_hold" => &mut self.skin_hold,
             "skin_reach" => &mut self.skin_reach,
+            "skin_firm" => &mut self.skin_firm,
+            "skin_yield" => &mut self.skin_yield,
             "align" => &mut self.align,
             "stress_align" => &mut self.stress_align,
             "stress_memory" => &mut self.stress_memory,
@@ -426,13 +438,17 @@ impl Default for Params {
             max_half_length: 2.25,
             // BALANCE: cells take on the skin identity (measured 2026-12-03 on the card: without it
             // the growth direction of the outer cells leaves the plane of the skin and the tip is
-            // lost, 4300 cells at step 24000 against 16000). The skin does not hold harder yet
-            // (`skin_hold`, `skin_reach`): as an attraction it crushes the embryo.
+            // lost, 4300 cells at step 24000 against 16000). Its outer wall does not hold harder
+            // (`skin_hold` 0): measured 2026-12-03 with a wall that yields, at 10 the skin is
+            // stretched (more around the stem than along it) but the stem is no slimmer, the plant
+            // grows slower, and with a slow yield (0.001) one seed in four loses its tip.
             skin_rate: 0.01,
             skin_half: 0.3,
             skin_steep: 4.0,
             skin_hold: 0.0,
             skin_reach: 0.0,
+            skin_firm: 0.05,
+            skin_yield: 0.01,
             align: 0.0,
             // BALANCE, measured 2026-12-03 on the card, seed upright or lying on its side: long axis
             // of the stem cells along the stem by 0.76 to 0.88 at 2, 0.85 to 0.95 here, the same

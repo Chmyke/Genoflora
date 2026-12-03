@@ -83,11 +83,11 @@ pub struct GpuSim {
     scan_div: Scan,
 }
 
-/// Size of the uniform block: 76 four-byte fields (the last three pad it to sixteen bytes).
+/// Size of the uniform block: 76 four-byte fields (the last one pads it to sixteen bytes).
 const PARAMS_BYTES: usize = 304;
-/// Numbers kept side by side for one cell: its youth, how far it is skin, the stress it feels
-/// (`Life` in `shaders/common.wgsl`).
-const LIFE_FLOATS: usize = 8;
+/// Numbers kept side by side for one cell: its youth, how far it is skin, the stress it feels,
+/// how far its outer wall has yielded, three unused (`Life` in `shaders/common.wgsl`).
+const LIFE_FLOATS: usize = 12;
 const YOUTH_BYTES: usize = 4 * LIFE_FLOATS;
 /// Bytes of one cell's hormones.
 const HORMONE_BYTES: usize = 16;
@@ -100,7 +100,8 @@ pub struct Drawn<'a> {
     pub shape: &'a Buffer,
     pub hormones: &'a Buffer,
     pub pin: &'a Buffer,
-    /// Eight floats per cell: its youth, how far it is skin, the six of the stress it feels.
+    /// Twelve floats per cell: its youth, how far it is skin, the six of the stress it feels, how
+    /// far its outer wall has yielded, three unused.
     pub youth: &'a Buffer,
 }
 
@@ -182,8 +183,8 @@ fn params_bytes(p: &Params, grid: &Grid, capacity: usize) -> Vec<u8> {
         f(p.stress_align),
         f(p.stress_memory),
         f(p.stress_spread),
-        f(0.0),
-        f(0.0),
+        f(p.skin_firm),
+        f(p.skin_yield),
         f(0.0),
     ]
     .concat()
@@ -617,7 +618,8 @@ impl GpuSim {
         let lives: &[[f32; LIFE_FLOATS]] = bytemuck::cast_slice(&youth);
         for (i, life) in lives.iter().enumerate() {
             (cells.youth[i], cells.skin[i]) = (life[0], life[1]);
-            cells.felt[i].copy_from_slice(&life[2..]);
+            cells.felt[i].copy_from_slice(&life[2..8]);
+            cells.slack[i] = life[8];
         }
         Ok(cells)
     }
@@ -637,7 +639,10 @@ impl GpuSim {
         let youth: Vec<[f32; LIFE_FLOATS]> = (0..n)
             .map(|i| {
                 let f = cells.felt[i];
-                [cells.youth[i], cells.skin[i], f[0], f[1], f[2], f[3], f[4], f[5]]
+                let (youth, skin, slack) = (cells.youth[i], cells.skin[i], cells.slack[i]);
+                [
+                    youth, skin, f[0], f[1], f[2], f[3], f[4], f[5], slack, 0.0, 0.0, 0.0,
+                ]
             })
             .collect();
         self.queue

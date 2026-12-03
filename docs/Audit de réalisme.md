@@ -80,6 +80,10 @@ de mémoire. État du code : avant l'allumage de `young_production` (éteint par
   direction vient surtout de la compression du dedans, que la littérature lue n'établit pas ; la
   tenue de la peau n'y change rien. Détail : Feuille de route.
 
+- 2026-12-03, tenue de la peau : devenue une paroi qui ne tire qu'étirée et qui cède (`skin_firm`,
+  `skin_yield`). Elle n'écrase plus l'embryon et se tend plus autour de la tige qu'en long, mais ne
+  rend pas la plante meilleure : laissée éteinte (`skin_hold=0`).
+
 ## Les cinq à corriger d'abord (par effet probable sur la plante)
 
 1. La gravité sentie partout : elle crée tout l'axe tige-racine, alors que le réel s'appuie sur une

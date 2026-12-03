@@ -53,6 +53,9 @@ fn step(@builtin(global_invocation_id) g: vec3<u32>) {
     let felt_o = mine.b.yzw;
     var shared_d = vec3<f32>(0.0);
     var shared_o = vec3<f32>(0.0);
+    // Outer walls stretched beyond what they hold (mirrors Gathered::overstretch).
+    var overstretch = 0.0;
+    var overstretched = 0.0;
     // PERF: the furthest any two cells hold each other, tested before the skin of the neighbour
     // is looked up.
     let widest = P.reach * (1.0 + P.skin_reach);
@@ -70,19 +73,34 @@ fn step(@builtin(global_invocation_id) g: vec3<u32>) {
                     let d2 = dot(dv, dv);
                     let halves = si.c.y + sq.c.y;
                     if (d2 >= widest * widest * halves * halves || d2 <= 1e-12) { continue; }
-                    // Two skin cells hold each other harder and from further (mirrors interact).
-                    let both_skin = ski * life[t.id].a.y;
+                    // Two skin cells hold each other from further (mirrors interact).
+                    let theirs = life[t.id];
+                    let both_skin = ski * theirs.a.y;
                     let hold_reach = P.reach * (1.0 + P.skin_reach * both_skin);
                     let far = hold_reach * halves;
                     if (d2 >= far * far) { continue; }
                     let d = sqrt(d2);
                     let u = dv / d;
-                    let rs = extent(si, u) + extent(sq, u);
+                    let ext_i = extent(si, u);
+                    let ext_j = extent(sq, u);
+                    let rs = ext_i + ext_j;
                     let held_to = hold_reach * rs;
                     if (d >= held_to) { continue; }
                     let s = rs - d;
+                    let near = P.reach * rs;
+                    var sticking = 0.0;
+                    if (d < near) { sticking = min(-s, near - d); }
+                    // The outer wall pulls only once stretched beyond its rest length, and gives
+                    // way beyond what it holds (mirrors interact).
+                    let stretch = -s - (mine.c.x * ext_i + theirs.c.x * ext_j);
+                    let wall = P.skin_hold * both_skin * min(max(stretch, 0.0), held_to - d);
                     var f = P.mob_rep * s;
-                    if (s <= 0.0) { f = -(P.mob_adh * (1.0 + P.skin_hold * both_skin)) * min(-s, held_to - d); }
+                    if (s <= 0.0) { f = -P.mob_adh * (sticking + wall); }
+                    let excess = stretch / rs - P.skin_firm;
+                    if (excess > 0.0) {
+                        overstretch += both_skin * excess;
+                        overstretched += both_skin;
+                    }
                     let coef = f / d;
                     disp += coef * dv;
                     let push = coef * d;
@@ -94,7 +112,6 @@ fn step(@builtin(global_invocation_id) g: vec3<u32>) {
                     neighbours += 1.0;
                     cover += max(dot(u, vec3<f32>(P.gx, P.gy, P.gz)), 0.0);
                     squeeze += max(s, 0.0);
-                    let theirs = life[t.id];
                     shared_d += vec3<f32>(theirs.a.z, theirs.a.w, theirs.b.x) - felt_d;
                     shared_o += theirs.b.yzw - felt_o;
                     let vj = q.w * q.w * q.w;
@@ -213,5 +230,6 @@ fn step(@builtin(global_invocation_id) g: vec3<u32>) {
             mine.a.x + P.youth_rate * (calls - mine.a.x),
             ski + P.skin_rate * (becoming - ski),
             now_d.x, now_d.y),
-        vec4<f32>(now_d.z, now_o));
+        vec4<f32>(now_d.z, now_o),
+        vec4<f32>(mine.c.x + P.skin_yield * overstretch / max(overstretched, 1e-12), 0.0, 0.0, 0.0));
 }

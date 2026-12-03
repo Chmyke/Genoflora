@@ -686,6 +686,9 @@ pub struct Gap {
     pub direction: f64,
     /// Largest cell-to-cell gap in any entry of the stress a cell feels (short horizon only).
     pub felt: f64,
+    /// Largest cell-to-cell gap in how far the outer wall of a cell has yielded (short horizon
+    /// only).
+    pub slack: f64,
 }
 
 /// Same run (with divisions) on the judge and on `engine`, both started from `start`.
@@ -722,10 +725,14 @@ pub fn gap_to_judge(
         .flat_map(|i| (0..6).map(move |k| (i, k)))
         .map(|(i, k)| f64::from((want.felt[i][k] - got.felt[i][k]).abs()))
         .fold(0.0, f64::max);
+    let slack = (0..both)
+        .map(|i| f64::from((want.slack[i] - got.slack[i]).abs()))
+        .fold(0.0, f64::max);
     Ok(Gap {
         skin,
         direction,
         felt,
+        slack,
         counts: (got.count, want.count),
         position: position / mean_radius(&want),
         shape: ((gyration(&want) - gyration(&got)) / gyration(&want)).abs(),
@@ -1058,8 +1065,8 @@ mod tests {
         );
         // The top cell has its one neighbour on one side: all skin.
         assert_eq!(stress(&cells, &p, 1, up).skin, 1.0);
-        // Two skin cells that hold each other from beyond the reach of a neighbour: the pull is
-        // read, though they are no neighbours.
+        // Two skin cells that hold each other from beyond the reach of a neighbour: the pull of
+        // their outer wall is read, though they are no neighbours.
         let holding = Params {
             skin_hold: 1.0,
             skin_reach: 0.5,
@@ -1070,10 +1077,7 @@ mod tests {
         assert_eq!(stress(&cells, &holding, 0, up).along, 0.0);
         cells.skin[..3].fill(1.0);
         let held = stress(&cells, &holding, 0, up);
-        assert!(
-            (held.along + 2.0 * 2.0 * p.mob_adh * 0.6).abs() < 1e-6,
-            "{held:?}"
-        );
+        assert!((held.along + 2.0 * p.mob_adh * 0.6).abs() < 1e-6, "{held:?}");
     }
 
     #[test]

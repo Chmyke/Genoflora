@@ -18,7 +18,7 @@ struct Params {
     reserve_half: f32, young_production: f32, auxin_lifts: f32, statolith_half: f32,
     pin_hold: f32, skin_rate: f32, skin_half: f32, skin_steep: f32,
     skin_hold: f32, skin_reach: f32, stress_align: f32, stress_memory: f32,
-    stress_spread: f32, pad0: f32, pad1: f32, pad2: f32,
+    stress_spread: f32, skin_firm: f32, skin_yield: f32, pad0: f32,
 }
 struct State { count: u32, epoch: u32, pad0: u32, pad1: u32 }
 // h = hormone amounts (auxin, cytokinin, restraint signal, relay). 32 bytes with its padding.
@@ -26,9 +26,10 @@ struct Tagged { h: vec4<f32>, id: u32 }
 
 @group(0) @binding(0) var<uniform> P: Params;
 
-// What a cell keeps besides its hormones and its pumps (32 bytes): a = (youth, how far it is skin,
-// stress felt xx, yy), b = (stress felt zz, xy, xz, yz). The stress felt mirrors Cell::felt.
-struct Life { a: vec4<f32>, b: vec4<f32> }
+// What a cell keeps besides its hormones and its pumps (48 bytes): a = (youth, how far it is skin,
+// stress felt xx, yy), b = (stress felt zz, xy, xz, yz), c = (how far its outer wall has yielded,
+// -, -, -). The stress felt mirrors Cell::felt, the wall Cell::slack.
+struct Life { a: vec4<f32>, b: vec4<f32>, c: vec4<f32> }
 
 // Cell shape, mirrors geno_sim::shape (same 48 bytes): the ellipsoid x^T N x = 1 and the growth
 // direction. a = (n00, n11, n22, n01), b = (n02, n12, dir x, dir y), c = (dir z, half-length, seed

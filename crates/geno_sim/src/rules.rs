@@ -44,6 +44,11 @@ pub struct Gathered {
     /// Sum over the neighbours of how the stress each one feels differs from what the cell feels
     /// (`Cell::felt`), entry by entry: what would pass between them if they evened it out.
     pub shared: [f32; 6],
+    /// Sum over the skin neighbours whose outer wall is stretched beyond what it holds of that
+    /// excess, as a share of the two extents...
+    pub overstretch: f32,
+    /// ...and how many such walls there are (each counts as far as both cells are skin).
+    pub overstretched: f32,
 }
 
 /// `v^T M v` for a symmetric matrix laid out as `Gathered::press`.
@@ -75,8 +80,8 @@ pub fn interact(me: &Cell, other: &Cell, p: &Params, g: &mut Gathered) {
     let (pi, pj) = (&me.pr, &other.pr);
     let dv = [pi[0] - pj[0], pi[1] - pj[1], pi[2] - pj[2]];
     let d2 = dot(&dv, &dv);
-    // Two skin cells hold each other harder and from further than other cells: the outer wall
-    // they share is the thick one, and it runs from one to the other.
+    // Two skin cells hold each other from further than other cells: the outer wall they share is
+    // the thick one, and it runs from one to the other.
     let both_skin = me.skin * other.skin;
     let hold_reach = p.reach * (1.0 + p.skin_reach * both_skin);
     // Cheap bound first: no cell reaches further than its half-length.
@@ -86,17 +91,32 @@ pub fn interact(me: &Cell, other: &Cell, p: &Params, g: &mut Gathered) {
     }
     let d = d2.sqrt();
     let u = dv.map(|v| v / d);
-    let rs = extent(&me.shape, &u) + extent(&other.shape, &u);
+    let (mine, theirs) = (extent(&me.shape, &u), extent(&other.shape, &u));
+    let rs = mine + theirs;
     let held = hold_reach * rs;
     if d >= held {
         return;
     }
     // Overlap: linear repulsion. Gap: adhesion shaped as a tent that returns to zero where the
-    // hold ends, so the force has no jump (a jump would amplify rounding differences).
+    // reach ends, so the force has no jump (a jump would amplify rounding differences).
     let s = rs - d;
-    let pull = (-s).min(held - d);
-    let adhesion = p.mob_adh * (1.0 + p.skin_hold * both_skin);
-    let coef = (if s > 0.0 { p.mob_rep * s } else { -adhesion * pull }) / d;
+    let near = p.reach * rs;
+    let sticking = if d < near { (-s).min(near - d) } else { 0.0 };
+    // The outer wall of two skin cells is a wall, not a rubber band: it pulls only once stretched
+    // beyond its rest length (the contact, plus what each wall has yielded), as a tent too.
+    let stretch = -s - (me.slack * mine + other.slack * theirs);
+    let wall = p.skin_hold * both_skin * stretch.max(0.0).min(held - d);
+    let coef = (if s > 0.0 {
+        p.mob_rep * s
+    } else {
+        -p.mob_adh * (sticking + wall)
+    }) / d;
+    // Stretched beyond what it holds, the wall will give way (`finish`).
+    let excess = stretch / rs - p.skin_firm;
+    if excess > 0.0 {
+        g.overstretch += both_skin * excess;
+        g.overstretched += both_skin;
+    }
     g.disp[0] += coef * dv[0];
     g.disp[1] += coef * dv[1];
     g.disp[2] += coef * dv[2];
@@ -320,6 +340,10 @@ pub fn finish(me: &Cell, g: &Gathered, p: &Params) -> Cell {
     for (k, f) in felt.iter_mut().enumerate() {
         *f += p.stress_memory * (g.press[k] - *f) + p.stress_spread * g.shared[k];
     }
+    // A wall stretched beyond what it holds gives way for good: it grows by yielding under
+    // tension (Lockhart 1965), so the pull of a skin stays bounded and fades where nothing
+    // stretches it any more.
+    let slack = me.slack + p.skin_yield * g.overstretch / g.overstretched.max(1e-12);
     Cell {
         pr: [
             pi[0] + held * g.disp[0],
@@ -333,6 +357,7 @@ pub fn finish(me: &Cell, g: &Gathered, p: &Params) -> Cell {
         youth,
         skin,
         felt,
+        slack,
     }
 }
 
@@ -410,6 +435,7 @@ pub fn divide(cells: &mut Cells, p: &Params, epoch: u32) {
             let youth = cells.youth[i];
             let skin = cells.skin[i];
             let felt = cells.felt[i];
+            let slack = cells.slack[i];
             cells.set(
                 i,
                 Cell {
@@ -420,6 +446,7 @@ pub fn divide(cells: &mut Cells, p: &Params, epoch: u32) {
                     youth,
                     skin,
                     felt,
+                    slack,
                 },
             );
             cells.set(
@@ -432,6 +459,7 @@ pub fn divide(cells: &mut Cells, p: &Params, epoch: u32) {
                     youth,
                     skin,
                     felt,
+                    slack,
                 },
             );
         }
@@ -454,6 +482,7 @@ mod tests {
             youth: 1.0,
             skin: 0.0,
             felt: [0.0; 6],
+            slack: 0.0,
         }
     }
 
@@ -556,7 +585,7 @@ mod tests {
         // Further than a neighbour reaches, two skin cells still hold each other, and only that:
         // they are no neighbours, and no hormone passes.
         let far = pair(&p, 3.0, [1.0; 2]);
-        assert!((far.disp[0] + 4.0 * p.mob_adh * 0.6).abs() < 1e-6, "{far:?}");
+        assert!((far.disp[0] + 3.0 * p.mob_adh * 0.6).abs() < 1e-6, "{far:?}");
         assert_eq!(
             (far.neighbours, far.spread[0], far.richness, far.flux),
             (0.0, 0.0, 0.0, [0.0; 3])
@@ -570,6 +599,64 @@ mod tests {
         // Off, skin cells hold like the others, to the last bit.
         let off = bare();
         assert_eq!(pair(&off, 2.2, [1.0; 2]).disp, pair(&off, 2.2, [0.0; 2]).disp);
+    }
+
+    #[test]
+    fn the_outer_wall_of_the_skin_pulls_only_when_stretched_and_gives_way() {
+        let p = Params {
+            skin_hold: 3.0,
+            skin_reach: 0.5,
+            skin_firm: 0.05,
+            skin_yield: 0.1,
+            ..bare()
+        };
+        // Two skin cells of radius one, `d` apart, whose walls have yielded by `slack` each: what
+        // the first gathers from the second, and how slack its wall is after the step.
+        let pair = |p: &Params, d: f32, slack: f32| {
+            let (mut a, mut b) = (cell([d, 0.0, 0.0], 1.0, [0.0; 2]), cell([0.0; 3], 1.0, [0.0; 2]));
+            (a.skin, b.skin, a.slack, b.slack) = (1.0, 1.0, slack, slack);
+            let mut g = Gathered::default();
+            interact(&a, &b, p, &mut g);
+            (g.disp[0], finish(&a, &g, p).slack)
+        };
+        let plain = |d: f32| {
+            let mut g = Gathered::default();
+            interact(
+                &cell([d, 0.0, 0.0], 1.0, [0.0; 2]),
+                &cell([0.0; 3], 1.0, [0.0; 2]),
+                &p,
+                &mut g,
+            );
+            g.disp[0]
+        };
+        // A gap of 0.3 between walls that have yielded by 0.1 each: stretched by 0.1 only, and
+        // the wall pulls by that (the plain adhesion, a tent that ends at 2.4, adds its own).
+        let (pull, _) = pair(&p, 2.3, 0.1);
+        assert!((pull - plain(2.3) + 3.0 * p.mob_adh * 0.1).abs() < 1e-6, "{pull}");
+        // Slack walls (they yielded by more than the gap) do not pull at all: no contraction.
+        assert_eq!(pair(&p, 2.3, 0.2).0, plain(2.3));
+        assert_eq!(pair(&p, 3.0, 0.5).0, 0.0);
+        // No jump where the wall starts to pull.
+        assert!((pair(&p, 2.3, 0.15 - 1e-4).0 - pair(&p, 2.3, 0.15 + 1e-4).0).abs() < 1e-4);
+        // Stretched by 0.3 for two extents of one each, 0.15 in share, against the 0.05 it
+        // holds: the wall gives up a tenth of the 0.10 beyond. Within what it holds, nothing.
+        let (_, yielded) = pair(&p, 2.3, 0.0);
+        assert!((yielded - 0.01).abs() < 1e-6, "{yielded}");
+        assert_eq!(pair(&p, 2.08, 0.0).1, 0.0);
+        // Step after step the wall yields until it holds what is left: the pull of a skin kept
+        // stretched fades to what its walls hold, 0.05 of the two extents, and no further.
+        let mut slack = 0.0;
+        for _ in 0..2000 {
+            slack = pair(&p, 2.3, slack).1;
+        }
+        assert!((0.3 - 2.0 * slack - 0.05 * 2.0).abs() < 1e-3, "{slack}");
+        // Walls that never yield hold as before, and daughters keep the wall of their mother.
+        let stiff = Params { skin_yield: 0.0, ..p };
+        assert_eq!(pair(&stiff, 2.3, 0.0).1, 0.0);
+        let mut cells = Cells::seed(&p, 2, 1.0);
+        cells.slack[0] = 0.07;
+        divide(&mut cells, &p, 0);
+        assert_eq!((cells.count, cells.slack[0], cells.slack[1]), (2, 0.07, 0.07));
     }
 
     #[test]

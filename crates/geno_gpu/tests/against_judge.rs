@@ -416,7 +416,8 @@ fn pumps_hold_their_place_like_on_the_judge() -> Result<(), EngineError> {
 
 // Heavy grains only where auxin peaks: same pumps on the card as on the judge.
 // A skin that holds, and growth directions that turn away from the strongest pull: outer cells
-// become skin within the run (fast here), hold each other from beyond the reach of a neighbour,
+// become skin within the run (fast here), hold each other from beyond the reach of a neighbour
+// by an outer wall that yields (fast too),
 // and every cell takes in what its neighbours do to it, shares it with them and turns by it
 // (fast here too).
 #[test]
@@ -426,6 +427,8 @@ fn the_skin_holds_and_cells_turn_across_the_pull_like_on_the_judge() -> Result<(
             skin_rate: 0.2,
             skin_hold: 3.0,
             skin_reach: 0.3,
+            skin_firm: 0.02,
+            skin_yield: 0.1,
             stress_align: 20.0,
             stress_memory: 0.2,
             stress_spread: 0.03,
@@ -441,12 +444,14 @@ fn the_skin_holds_and_cells_turn_across_the_pull_like_on_the_judge() -> Result<(
                 && gap.mass <= 1e-4
                 && gap.skin <= 1e-4
                 && gap.direction <= 1e-4
-                && gap.felt <= 1e-5,
+                && gap.felt <= 1e-5
+                && gap.slack <= 1e-5,
             "{adapter:?} {gap:?}"
         );
         // The run is about something: a skin formed, and the directions turned.
         let cells = gpu.snapshot()?;
         let skin = (0..cells.count).filter(|&i| cells.skin[i] > 0.5).count();
+        let yielded = (0..cells.count).filter(|&i| cells.slack[i] > 0.01).count();
         let turned = (0..start.count)
             .filter(|&i| {
                 let (a, b) = (
@@ -457,8 +462,8 @@ fn the_skin_holds_and_cells_turn_across_the_pull_like_on_the_judge() -> Result<(
             })
             .count();
         assert!(
-            skin > 50 && turned > 50,
-            "{adapter:?} {skin} skin cells, {turned} turned"
+            skin > 50 && turned > 50 && yielded > 20,
+            "{adapter:?} {skin} skin cells, {turned} turned, {yielded} walls yielded"
         );
         Ok(())
     })
