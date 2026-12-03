@@ -89,6 +89,14 @@ de mémoire. État du code : avant l'allumage de `young_production` (éteint par
   distingue le flanc d'une pointe de tige ; la réserve de graine qui rend tout l'embryon jeune y
   contribue.
 
+- 2026-12-03 (soir), organes : sources lues, la peau ne répond à l'auxine que si elle entend la
+  cytokinine ([Yoshida 2011](https://europepmc.org/article/MED/21724835)) et le relais retient la
+  réponse au centre ([Ma 2019](https://pmc.ncbi.nlm.nih.gov/articles/PMC6841675/)). Codé dans
+  `bud` (toujours éteint) : plus rien ne s'allume dans la racine ni au pied. La réserve n'était pas
+  la cause ; elle couvre ici la formation de l'embryon, où tout se divise dans le réel aussi
+  ([Xiong 2013](https://pmc.ncbi.nlm.nih.gov/articles/PMC4140196/) : le sucre réveille des
+  méristèmes déjà posés, il ne rajeunit rien). Reste : aucun organe ne sort (taches trop petites).
+
 ## Les cinq à corriger d'abord (par effet probable sur la plante)
 
 1. La gravité sentie partout : elle crée tout l'axe tige-racine, alors que le réel s'appuie sur une

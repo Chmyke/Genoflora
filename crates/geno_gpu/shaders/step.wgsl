@@ -150,7 +150,8 @@ fn step(@builtin(global_invocation_id) g: vec3<u32>) {
     // Auxin lifts them too (MONOPTEROS), in proportion to what the cell holds.
     let brakes = frees / (frees + pow(max(cw, 0.0), P.relay_steep)) / (1.0 + P.auxin_lifts * max(ca, 0.0));
     let ck_heard = P.ck_half * (1.0 + P.ck_brake * brakes);
-    let ck_push = (cc / (ck_heard + cc)) * (P.ck_block / (P.ck_block + ca));
+    let hears = cc / (ck_heard + cc);
+    let ck_push = hears * (P.ck_block / (P.ck_block + ca));
     // The seed reserve feeds growth and keeps young (mirrors finish).
     let cr = si.c.z / vi;
     let fed = cr / (P.reserve_half + cr);
@@ -221,7 +222,8 @@ fn step(@builtin(global_invocation_id) g: vec3<u32>) {
     // A young skin cell switches on a new organ where its auxin peaks (mirrors finish).
     let peak = pow(max(ca, 0.0), P.bud_steep);
     let switched = peak / (pow(P.bud_half, P.bud_steep) + peak);
-    let bud = mine.c.y + P.bud_rate * (ski * mine.a.x * switched - mine.c.y);
+    // Only as far as the cell hears cytokinin, and held down by the relay (see `rules::finish`).
+    let bud = mine.c.y + P.bud_rate * (ski * mine.a.x * switched * hears * (1.0 - told) - mine.c.y);
     // Skin: an identity taken on where part of the walls faces no cell (mirrors finish).
     let outside = pow(exposed, P.skin_steep);
     let becoming = outside / (pow(P.skin_half, P.skin_steep) + outside);

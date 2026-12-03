@@ -535,7 +535,11 @@ fn skin_cells_switch_on_a_new_organ_like_on_the_judge() -> Result<(), EngineErro
             bud_half: 0.5,
             ..stretching()
         };
-        let start = lattice(500, 4096, &p);
+        // A cell answers auxin only as far as it hears cytokinin: the tissue starts with some.
+        let mut start = lattice(500, 4096, &p);
+        for i in 0..start.count {
+            start.h[i][1] = 100.0;
+        }
         let mut gpu = GpuSim::new(&p, &start, adapter)?;
         let gap = gap_to_judge(&mut gpu, &p, &start, exact_steps(adapter))?;
         assert_eq!(gap.counts.0, gap.counts.1, "{adapter:?} {gap:?}");

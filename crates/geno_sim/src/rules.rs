@@ -199,6 +199,13 @@ pub fn turnover(me: &Cell, lit: f32, p: &Params) -> [f32; 3] {
 /// that is `ck_block`.
 #[inline]
 pub fn ck_call(p: &Params, auxin: f32, cytokinin: f32, relay: f32) -> f32 {
+    ck_heard(p, auxin, cytokinin, relay) * (p.ck_block / (p.ck_block + auxin))
+}
+
+/// How well a cell hears the cytokinin it holds, from 0 to 1, through its brakes: the part of
+/// `ck_call` that comes before auxin switches cytokinin off.
+#[inline]
+pub fn ck_heard(p: &Params, auxin: f32, cytokinin: f32, relay: f32) -> f32 {
     // As a switch: the dose counts at the power `relay_steep` (1: in proportion).
     let (frees, held) = (
         p.relay_frees.powf(p.relay_steep),
@@ -206,7 +213,7 @@ pub fn ck_call(p: &Params, auxin: f32, cytokinin: f32, relay: f32) -> f32 {
     );
     let brakes = frees / (frees + held) / (1.0 + p.auxin_lifts * auxin.max(0.0));
     let half = p.ck_half * (1.0 + p.ck_brake * brakes);
-    (cytokinin / (half + cytokinin)) * (p.ck_block / (p.ck_block + auxin))
+    cytokinin / (half + cytokinin)
 }
 
 /// Share of the cytokinin call a cell still hears through the restraint signal it holds.
@@ -259,7 +266,8 @@ pub fn finish(me: &Cell, g: &Gathered, p: &Params) -> Cell {
     // Even growth, up to the dividing size: holding a lot of auxin, or holding cytokinin while
     // auxin is scarce.
     let (ca, cc, cw) = (hi[0] / volume, hi[1] / volume, hi[3] / volume);
-    let ck_push = ck_call(p, ca, cc, cw);
+    let hears = ck_heard(p, ca, cc, cw);
+    let ck_push = hears * (p.ck_block / (p.ck_block + ca));
     // The seed reserve a cell still holds feeds its growth and keeps it young, whatever its
     // hormones say: an embryo lives on its food before any signal can tell its cells apart.
     let cr = s[RESERVE] / volume;
@@ -329,9 +337,16 @@ pub fn finish(me: &Cell, g: &Gathered, p: &Params) -> Cell {
     // MONOPTEROS: Prasad et al. 2011, Pinon et al. 2013), as a switch, and only as far as they
     // are still young (a cell that has matured no longer answers). The daughters of a cell keep
     // them on, and a cell that leaves the skin or loses its auxin lets them go, slowly.
+    // Auxin alone does not do it. The cell answers only as far as it hears cytokinin: a shoot
+    // tip in the dark stops making organs, and cytokinin brings them back (Yoshida et al. 2011).
+    // And the relay holds that answer down: the centre of a tip holds auxin and senses it, yet
+    // makes no organ, because WUS switches off the genes of the auxin response there (Ma et al.
+    // 2019). So the answer lives in a ring around the centre of a tip, wherever the auxin is put
+    // (Reinhardt et al. 2003), and nowhere in a root, which holds neither light nor cytokinin.
     let peak = ca.max(0.0).powf(p.bud_steep);
     let switched = peak / (p.bud_half.powf(p.bud_steep) + peak);
-    let bud = me.bud + p.bud_rate * (me.skin * me.youth * switched - me.bud);
+    let answers = hears * (1.0 - told);
+    let bud = me.bud + p.bud_rate * (me.skin * me.youth * switched * answers - me.bud);
     let youth = me.youth + p.youth_rate * (calls - me.youth);
     // A cell becomes skin where part of its walls faces no other cell, and stops being so once
     // buried: slowly, so that it is an identity it keeps, not a reading that changes with every
@@ -682,15 +697,31 @@ mod tests {
             ..bare()
         };
         // How far a cell of volume one has switched on after `steps` steps, from how much it is
-        // skin, how young it is and the auxin it holds (all three held as they are).
+        // skin, how young it is and the auxin it holds (all three held as they are), with
+        // `others` as the cytokinin and the relay it holds.
+        let soaked =
+            |p: &Params, others: [f32; 2], skin: f32, youth: f32, auxin: f32, from: f32, steps: u32| {
+                let mut c = cell([0.0; 3], 1.0, [auxin, others[0]]);
+                c.h[crate::cells::RELAY] = others[1];
+                (c.skin, c.youth, c.bud) = (skin, youth, from);
+                for _ in 0..steps {
+                    c.bud = finish(&c, &Gathered::default(), p).bud;
+                }
+                c.bud
+            };
+        // Soaked in cytokinin and free of relay, the cell answers auxin in full.
         let after = |p: &Params, skin: f32, youth: f32, auxin: f32, from: f32, steps: u32| {
-            let mut c = cell([0.0; 3], 1.0, [auxin, 0.0]);
-            (c.skin, c.youth, c.bud) = (skin, youth, from);
-            for _ in 0..steps {
-                c.bud = finish(&c, &Gathered::default(), p).bud;
-            }
-            c.bud
+            soaked(p, [1.0e7, 0.0], skin, youth, auxin, from, steps)
         };
+        // Without cytokinin it does not answer at all, however much auxin it holds (a root); it
+        // answers by as much as it hears the cytokinin it holds, and the relay holds its answer
+        // down (the centre of a shoot tip): by half at `relay_half`.
+        assert_eq!(soaked(&p, [0.0, 0.0], 1.0, 1.0, 40.0, 0.0, 100), 0.0);
+        let hears = ck_heard(&p, 40.0, 1.0, 0.0);
+        assert!(hears > 0.05 && hears < 0.95, "{hears}");
+        assert!((soaked(&p, [1.0, 0.0], 1.0, 1.0, 40.0, 0.0, 3000) - hears).abs() < 1e-4);
+        let held = soaked(&p, [1.0e7, p.relay_half], 1.0, 1.0, 40.0, 0.0, 3000);
+        assert!((held - 0.5).abs() < 1e-4, "{held}");
         // A switch on the dose: half on at `bud_half`, one part in 17 at half of it, 16 in 17 at
         // twice. Slowly: one part in a hundred of the way at the first step.
         assert!((after(&p, 1.0, 1.0, 2.0, 0.0, 3000) - 0.5).abs() < 1e-4);

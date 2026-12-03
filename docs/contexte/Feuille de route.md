@@ -106,9 +106,11 @@ Le reste de ce fichier est le journal des mesures : n'y chercher qu'une section 
 - Dette : la réserve de graine loge dans une case libre de la forme (`shape::RESERVE`).
 - Chantier clos (2026-12-03) : la direction d'allongement par les contraintes. Détail : dernières
   sections du journal.
-- Chantier en cours (2026-12-03) : la réponse du flanc (`bud_rate`, éteint). La règle existe et
-  répond, mais surtout dans la racine et au pied de la plantule : il manque ce qui distingue le
-  flanc d'une pointe de tige. Détail : dernière section du journal.
+- Chantier en cours (2026-12-03) : la réponse du flanc (`bud_rate`, éteint). Depuis le soir du
+  2026-12-03, une cellule ne répond à l'auxine qu'autant qu'elle entend la cytokinine, et le
+  relais retient sa réponse : plus rien ne s'allume dans la racine ni au pied de la plantule. Mais
+  la réponse reste de quelques cellules (0 à 9 près du sommet) : aucun organe ne sort encore. La
+  réserve de graine n'était pas la cause. Détail : dernière section du journal.
 - Piège d'outil : la sonde `report` se reconstruit à la main après un changement de référence
   (`cargo build --release -p geno_gpu --example report`), sinon elle mesure l'ancienne ; `check.ps1`
   prend onze minutes.
@@ -2239,3 +2241,91 @@ d'en coder une (aucune n'est choisie, pour ne pas poser de béquille) : le conte
 pointe de tige (cytokinine, signal de type STM), la lumière reçue par la peau, et la réserve de
 graine qui rend tout l'embryon jeune (déjà notée comme béquille partielle dans l'audit, et qui
 allume ici le pied de la plantule).
+
+### Ce qui distingue le flanc : la cytokinine entendue, et le relais qui retient (2026-12-03, soir)
+
+Question posée : quelle cause, dans le réel, distingue le flanc d'une pointe de tige d'une autre
+peau jeune ? En commençant par la réserve de graine.
+
+Sources lues en ligne ce jour (résumé ou texte ; « non lu » marque ce qui ne l'a pas été) :
+
+- La réserve. Le sucre ne rajeunit rien : il réveille les deux méristèmes déjà posés dans
+  l'embryon, et l'identité de leurs cellules ne dépend pas de lui
+  ([Xiong 2013](https://pmc.ncbi.nlm.nih.gov/articles/PMC4140196/)). Dans la racine le sucre
+  suffit ; dans la tige il faut le sucre et la lumière
+  ([Li 2017](https://pmc.ncbi.nlm.nih.gov/articles/PMC5347562/),
+  [Pfeiffer 2016](https://pmc.ncbi.nlm.nih.gov/articles/PMC4969040/)). L'hypocotyle s'allonge
+  sans se diviser (Gendreau 1997, résumé). Les méristèmes sont posés pendant la formation de
+  l'embryon ([Capron 2009](https://pmc.ncbi.nlm.nih.gov/articles/PMC3243344)).
+- Le centre de la pointe tient de l'auxine et la perçoit, mais n'y répond pas : WUS y éteint les
+  gènes de la réponse (MONOPTEROS, TIR1) ; WUS retiré, la réponse gagne le centre en un jour
+  ([Ma 2019](https://pmc.ncbi.nlm.nih.gov/articles/PMC6841675/), texte).
+- L'auxine posée au centre d'une pointe donne un organe en anneau autour, jamais au centre ; la
+  dose règle la taille de l'organe, pas sa place le long de la tige
+  ([Reinhardt 2000](https://europepmc.org/article/MED/10760240), résumé ; Reinhardt 2003, texte).
+- À l'obscurité, une pointe de tomate cesse de faire des organes ; la lumière les ramène, par la
+  cytokinine ([Yoshida 2011](https://europepmc.org/article/MED/21724835), résumé ; « la
+  cytokinine seule les ramène dans le noir » : non lu).
+- L'identité de racine est posée dans l'embryon par les PLETHORA, qui dépendent de l'auxine
+  ([Aida 2004](https://europepmc.org/article/MED/15454085), résumé). L'hypocotyle est tenu hors
+  d'état de faire des feuilles par les KANADI : sans eux, il en fait
+  ([Izhaki et Bowman 2007](https://europepmc.org/article/MED/17307928), résumé). Les feuilles
+  naissent à la frontière entre deux domaines posés d'avance
+  ([Caggiano 2017](https://europepmc.org/article/MED/28895530), résumé).
+
+Sur la réserve, une précision propre au modèle : la graine part d'une seule cellule, donc la
+réserve couvre ici la formation de l'embryon (où toutes les cellules se divisent, dans le réel
+aussi), pas seulement la germination. La béquille notée dans l'audit est ailleurs : rien ne pose
+les deux pôles pendant ce temps, et la réserve est tenue par chaque cellule au lieu de venir d'un
+organe.
+
+Mesure d'abord (sonde `report`, ligne neuve « young skin » : ce que tient et reçoit la peau jeune,
+par endroit), référence, carte de 32768, concentrations :
+
+| Peau jeune | Cellules | Auxine | Lumière | Cytokinine | Relais | Réserve |
+|---|---|---|---|---|---|---|
+| près du sommet, pas 2000 | 20 | 1,5 | 0,43 | 3,8 | 1,3 | 0,48 |
+| dans le sol, pas 2000 | 50 | 2,7 | 0,01 | 1,6 | 0,7 | 0,84 |
+| près du sommet, pas 6000 à 20000 | 72 à 186 | 0,3 à 0,8 | 0,31 à 0,38 | 2,3 à 2,8 | 2,7 à 4,0 | 0 |
+| dans le sol, pas 6000 à 20000 | 31 à 110 | 13 à 23 | 0 | 0,01 à 0,15 | 0,01 à 0,1 | 0 |
+
+La cytokinine sépare les deux peaux d'un facteur vingt à deux cents dès que l'embryon a vécu ; la
+réserve n'est plus là depuis longtemps (0,02 au pas 4000) quand la racine s'allumait.
+
+Règle corrigée, dans le juge avec son test
+(`a_young_skin_cell_switches_on_a_new_organ_where_its_auxin_peaks`, étendu), recopiée dans
+`step.wgsl`, comparée au juge sur les deux adaptateurs : la réponse d'une cellule de peau jeune à
+son auxine est multipliée par ce qu'elle entend de sa cytokinine (`rules::ck_heard`, la lecture
+déjà en place, freins compris) et retenue par le relais qu'elle tient (un moins `told`). Aucun
+réglage neuf.
+
+Carte de 32768, pas 20000, `bud_rate=0.01` :
+
+| Réglage | Plante | Allumées près du sommet / plus bas / dans le sol |
+|---|---|---|
+| avant la correction, `bud_half=2` (rappel, pas 16000) | carte pleine, tige 68 × 49, 11 foyers | 14 / 97 / 698 |
+| `bud_half=2` | 13200 cellules, tige 92 × 25, racine 44 × 21, 1 foyer | 0 à 1 / 0 / 0 |
+| `bud_half=1` | 17800, tige 94 × 28, racine 46 × 22, 1 à 3 foyers | 2 à 7 / 0 à 2 / 0 |
+| `bud_half=1`, graine 2 | 16000, tige 93 × 29, racine 50 × 23, 2 à 5 foyers | 0 à 6 / 1 à 6 / 0 |
+| `bud_half=1`, graine couchée | 13400, tige 92 × 29, racine 46 × 25, 1 à 6 foyers | 0 à 9 / 0 à 23 / 0 |
+| `bud_half=0.5` | 16200, tige 91 × 33, racine 44 × 36, 1 à 10 foyers | 0 à 4 / 4 à 15 / 0 à 1 |
+
+Lecture :
+
+- La racine et le pied de la plantule ne s'allument plus, et la plante reste une plante. Les
+  cellules allumées sont à 3 à 21 de l'axe, sur le flanc le plus souvent. La cause manquante était là : la peau de
+  la racine n'entend aucune cytokinine.
+- La réserve de graine n'y était pour rien : elle n'a pas changé, et le pied ne s'allume plus.
+  Elle reste une béquille partielle pour une autre raison (plus haut).
+- Les deux causes ne sont pas séparées par la mesure : dans le sol c'est la cytokinine qui manque
+  (0,01 à 0,15) ; la part du relais au centre de la pointe n'a pas été mesurée seule.
+- Aucun organe ne sort : quelques cellules allumées, qui descendent avec la tige (« plus bas »).
+  C'est le défaut déjà mesuré le 2026-12-02 : des taches d'une cellule, à faible dose. Le réel
+  dit quoi regarder ensuite : la dose règle la taille de l'organe (Reinhardt), les pompes de la
+  peau convergent vers la tache et la nourrissent, et la pointe du modèle est vidée de son auxine
+  (défaut connu).
+- Non codés, faute de signal existant pour les porter : l'identité de racine posée dans l'embryon
+  (PLETHORA), la tenue de l'hypocotyle (KANADI), la frontière dessus-dessous des feuilles. À
+  reprendre si une mesure les désigne.
+
+**Non adopté** : `bud_rate=0` reste la référence, la règle corrigée attend qu'un organe sorte.

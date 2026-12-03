@@ -131,6 +131,17 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 budding.iter().filter(|q| !in_air(q)).count(),
             );
         }
+        // What a young skin cell senses, by place: whatever tells the flank of the shoot tip from
+        // another young skin has to show here.
+        let summit = p.surface + height;
+        println!("  young skin, cells/auxin/light/cytokinin/relay/restraint/reserve (as concentrations):");
+        print_young_skin(&cells, "near the summit", |q| {
+            in_air(q) && summit - q[1] < PEAK_REACH
+        });
+        print_young_skin(&cells, "lower on the stem", |q| {
+            in_air(q) && summit - q[1] >= PEAK_REACH
+        });
+        print_young_skin(&cells, "in the soil", |q| !in_air(q));
         // Where the root ends (its auxin peak) and which way that end heads: a root that senses
         // gravity turns down, however the seed lay.
         if let Some(end) = heading(&cells, |q| !in_air(q), HEADING_REACH) {
@@ -259,6 +270,39 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     Ok(())
 }
 
+/// Prints what the young skin cells of one place hold and sense on average, all of them and then
+/// those rich in auxin (`AUXIN_RICH` or more): the cells a new organ could start from.
+fn print_young_skin(cells: &Cells, place: &str, inside: impl Fn(&[f32; 4]) -> bool) {
+    let young_skin: Vec<usize> = (0..cells.count)
+        .filter(|&i| {
+            inside(&cells.pr[i]) && cells.skin[i] >= SKIN_IDENTITY && cells.youth[i] > geno_sim::params::YOUNG
+        })
+        .collect();
+    let volume = |i: usize| cells.pr[i][3].powi(3);
+    let auxin = |i: usize| cells.h[i][0] / volume(i);
+    let rich: Vec<usize> = young_skin
+        .iter()
+        .copied()
+        .filter(|&i| auxin(i) >= AUXIN_RICH)
+        .collect();
+    for (name, part) in [("all", &young_skin), ("rich in auxin", &rich)] {
+        let n = part.len().max(1) as f32;
+        let mean = |of: &dyn Fn(usize) -> f32| part.iter().map(|&i| of(i)).sum::<f32>() / n;
+        println!(
+            "    {place}, {name}: {} / {:.2} / {:.2} / {:.2} / {:.3} / {:.3} / {:.2}",
+            part.len(),
+            mean(&auxin),
+            mean(&|i| cells.pin[i][3]),
+            mean(&|i| cells.h[i][1] / volume(i)),
+            mean(&|i| cells.h[i][3] / volume(i)),
+            mean(&|i| cells.h[i][2] / volume(i)),
+            mean(&|i| cells.shape[i][geno_sim::shape::RESERVE] / volume(i)),
+        );
+    }
+}
+
+/// A young skin cell counts as rich in auxin from this concentration on.
+const AUXIN_RICH: f32 = 2.0;
 /// A cell counts as having switched on a new organ once it has by this much.
 const BUD_ON: f32 = 0.2;
 /// Share of the height of the stem read for its stress, from the soil up: neither foot nor tip.
