@@ -144,7 +144,13 @@ pub fn interact(me: &Cell, other: &Cell, p: &Params, g: &mut Gathered) {
     let (hi, hj) = (me.h, other.h);
     let (vi, vj) = (pi[3] * pi[3] * pi[3], pj[3] * pj[3] * pj[3]);
     let level = 2.0 * vi * vj / (vi + vj);
-    let gap = [0, 1, 2, 3].map(|k| (hj[k] / vj - hi[k] / vi) * level);
+    let mut gap = [0, 1, 2, 3].map(|k| (hj[k] / vj - hi[k] / vi) * level);
+    // The skin takes auxin up from the walls (`skin_takes`): what leaks between two cells settles
+    // with the skin cell holding that many times more.
+    if p.skin_takes > 0.0 {
+        let (ti, tj) = (1.0 + p.skin_takes * me.skin, 1.0 + p.skin_takes * other.skin);
+        gap[0] = (hj[0] / vj / tj - hi[0] / vi / ti) * level;
+    }
     for (sum, part) in g.spread.iter_mut().zip(gap) {
         *sum += part;
     }
@@ -154,13 +160,15 @@ pub fn interact(me: &Cell, other: &Cell, p: &Params, g: &mut Gathered) {
     // more than it holds: when its pumps faced its neighbours so squarely at the last step that it
     // would have sent more, it shares what it holds between them.
     let (qi, qj) = (&me.pin, &other.pin);
-    // A cell carries pumps as far as it holds auxin (`carries`).
-    let mine = (-dot(qi, &u)).max(0.0) * carries(p, hi[0] / vi * answering(p, hi[3] / vi));
-    let theirs = dot(qj, &u).max(0.0) * carries(p, hj[0] / vj * answering(p, hj[3] / vj));
+    // Under the skin, a cell carries pumps as far as it answers auxin (`carries`).
+    let mine = (-dot(qi, &u)).max(0.0) * carries(p, me.skin, hi[0] / vi * answering(p, hi[3] / vi));
+    let theirs = dot(qj, &u).max(0.0) * carries(p, other.skin, hj[0] / vj * answering(p, hj[3] / vj));
     let moved = hj[0] * theirs / shared(other, p) - hi[0] * mine / shared(me, p);
     g.facing += mine;
     g.pumped += moved;
-    let cj = hj[0] / vj;
+    // A cell turns its pumps toward the neighbours that answer auxin, as far as it heeds that
+    // (`pin_heeds`): a neighbour the relay keeps from answering draws them less.
+    let cj = hj[0] / vj * (1.0 - p.pin_heeds + p.pin_heeds * answering(p, hj[3] / vj));
     g.richer[0] -= cj * u[0];
     g.richer[1] -= cj * u[1];
     g.richer[2] -= cj * u[2];
@@ -179,14 +187,16 @@ pub fn answering(p: &Params, relay: f32) -> f32 {
     1.0 - p.relay_dulls * relay / (p.relay_half + relay)
 }
 
-/// Share of its full set of auxin pumps a cell carries, from the auxin it answers to: auxin
-/// switches on the genes of its own pumps, through its response genes (Vieten et al. 2005), so a
-/// cell that holds little, or that the relay keeps from answering, pumps little of it away. All
-/// of them whatever it holds when `pin_half` is zero.
+/// Share of its full set of auxin pumps a cell carries, from how far it is skin and from the
+/// auxin it answers to. The skin of a shoot carries its pumps everywhere; in the layers under it
+/// they come up only where an organ starts (Reinhardt et al. 2003), because auxin switches on
+/// the genes of its own pumps, through its response genes (Vieten et al. 2005): an inner cell
+/// that holds little, or that the relay keeps from answering, pumps little of it away. All of
+/// them whatever it is and holds when `pin_half` is zero.
 #[inline]
-pub fn carries(p: &Params, auxin: f32) -> f32 {
+pub fn carries(p: &Params, skin: f32, auxin: f32) -> f32 {
     if p.pin_half > 0.0 {
-        auxin.max(0.0) / (p.pin_half + auxin.max(0.0))
+        skin + (1.0 - skin) * auxin.max(0.0) / (p.pin_half + auxin.max(0.0))
     } else {
         1.0
     }
@@ -322,7 +332,15 @@ pub fn finish(me: &Cell, g: &Gathered, p: &Params) -> Cell {
     // holds the growth, and stops it once it matches that pressure (Lockhart 1965).
     let free = (1.0 - p.squeeze_hold * g.squeeze / pi[3]).max(0.0);
     let slowed = free / (1.0 + p.soil_hardness * soil * exposed);
-    let even = (pi[3] + p.growth * drive.min(1.0) * slowed)
+    // How far the cell answers auxin the way a shoot does (see `bud` below): as a switch on the
+    // dose, only as far as it hears cytokinin and as the relay lets it.
+    let peak = ca.max(0.0).powf(p.bud_steep);
+    let switched = peak / (p.bud_half.powf(p.bud_steep) + peak);
+    let answers = hears * answering;
+    // Where auxin is answered, the walls under the skin soften before anything grows out
+    // (Peaucelle et al. 2011): a softer wall yields more to the same pressure.
+    let soft = 1.0 + p.wall_soft * (1.0 - me.skin) * switched * answers;
+    let even = (pi[3] + p.growth * drive.min(1.0) * slowed * soft)
         .min(p.r_div)
         .max(pi[3]);
     // The growth direction (how the wall lets the cell grow) turns toward the line of the auxin
@@ -350,7 +368,7 @@ pub fn finish(me: &Cell, g: &Gathered, p: &Params) -> Cell {
     let room = (1.0 - s[HALF] / (p.r_div * p.max_half_length)).max(0.0);
     // Light holds that growth back: in the dark a cell stretches faster.
     let dark = 1.0 + p.dark_stretch * (1.0 - lit);
-    let eps = p.elong * (ca / (p.e_half + ca)) * (p.e_block / (p.e_block + ca)) * room * slowed * dark;
+    let eps = p.elong * (ca / (p.e_half + ca)) * (p.e_block / (p.e_block + ca)) * room * slowed * dark * soft;
     let mut shape = with_dir(&grow_along(&grow_even(s, even / pi[3]), &a, eps), a);
     shape[OUTFLOW] = g.facing;
     let mut pin = polarise(me, g, p, ca);
@@ -368,9 +386,6 @@ pub fn finish(me: &Cell, g: &Gathered, p: &Params) -> Cell {
     // And the relay holds that answer down, like any answer to auxin (above): the centre of a tip
     // makes no organ. So the answer lives in a ring around the centre of a tip, wherever the auxin is put
     // (Reinhardt et al. 2003), and nowhere in a root, which holds neither light nor cytokinin.
-    let peak = ca.max(0.0).powf(p.bud_steep);
-    let switched = peak / (p.bud_half.powf(p.bud_steep) + peak);
-    let answers = hears * answering;
     let bud = me.bud + p.bud_rate * (me.skin * me.youth * switched * answers - me.bud);
     let youth = me.youth + p.youth_rate * (calls - me.youth);
     // A cell becomes skin where part of its walls faces no other cell, and stops being so once
@@ -427,11 +442,25 @@ pub fn finish(me: &Cell, g: &Gathered, p: &Params) -> Cell {
 ///
 /// The polarity never gets longer than one (all the pumps on one side).
 fn polarise(me: &Cell, g: &Gathered, p: &Params, auxin: f32) -> [f32; 4] {
+    let [uphill, along, down] = pulls(g, p, auxin);
+    let q = &me.pin;
+    let t = [0, 1, 2].map(|k| uphill[k] + along[k] + down[k]);
+    // Share of its pumps the cell takes off the side they sit on: all of them when nothing holds
+    // them there, only as many as the pulls move when they hold their place.
+    let leaving = 1.0 - p.pin_hold + p.pin_hold * dot(&t, &t).sqrt();
+    let n = [0, 1, 2].map(|k| q[k] + p.pin_rate * (t[k] - leaving * q[k]));
+    let len = dot(&n, &n).sqrt();
+    let keep = if len > 1.0 { 1.0 / len } else { 1.0 };
+    [n[0] * keep, n[1] * keep, n[2] * keep, 0.0]
+}
+
+/// The three pulls on the pumps of a cell that holds `auxin` (a concentration), as vectors:
+/// toward its richer neighbours, along the auxin flowing through it, down (`polarise`).
+pub fn pulls(g: &Gathered, p: &Params, auxin: f32) -> [[f32; 3]; 3] {
     let follow = auxin / (p.pin_switch + auxin);
     let uphill = (1.0 - follow) / g.richness.max(1e-12);
     let strength = dot(&g.flux, &g.flux).sqrt();
     let along = follow / (p.flux_half + strength);
-    let q = &me.pin;
     // What the neighbours hold on average, taken out of the sum as far as the cell reads fairly:
     // what is left is how they differ, which even neighbours do not.
     let even = p.pin_fair * g.richness / g.neighbours.max(1.0);
@@ -444,15 +473,11 @@ fn polarise(me: &Cell, g: &Gathered, p: &Params, auxin: f32) -> [f32; 4] {
         1.0
     };
     let down = p.gravisense * grains * (1.0 - p.grav_skin * skin(g)).max(0.0);
-    let t = [0, 1, 2]
-        .map(|k| uphill * (g.richer[k] + even * g.around[k]) + along * g.flux[k] + down * p.gravity[k]);
-    // Share of its pumps the cell takes off the side they sit on: all of them when nothing holds
-    // them there, only as many as the pulls move when they hold their place.
-    let leaving = 1.0 - p.pin_hold + p.pin_hold * dot(&t, &t).sqrt();
-    let n = [0, 1, 2].map(|k| q[k] + p.pin_rate * (t[k] - leaving * q[k]));
-    let len = dot(&n, &n).sqrt();
-    let keep = if len > 1.0 { 1.0 / len } else { 1.0 };
-    [n[0] * keep, n[1] * keep, n[2] * keep, 0.0]
+    [
+        [0, 1, 2].map(|k| uphill * (g.richer[k] + even * g.around[k])),
+        [0, 1, 2].map(|k| along * g.flux[k]),
+        [0, 1, 2].map(|k| down * p.gravity[k]),
+    ]
 }
 
 /// One division round, in index order. A cell divides when it reaches the dividing size or its
@@ -481,7 +506,18 @@ pub fn divide(cells: &mut Cells, p: &Params, epoch: u32) {
             shape[RESERVE] = 0.5 * s[RESERVE];
             let r = m[3] * INV_CBRT2;
             let h = cells.h[i].map(|v| v * 0.5);
+            // The new wall carries pumps on both its faces at first (Men et al. 2008): each
+            // daughter gets that share of its pumps on the side of its sister.
             let pin = cells.pin[i];
+            let plate = |toward: f32| {
+                [0, 1, 2, 3].map(|k| {
+                    if k < 3 {
+                        (1.0 - p.pin_plate) * pin[k] + p.pin_plate * toward * d[k]
+                    } else {
+                        pin[k]
+                    }
+                })
+            };
             let youth = cells.youth[i];
             let skin = cells.skin[i];
             let felt = cells.felt[i];
@@ -493,7 +529,7 @@ pub fn divide(cells: &mut Cells, p: &Params, epoch: u32) {
                     pr: [m[0] - o[0], m[1] - o[1], m[2] - o[2], r],
                     shape,
                     h,
-                    pin,
+                    pin: plate(1.0),
                     youth,
                     skin,
                     felt,
@@ -507,7 +543,7 @@ pub fn divide(cells: &mut Cells, p: &Params, epoch: u32) {
                     pr: [m[0] + o[0], m[1] + o[1], m[2] + o[2], r],
                     shape,
                     h,
-                    pin,
+                    pin: plate(-1.0),
                     youth,
                     skin,
                     felt,
@@ -783,6 +819,164 @@ mod tests {
     }
 
     #[test]
+    fn daughters_carry_pumps_on_their_new_wall() {
+        let p = Params {
+            pin_plate: 0.25,
+            ..bare()
+        };
+        let q = [0.0, -0.8, 0.0, 0.7];
+        let split = |p: &Params| {
+            let mut cells = Cells::seed(p, 2, 1.0);
+            cells.pin[0] = q;
+            divide(&mut cells, p, 0);
+            assert_eq!(cells.count, 2);
+            cells
+        };
+        let cells = split(&p);
+        // The unit vector from the first daughter to the second: the new wall lies across it.
+        let gap = [0, 1, 2].map(|k| cells.pr[1][k] - cells.pr[0][k]);
+        let d = gap.map(|v| v / dot(&gap, &gap).sqrt());
+        // Each daughter keeps three quarters of the pumps where its mother had them and holds a
+        // quarter on its new wall, which faces its sister.
+        for k in 0..3 {
+            assert!((cells.pin[0][k] - (0.75 * q[k] + 0.25 * d[k])).abs() < 1e-6);
+            assert!((cells.pin[1][k] - (0.75 * q[k] - 0.25 * d[k])).abs() < 1e-6);
+        }
+        // So neither is as polarised as a cell can be, and the fourth slot (no pump) is kept.
+        for i in 0..2 {
+            assert!(dot(&cells.pin[i], &cells.pin[i]).sqrt() < 0.86);
+            assert_eq!(cells.pin[i][3], 0.7);
+        }
+        // Off, the daughters keep the polarity of their mother to the last bit.
+        let off = split(&bare());
+        assert_eq!((off.pin[0], off.pin[1]), (q, q));
+    }
+
+    #[test]
+    fn a_cell_turns_its_pumps_toward_the_neighbours_that_answer_auxin() {
+        let p = Params {
+            pin_heeds: 1.0,
+            relay_dulls: 1.0,
+            ..bare()
+        };
+        // Two neighbours that hold the same auxin, one on each side; the one on the left holds
+        // relay at `relay_half`, so it answers half of its auxin.
+        let me = cell([0.0; 3], 1.0, [1.0, 0.0]);
+        let free = cell([2.0, 0.0, 0.0], 1.0, [4.0, 0.0]);
+        let mut dulled = cell([-2.0, 0.0, 0.0], 1.0, [4.0, 0.0]);
+        dulled.h[crate::cells::RELAY] = p.relay_half;
+        let gather = |p: &Params| {
+            let mut g = Gathered::default();
+            interact(&me, &free, p, &mut g);
+            interact(&me, &dulled, p, &mut g);
+            g
+        };
+        // The cell reads 4 on its right and 2 on its left: its pumps move to the right.
+        let g = gather(&p);
+        assert!(
+            (g.richer[0] - 2.0).abs() < 1e-6 && (g.richness - 6.0).abs() < 1e-6,
+            "{g:?}"
+        );
+        assert!(finish(&me, &g, &p).pin[0] > 0.0);
+        // A cell that does not heed the answer reads 4 on both sides: nothing moves its pumps
+        // one way or the other. Nor when the relay dulls nothing.
+        for even in [
+            Params { pin_heeds: 0.0, ..p },
+            Params {
+                relay_dulls: 0.0,
+                ..p
+            },
+        ] {
+            let g = gather(&even);
+            assert_eq!((g.richer[0], g.richness), (0.0, 8.0));
+        }
+        // Heeding by half, it reads halfway: 4 and 3.
+        let g = gather(&Params { pin_heeds: 0.5, ..p });
+        assert!(
+            (g.richer[0] - 1.0).abs() < 1e-6 && (g.richness - 7.0).abs() < 1e-6,
+            "{g:?}"
+        );
+    }
+
+    #[test]
+    fn the_walls_under_the_skin_soften_where_auxin_is_answered() {
+        let p = Params {
+            wall_soft: 2.0,
+            bud_half: 2.0,
+            bud_steep: 4.0,
+            relay_dulls: 1.0,
+            ..bare()
+        };
+        // Radius gained in one step by a cell in the open air, from how much it is skin and from
+        // the auxin, the cytokinin and the relay it holds (as concentrations).
+        let gained = |p: &Params, skin: f32, auxin: f32, cytokinin: f32, relay: f32| {
+            let volume = 0.8_f32.powi(3);
+            let mut c = cell(
+                [0.0, p.surface + 20.0, 0.0],
+                0.8,
+                [auxin * volume, cytokinin * volume],
+            );
+            c.h[crate::cells::RELAY] = relay * volume;
+            c.skin = skin;
+            finish(&c, &Gathered::default(), p).pr[3] - 0.8
+        };
+        let hard = Params { wall_soft: 0.0, ..p };
+        // Soaked in cytokinin the cell grows at full pace; under the skin, with auxin at twice
+        // `bud_half`, its wall is softened by 16 parts in 17 and it grows that much faster.
+        let plain = gained(&hard, 0.0, 4.0, 1.0e7, 0.0);
+        assert!(plain > 0.0);
+        let ratio = |p: &Params, skin: f32, auxin: f32, cytokinin: f32, relay: f32| {
+            gained(p, skin, auxin, cytokinin, relay) / gained(&hard, skin, auxin, cytokinin, relay)
+        };
+        assert!((ratio(&p, 0.0, 4.0, 1.0e7, 0.0) - (1.0 + 2.0 * 16.0 / 17.0)).abs() < 1e-3);
+        // A switch on the dose: at `bud_half` the wall is half softened, with little auxin not.
+        assert!((ratio(&p, 0.0, 2.0, 1.0e7, 0.0) - 2.0).abs() < 1e-3);
+        assert!(ratio(&p, 0.0, 0.5, 1.0e7, 0.0) < 1.01);
+        // Not in the skin, and by half in a cell that is half skin.
+        assert!((ratio(&p, 1.0, 4.0, 1.0e7, 0.0) - 1.0).abs() < 1e-3);
+        assert!((ratio(&p, 0.5, 4.0, 1.0e7, 0.0) - (1.0 + 16.0 / 17.0)).abs() < 1e-3);
+        // The relay holds that answer down like any answer to auxin: by half at `relay_half`.
+        assert!((ratio(&p, 0.0, 4.0, 1.0e7, p.relay_half) - (1.0 + 16.0 / 17.0)).abs() < 1e-3);
+        // And a cell that hears no cytokinin does not answer: the wall of a root stays as it is.
+        assert_eq!(gained(&p, 0.0, 4.0, 0.0, 0.0), gained(&hard, 0.0, 4.0, 0.0, 0.0));
+    }
+
+    #[test]
+    fn the_skin_takes_up_the_auxin_that_leaks_between_cells() {
+        let p = Params {
+            skin_takes: 3.0,
+            ..bare()
+        };
+        // What leaks into an inner cell from a skin cell next to it in one step, per unit of
+        // diffusion rate, from the auxin and the cytokinin each holds (same for both hormones).
+        let leak = |p: &Params, inner: f32, outer: f32, skin: f32| {
+            let me = cell([0.0; 3], 1.0, [inner, inner]);
+            let mut other = cell([2.0, 0.0, 0.0], 1.0, [outer, outer]);
+            other.skin = skin;
+            let (mut a, mut b) = (Gathered::default(), Gathered::default());
+            interact(&me, &other, p, &mut a);
+            interact(&other, &me, p, &mut b);
+            // Nothing is lost: what one gets, the other gives.
+            assert_eq!(a.spread[0], -b.spread[0]);
+            (a.spread[0], a.spread[1])
+        };
+        // Holding as much as the skin cell, the inner cell loses auxin to it; they settle once
+        // the skin cell holds four times more. Cytokinin leaks as before.
+        let (auxin, cytokinin) = leak(&p, 2.0, 2.0, 1.0);
+        assert!(
+            (auxin + 1.5).abs() < 1e-6 && cytokinin == 0.0,
+            "{auxin} {cytokinin}"
+        );
+        assert!(leak(&p, 1.0, 4.0, 1.0).0.abs() < 1e-6);
+        assert!(leak(&p, 1.0, 5.0, 1.0).0 > 0.0);
+        // A cell that is half skin takes up half as hard; between two inner cells, or with the
+        // rule off, auxin settles even.
+        assert!(leak(&p, 2.0, 5.0, 0.5).0.abs() < 1e-6);
+        assert_eq!(leak(&p, 2.0, 2.0, 0.0).0, 0.0);
+        assert_eq!(leak(&bare(), 2.0, 2.0, 1.0).0, 0.0);
+    }
+
+    #[test]
     fn a_cell_carries_pumps_as_far_as_it_answers_auxin() {
         let p = Params {
             diffusion: 0.0,
@@ -790,10 +984,15 @@ mod tests {
             relay_dulls: 1.0,
             ..bare()
         };
-        // Half of them at `pin_half`, all of them whatever it holds when the rule is off.
-        assert_eq!(carries(&p, 2.0), 0.5);
-        assert_eq!(carries(&p, 0.0), 0.0);
-        assert_eq!(carries(&Params { pin_half: 0.0, ..p }, 0.0), 1.0);
+        // Under the skin: half of them at `pin_half`, all of them whatever it holds when the rule
+        // is off. The skin carries them all whatever it holds, and a cell that is half skin
+        // carries half of them for that alone.
+        assert_eq!(carries(&p, 0.0, 2.0), 0.5);
+        assert_eq!(carries(&p, 0.0, 0.0), 0.0);
+        assert_eq!(carries(&Params { pin_half: 0.0, ..p }, 0.0, 0.0), 1.0);
+        assert_eq!(carries(&p, 1.0, 0.0), 1.0);
+        assert_eq!(carries(&p, 0.5, 0.0), 0.5);
+        assert_eq!(carries(&p, 0.5, 2.0), 0.75);
         // The relay lets half of the answer through at `relay_half`, all of it when it dulls nothing.
         assert_eq!(answering(&p, p.relay_half), 0.5);
         assert_eq!(

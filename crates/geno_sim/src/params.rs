@@ -229,9 +229,35 @@ pub struct Params {
     /// the auxin response, Ma et al. 2019): 1, a cell full of relay does not answer at all; 0, the
     /// relay changes nothing to it.
     pub relay_dulls: f32,
-    /// Auxin concentration at which a cell carries half of its full set of auxin pumps: auxin
-    /// switches on the genes of its own pumps (Vieten et al. 2005). 0: every cell carries them all.
+    /// Auxin concentration at which a cell under the skin carries half of its full set of auxin
+    /// pumps: auxin switches on the genes of its own pumps (Vieten et al. 2005), and under the
+    /// skin of a shoot tip they come up only where an organ starts (Reinhardt et al. 2003). The
+    /// skin carries them all. 0: every cell carries them all.
     pub pin_half: f32,
+    /// Share of the pumps of a daughter cell that sit on its new wall right after a division,
+    /// facing its sister, from 0 to 1: the wall built between two daughters carries pumps on both
+    /// its faces at first, and one face loses them afterwards (Men et al. 2008). So a daughter
+    /// does not get the full polarity of its mother for free: the pulls on its pumps have to set
+    /// it again (`pin_rate`). One third is the share of that wall in the surface of half a
+    /// sphere. 0: the daughters keep the polarity of their mother as it is.
+    pub pin_plate: f32,
+    /// How far a cell turns its pumps toward the neighbours that answer auxin rather than toward
+    /// those that merely hold it, from 0 to 1: pumps point toward the cells where the auxin
+    /// response is high, from one layer to the next too (Bhatia et al. 2016), and the relay holds
+    /// that response down (`relay_dulls`). 0: toward the richest neighbours, whatever they answer.
+    pub pin_heeds: f32,
+    /// How many times faster a cell under the skin grows, minus one, once it answers auxin in
+    /// full: where auxin is answered in a shoot tip the walls under the skin soften before
+    /// anything grows out (their pectins change, Peaucelle et al. 2011), and a softer wall yields
+    /// more to the same pressure. The cell answers as for a new organ (`bud_half`, `bud_steep`,
+    /// only as far as it hears cytokinin and as the relay lets it). 0: no wall ever softens.
+    pub wall_soft: f32,
+    /// How many times more auxin a skin cell holds than an inner cell next to it once the auxin
+    /// that leaks between them has settled, minus one: the skin of a shoot tip carries the
+    /// carriers that take auxin up from the walls (AUX1 and LAX), which keeps in the skin the
+    /// auxin its pumps move around (Bainbridge et al. 2008). 0: auxin settles at the same
+    /// concentration in every cell.
+    pub skin_takes: f32,
     /// Longest half-length of a cell, in units of `r_div`: a cell that reaches it divides.
     pub max_half_length: f32,
     /// How fast the growth direction of a cell turns toward the line of the auxin flow through it,
@@ -349,6 +375,10 @@ impl Params {
             "bud_half" => &mut self.bud_half,
             "bud_steep" => &mut self.bud_steep,
             "pin_half" => &mut self.pin_half,
+            "pin_plate" => &mut self.pin_plate,
+            "pin_heeds" => &mut self.pin_heeds,
+            "wall_soft" => &mut self.wall_soft,
+            "skin_takes" => &mut self.skin_takes,
             "relay_dulls" => &mut self.relay_dulls,
             "skin_yield" => &mut self.skin_yield,
             "align" => &mut self.align,
@@ -479,10 +509,18 @@ impl Default for Params {
             bud_rate: 0.0,
             bud_half: 2.0,
             bud_steep: 4.0,
-            // Off in the default genome. Measured 2026-12-03 on the card: the tip keeps the same
-            // auxin within a factor of two at 1 to 5 (0.3 to 0.7 against 0.1 to 0.3), because
-            // every cell of the tip is fully polarised and ships its auxin within thirty steps.
+            // Off in the default genome. Measured 2026-12-03 (night) on the card, four seeds, at 1
+            // with `pin_plate` one third: the centre of the tip holds four times more auxin than
+            // its flank (0.35 against 0.09; 0.12 against 0.34 without), but the skin empties into
+            // the inside (0.06, no auxin peak left on it) and one seed in four loses its tip.
             pin_half: 0.0,
+            // The four below are off in the default genome: measured the same night, none makes an
+            // organ grow out and none holds four seeds out of four (docs/contexte/Feuille de
+            // route.md).
+            pin_plate: 0.0,
+            pin_heeds: 0.0,
+            wall_soft: 0.0,
+            skin_takes: 0.0,
             // The relay holds the auxin answer down in full: the tip no longer depends on being
             // empty of auxin to hear cytokinin.
             relay_dulls: 1.0,

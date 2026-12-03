@@ -509,6 +509,44 @@ fn cells_carry_pumps_as_far_as_they_answer_auxin_like_on_the_judge() -> Result<(
     })
 }
 
+// Pumps on the new wall of the daughters, pumps turned toward the neighbours that answer auxin,
+// pumps the skin carries whatever it holds, walls that soften under the skin, auxin the skin
+// takes up: the same on the card
+// as on the judge (the tissue starts with cytokinin everywhere and relay in every other cell, and
+// its outer cells become skin fast).
+#[test]
+fn pumps_and_walls_follow_the_auxin_answer_like_on_the_judge() -> Result<(), EngineError> {
+    on_each_adapter(|adapter| {
+        let p = Params {
+            pin_plate: 0.3,
+            pin_heeds: 1.0,
+            pin_half: 0.5,
+            relay_dulls: 1.0,
+            wall_soft: 2.0,
+            skin_takes: 2.0,
+            bud_half: 0.5,
+            skin_rate: 0.2,
+            ..stretching()
+        };
+        let mut start = lattice(500, 4096, &p);
+        for i in 0..start.count {
+            start.h[i][1] = 100.0;
+        }
+        for i in (0..start.count).step_by(2) {
+            start.h[i][geno_sim::cells::RELAY] = 3.0;
+        }
+        let mut gpu = GpuSim::new(&p, &start, adapter)?;
+        let gap = gap_to_judge(&mut gpu, &p, &start, exact_steps(adapter))?;
+        assert_eq!(gap.counts.0, gap.counts.1, "{adapter:?} {gap:?}");
+        assert!(gap.counts.0 > start.count, "{adapter:?} no cell divided: {gap:?}");
+        assert!(
+            gap.position <= 1e-3 && gap.mass <= 1e-4 && gap.pin <= 1e-3,
+            "{adapter:?} {gap:?}"
+        );
+        Ok(())
+    })
+}
+
 // Auxin that lifts the brakes on cytokinin: same relay making on the card as on the judge.
 #[test]
 fn auxin_lifts_the_brakes_like_on_the_judge() -> Result<(), EngineError> {

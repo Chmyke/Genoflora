@@ -102,6 +102,17 @@ fn gathered(c: &Cells, p: &Params, i: usize) -> crate::rules::Gathered {
     g
 }
 
+/// How hard each pull moves the pumps of cell `i`: the lengths of the pull toward its richer
+/// neighbours, of the pull along the auxin flowing through it, of the pull down, and of their sum
+/// (`rules::pulls`). A cell whose pumps hold their place gets polarised as fast as that sum.
+pub fn pulls_on(c: &Cells, p: &Params, i: usize) -> [f32; 4] {
+    let auxin = c.h[i][crate::cells::AUXIN] / c.pr[i][3].powi(3);
+    let parts = crate::rules::pulls(&gathered(c, p, i), p, auxin);
+    let len = |v: [f32; 3]| v.iter().map(|x| x * x).sum::<f32>().sqrt();
+    let sum = [0, 1, 2].map(|k| parts[0][k] + parts[1][k] + parts[2][k]);
+    [len(parts[0]), len(parts[1]), len(parts[2]), len(sum)]
+}
+
 /// Light each cell receives: what the soil lets through, dimmed by the cells lying above it.
 pub fn light_on(c: &Cells, p: &Params) -> Vec<f32> {
     (0..c.count)
@@ -692,6 +703,8 @@ pub struct Gap {
     /// Largest cell-to-cell gap in how far a cell has switched on a new organ (short horizon
     /// only).
     pub bud: f64,
+    /// Largest cell-to-cell gap in any entry of the pump polarity (short horizon only).
+    pub pin: f64,
 }
 
 /// Same run (with divisions) on the judge and on `engine`, both started from `start`.
@@ -734,7 +747,12 @@ pub fn gap_to_judge(
     let bud = (0..both)
         .map(|i| f64::from((want.bud[i] - got.bud[i]).abs()))
         .fold(0.0, f64::max);
+    let pin = (0..both)
+        .flat_map(|i| (0..3).map(move |k| (i, k)))
+        .map(|(i, k)| f64::from((want.pin[i][k] - got.pin[i][k]).abs()))
+        .fold(0.0, f64::max);
     Ok(Gap {
+        pin,
         skin,
         direction,
         felt,

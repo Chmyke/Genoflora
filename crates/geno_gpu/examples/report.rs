@@ -20,7 +20,7 @@
 use geno_gpu::{Adapter, GpuSim};
 use geno_sim::checks::{
     Layer, across, budget, foci, heading, kept_neighbours, length_over_width, long_axis, patch, peaks,
-    profile, pumps_across, run, stress, under,
+    profile, pulls_on, pumps_across, run, stress, under,
 };
 use geno_sim::{Cells, Engine, Params};
 
@@ -167,6 +167,23 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 mean(&outward),
                 mean(&|i| dose(&cells, i)),
             );
+            // What moves those pumps: one cell in a few is read (every pair is tested).
+            if every_profile || shot == shots {
+                let read: Vec<[f32; 4]> = part
+                    .iter()
+                    .step_by(PULLS_EVERY)
+                    .map(|&i| pulls_on(&cells, &p, i))
+                    .collect();
+                let n = read.len().max(1) as f32;
+                let pull = |k: usize| read.iter().map(|r| r[k]).sum::<f32>() / n;
+                println!(
+                    "    pulls on them, toward richer neighbours/along the flow/down/all together: {:.3}/{:.3}/{:.3}/{:.3}",
+                    pull(0),
+                    pull(1),
+                    pull(2),
+                    pull(3)
+                );
+            }
         }
         // Does an auxin peak last? The cells near the summit that are rich in auxin now, and what
         // the same cells held a little before (a cell keeps its index; its daughter gets a new one).
@@ -260,7 +277,22 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             print_layers(&under(&cells, &p, top, UNDER_REACH, UNDER_LAYERS));
             for depth in [ACROSS_NEAR, ACROSS_FAR, 0.5 * height] {
                 println!("  across the stem {depth:.0} under the summit, from its axis outward");
-                print_layers(&across(&cells, &p, top, depth, ACROSS_THICK, ACROSS_LAYERS));
+                let layers = across(&cells, &p, top, depth, ACROSS_THICK, ACROSS_LAYERS);
+                print_layers(&layers);
+                // In a real shoot tip the centre holds more auxin than the flank around it.
+                if depth == ACROSS_NEAR {
+                    let filled: Vec<&Layer> = layers.iter().filter(|l| l.cells > 0).collect();
+                    let third = filled.len() / 3;
+                    let dose = |part: &[&Layer]| {
+                        let n: usize = part.iter().map(|l| l.cells).sum();
+                        part.iter().map(|l| l.auxin * l.cells as f32).sum::<f32>() / n.max(1) as f32
+                    };
+                    println!(
+                        "  auxin of the tip {depth:.0} under the summit, inner third of its layers against outer third: {:.2} / {:.2}",
+                        dose(&filled[..third]),
+                        dose(&filled[filled.len() - third..])
+                    );
+                }
             }
             // Where auxin gathers on the skin near the summit: in a real shoot, each peak starts
             // an organ (a leaf), apart from the others.
@@ -353,6 +385,8 @@ fn print_young_skin(cells: &Cells, place: &str, inside: impl Fn(&[f32; 4]) -> bo
     }
 }
 
+/// One cell of the tip in this many is read for the pulls on its pumps.
+const PULLS_EVERY: usize = 4;
 /// Height of the top of the stem whose auxin budget is read.
 const SHOOT_BUDGET: f32 = 30.0;
 /// How far under the summit a cell still counts as part of the tip for its pumps.

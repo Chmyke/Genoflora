@@ -113,11 +113,17 @@ Le reste de ce fichier est le journal des mesures : n'y chercher qu'une section 
   2026-12-03, une cellule ne répond à l'auxine qu'autant qu'elle entend la cytokinine, et le
   relais retient sa réponse : plus rien ne s'allume dans la racine ni au pied de la plantule. Mais
   la réponse reste de quelques cellules (0 à 9 près du sommet) : aucun organe ne sort encore. La
-  réserve de graine n'était pas la cause. Prochaine cause à traiter : la pointe ne retient pas son
-  auxine (dernière section du journal). Détail : deux dernières sections du journal.
+  réserve de graine n'était pas la cause. Nuit du 2026-12-03 : cinq règles neuves codées et
+  éteintes (`pin_plate`, `pin_half` restreint au dedans, `pin_heeds`, `wall_soft`, `skin_takes`).
+  Avec les pompes du dedans portées selon l'auxine répondue, le centre de la pointe devient quatre
+  fois plus riche que son flanc, mais la peau se vide dans le dedans, ses taches disparaissent et
+  une graine sur quatre perd sa pointe : rien n'est adopté. Prochaine cause à traiter : ce qui
+  garde les pompes de la peau dans le plan de la peau (dernière section du journal).
 - Piège d'outil : la sonde `report` se reconstruit à la main après un changement de référence
   (`cargo build --release -p geno_gpu --example report`), sinon elle mesure l'ancienne ; `check.ps1`
-  prend onze minutes.
+  prend treize minutes. Toute retouche d'un shader change les derniers bits même règle éteinte, et
+  une graine seule varie alors de 12000 à 14000 cellules au pas 20000 : ne comparer que sur quatre
+  graines.
 - Chantier suivant (avis de Mickaël, 2026-11-28 : ajouter des mécaniques plutôt que s'acharner
   sur les réglages) : les feuilles, c'est-à-dire la sortie du flanc par l'auxine de la peau.
   2026-12-02 (soir) : les taches sont nombreuses (6 à 18) mais d'une cellule chacune, à une dose
@@ -2441,3 +2447,119 @@ Suite, dans l'ordre que les sources donnent :
 2. Les pompes des voisines tournées vers la cellule qui répond (et non vers la plus riche) : des
    taches de plusieurs cellules.
 3. La bosse : la paroi qui ramollit sous la peau là où l'auxine est répondue.
+
+### Les pompes du dedans de la pointe, celles tournées vers qui répond, la bosse : cinq règles, aucune adoptée (2026-12-03, nuit)
+
+Mandat : les trois étapes de la section précédente, dans l'ordre, puis remesurer `bud_rate`.
+
+Sources lues en ligne cette nuit (résumé ou texte) :
+
+- Après une division, les pompes garnissent d'abord les deux faces de la paroi neuve, puis une
+  face les perd : la polarité d'une fille se refait, elle ne s'hérite pas entière
+  ([Men 2008](https://europepmc.org/article/MED/18223643), résumé ; mesuré sur PIN2, dans la
+  racine). L'article qui disait que toute pompe neuve arrive sans orientation (Dhonukshe 2008) est
+  rétracté : il n'appuie rien ici.
+- Les pompes des voisines se tournent vers les cellules où la réponse à l'auxine est forte, d'une
+  couche à l'autre aussi ; le signal proposé est l'auxine elle-même, la contrainte mécanique
+  restant une explication possible
+  ([Bhatia 2016](https://pmc.ncbi.nlm.nih.gov/articles/PMC5154752/), texte).
+- Non lus (pages bloquées) : Heisler 2005 et de Reuille 2006, sur les pompes de la peau au centre
+  de la pointe. Ce qui est dit plus bas de la peau du réel repose sur Reinhardt 2003 et Bainbridge
+  2008, déjà cités.
+
+Mesures neuves dans la sonde `report` : les trois attraits qui déplacent les pompes d'une cellule
+de la pointe (`checks::pulls_on` : vers la voisine riche, le long du flux, vers le bas), et l'auxine
+du tiers intérieur contre le tiers extérieur des couches, 4 sous le sommet. La comparaison au juge
+lit maintenant aussi la polarité des pompes, cellule par cellule (`Gap::pin`).
+
+Constat sur la référence : au dedans de la pointe, l'attrait vers la voisine riche vaut 0,30,
+celui du flux 0,14, la gravité 0,02. Les pompes n'y sont pas « tenues par rien » : elles suivent
+des écarts d'auxine entre voisines qui ne sont que du bruit (des cellules à 0,06 contre 0,4), et
+ne pointent nulle part en moyenne (vers le bas -0,16, vers le dehors 0,12).
+
+Cinq règles, nées dans le juge avec leurs tests, recopiées dans `step.wgsl` et `divide.wgsl`,
+comparées au juge sur les deux adaptateurs
+(`pumps_and_walls_follow_the_auxin_answer_like_on_the_judge`), toutes éteintes par défaut :
+
+- `pin_plate` : à la division, chaque fille porte cette part de ses pompes sur sa paroi neuve,
+  face à sa sœur (Men 2008). Un tiers est la part de cette paroi dans la surface d'une demi-sphère.
+- `pin_half`, changée : seules les cellules sous la peau portent leurs pompes à proportion de
+  l'auxine répondue ; la peau les porte toutes (Reinhardt 2003). Appliquée à toutes les cellules,
+  comme la veille, elle efface toutes les taches de la peau (0 pic contre 8 à 11).
+- `pin_heeds` : une cellule tourne ses pompes vers les voisines qui répondent à l'auxine, et non
+  vers les plus riches (Bhatia 2016) ; le relais retient cette réponse.
+- `wall_soft` : sous la peau, la paroi ramollit là où l'auxine est répondue, et la cellule grandit
+  plus vite pour la même poussée (Peaucelle 2011). La réponse est celle de `bud` (même seuil,
+  cytokinine entendue, relais).
+- `skin_takes` : la peau reprend l'auxine des parois ; ce qui fuit entre une cellule de peau et
+  une cellule du dedans s'équilibre avec la peau plus riche (Bainbridge 2008).
+
+Carte de 32768, pas 20000, quatre graines (1 à 3 droites, 1 couchée). Auxine en concentration.
+
+| Réglage | Cellules | Pointe | Auxine peau / dedans de la pointe | Centre / flanc | Pics sur la peau |
+|---|---|---|---|---|---|
+| référence | 14100 à 16400 | 1250 à 1330 | 0,21 à 0,39 / 0,14 à 0,17 | 0,06 à 0,20 / 0,20 à 0,42 | 7 à 19 |
+| `pin_plate=0.333` | 7200 à 14800 | 590 à 1210 | 0,30 à 0,35 / 0,15 à 0,27 | 0,11 à 0,31 / 0,19 à 0,34 | 7 à 12 |
+| + `pin_half=1` | 1900 à 18700 | 6, 575, 831, 1238 | 0,05 à 0,06 / 0,29 à 0,31 | 0,33 à 0,40 / 0,07 à 0,10 | 0 à 1 |
+| + `pin_heeds=1` (sans `pin_half`) | 2000 à 17900 | 38, 949, 1179, 1497 | 0,30 à 0,37 / 0,16 à 0,17 | 0,09 à 0,24 / 0,22 à 0,31 | 14 à 16 |
+| + `pin_half=1 pin_heeds=1` | 1300 à 21300 | 0, 935, 1291, 1832 | 0,06 / 0,29 à 0,33 | 0,36 à 0,39 / 0,09 à 0,10 | 0 à 1 |
+| + `skin_takes=2` (sans `pin_half`) | 4500 à 16600 | 18, 586, 820, 996 | 0,48 à 0,68 / 0,17 à 0,34 | 0,05 à 0,27 / 0,42 à 0,76 | 8 à 11 |
+| + `pin_half=1 skin_takes=2` | 2000 à 13400 | 292 à 908 | 0,06 à 0,07 / 0,29 à 0,31 | 0,35 à 0,37 / 0,08 à 0,12 | 0 à 3 |
+| + `pin_half=1 skin_takes=5` | 1500 à 13300 | 0, 0, 656, 774 | 0,06 / 0,29 à 0,30 | 0,35 à 0,37 / 0,08 à 0,10 | 0 à 1 |
+| tout (`pin_half=1 pin_heeds=1 skin_takes=2 wall_soft=2`, `bud_rate=0.01 bud_half=1`) | 7500 à 12100 | 520 à 600 | 0,06 à 0,07 / 0,26 à 0,28 | 0,31 à 0,40 / 0,08 à 0,12 | 0 à 1 |
+
+(« + » : par-dessus `pin_plate=0.333`. Les pointes perdues sont comptées, pas écartées.)
+
+`bud_rate` remesuré (`bud_rate=0.01 bud_half=1`), mêmes cartes, cellules allumées près du sommet /
+plus bas / dans le sol :
+
+| Réglage | Plante | Allumées |
+|---|---|---|
+| référence | 18300 à 23300, tige 94 à 101 × 29 à 35, 3 à 12 foyers | 0 à 5 / 12 à 27 / 0 à 4 |
+| + `wall_soft=2` | 12800 à 16100, tige 92 à 98 × 25 à 28, 2 à 8 foyers | 0 à 4 / 3 à 45 / 0 à 5 |
+| `pin_plate=0.333` | 7400 à 22000, tige 58 à 100 × 28 à 40, 4 à 20 foyers, une pointe perdue | 0 à 8 / 6 à 39 / 0 à 3 |
+| `pin_plate=0.333 pin_half=1` | 1400 à 16700, une pointe perdue | 0 / 0 à 5 / 0 à 1 |
+| tout (dernière ligne du tableau d'avant) | 7500 à 12100, tige 91 à 101 × 20 à 25, 1 foyer | 0 / 0 / 0 |
+
+Lecture :
+
+- Étape 1, le contrôle prévu est atteint, mais pas par l'orientation. La paroi neuve des filles
+  (`pin_plate`) baisse la polarité de la pointe de 0,92 à 0,82 seulement : les attraits la refont
+  en moins d'un cycle de division. Ce qui garde l'auxine au centre, c'est le nombre de pompes du
+  dedans (`pin_half`) : le centre passe de 0,06 à 0,20 contre un flanc à 0,20 à 0,42, à 0,33 à 0,40
+  contre 0,07 à 0,10. La tige et la racine gardent leur courant (racine 42 à 46 de profondeur).
+- Le prix : la peau se vide (0,06 contre 0,3). Ses pompes, toutes présentes, pointent vers ses
+  voisines les plus riches, qui sont maintenant celles du dedans (vers le dehors -0,3). Les taches
+  de la peau disparaissent, donc plus rien ne s'allume, et une graine sur quatre perd sa pointe.
+- La reprise par la peau (`skin_takes`) n'y change rien avec `pin_half` : une fuite de 0,02 par pas
+  ne rattrape pas des pompes à 0,3. Sans `pin_half` elle enrichit la peau (0,5 à 0,7) mais abîme
+  la racine (30 à 33 de profondeur) et perd une pointe.
+- Étape 2 (`pin_heeds`) : là où le relais est le même partout, la règle ne change rien (le poids
+  commun s'annule) ; elle n'agit qu'au bord de la pointe, où elle tourne les pompes vers le dehors.
+  Aucune tache de plusieurs cellules n'en sort, et une graine sur quatre perd sa pointe.
+- Étape 3 (`wall_soft`) : aucune bosse. Les cellules du dedans de la pointe tiennent 0,14 à 0,3
+  d'auxine en moyenne, loin du seuil de la réponse (1 ici) ; la paroi ne ramollit donc presque
+  nulle part. Ce que tient le dedans juste sous une tache n'a pas été mesuré à part.
+- `bud_rate` : comme avant, 0 à 8 cellules allumées près du sommet, 3 à 45 plus bas, aucun organe.
+- Ce que les mesures désignent, deux causes :
+  1. Le relais est à peu près le même dans toute la pointe (5 à 5,8 au centre, 3,2 à 4,7 au bord,
+     donc une réponse retenue à 0,26 à 0,29 contre 0,30 à 0,38) : la pointe du modèle est tout
+     entière une « zone centrale », sans flanc jeune où le relais serait bas. Dans le réel, le
+     flanc reste jeune sans relais (de mémoire, non relu cette nuit : les gènes qui tiennent tout
+     le méristème jeune, comme STM, ne sont pas ceux du centre, WUS). Le modèle n'a qu'un signal
+     pour les deux rôles.
+  2. Rien ne garde les pompes de la peau dans le plan de la peau : dès que le dedans est plus
+     riche, elle s'y vide. Dans le réel la peau est la couche riche en auxine et ses pompes vont
+     d'une cellule de peau à l'autre.
+
+**Non adopté** : la référence ne change pas. Les cinq règles restent éteintes, `pin_half` gardant
+son nouveau sens (dedans seulement). Le réglage « tout » est le seul à tenir quatre graines sur
+quatre avec un centre riche, et sa tige est plus fine (20 à 25), mais sans tache ni organe : à
+reprendre une fois la peau tenue.
+
+Suite proposée, dans l'ordre :
+
+1. Séparer « rester jeune » de « ne pas répondre à l'auxine » : un flanc jeune où le relais est
+   bas. À lire d'abord (STM, cytokinine du flanc), avant de coder.
+2. Les pompes de la peau tenues dans la peau : lire ce qui, dans le réel, les y garde.
+3. Reprendre alors `pin_half`, `pin_heeds`, `wall_soft` et `bud_rate`, déjà codés.

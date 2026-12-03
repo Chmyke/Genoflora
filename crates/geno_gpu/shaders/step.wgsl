@@ -116,11 +116,15 @@ fn step(@builtin(global_invocation_id) g: vec3<u32>) {
                     shared_o += theirs.b.yzw - felt_o;
                     let vj = q.w * q.w * q.w;
                     let level = 2.0 * vi * vj / (vi + vj);
-                    let gap = (t.h / vj - hi / vi) * level;
+                    var gap = (t.h / vj - hi / vi) * level;
+                    // The skin takes auxin up from the walls (mirrors interact).
+                    if (P.skin_takes > 0.0) {
+                        gap.x = (t.h.x / vj / (1.0 + P.skin_takes * theirs.a.y) - hi.x / vi / (1.0 + P.skin_takes * ski)) * level;
+                    }
                     spread += gap;
                     let qj = pin[t.id].xyz;
                     // A cell cannot send more than it holds (mirrors rules::interact).
-                    // It carries pumps as far as it holds auxin (mirrors rules::carries).
+                    // Under the skin it carries pumps as far as it answers auxin (mirrors rules::carries).
                     var carry_i = 1.0;
                     var carry_j = 1.0;
                     if (P.pin_half > 0.0) {
@@ -129,15 +133,19 @@ fn step(@builtin(global_invocation_id) g: vec3<u32>) {
                         let wj = t.h.w / vj;
                         let ai = max(hi.x / vi, 0.0) * (1.0 - P.relay_dulls * wi / (P.relay_half + wi));
                         let aj = max(t.h.x / vj, 0.0) * (1.0 - P.relay_dulls * wj / (P.relay_half + wj));
-                        carry_i = ai / (P.pin_half + ai);
-                        carry_j = aj / (P.pin_half + aj);
+                        // The skin carries them all (mirrors rules::carries).
+                        carry_i = ski + (1.0 - ski) * ai / (P.pin_half + ai);
+                        carry_j = theirs.a.y + (1.0 - theirs.a.y) * aj / (P.pin_half + aj);
                     }
                     let faced = max(-dot(qi, u), 0.0) * carry_i;
                     let moved = t.h.x * max(dot(qj, u), 0.0) * carry_j / max(P.polar * sq.c.w, 1.0)
                         - hi.x * faced / max(P.polar * si.c.w, 1.0);
                     facing += faced;
                     pumped += moved;
-                    let cj = t.h.x / vj;
+                    // Toward the neighbours that answer auxin, as far as the cell heeds that
+                    // (mirrors interact).
+                    let wn = t.h.w / vj;
+                    let cj = t.h.x / vj * (1.0 - P.pin_heeds + P.pin_heeds * (1.0 - P.relay_dulls * wn / (P.relay_half + wn)));
                     richer -= cj * u;
                     richness += cj;
                     let sent = P.diffusion * gap.x + P.polar * moved;
@@ -188,7 +196,11 @@ fn step(@builtin(global_invocation_id) g: vec3<u32>) {
     let held = max(1.0 - P.soil_grip * soil * exposed / max(sqrt(dot(disp, disp)), 1e-12), 0.0);
     let free = max(1.0 - P.squeeze_hold * squeeze / pi.w, 0.0);
     let slowed = free / (1.0 + P.soil_hardness * soil * exposed);
-    let even = max(min(pi.w + P.growth * min(drive, 1.0) * slowed, P.r_div), pi.w);
+    // Walls under the skin soften where auxin is answered (mirrors finish).
+    let peak = pow(max(ca, 0.0), P.bud_steep);
+    let switched = peak / (pow(P.bud_half, P.bud_steep) + peak);
+    let soft = 1.0 + P.wall_soft * (1.0 - ski) * switched * hears * answering;
+    let even = max(min(pi.w + P.growth * min(drive, 1.0) * slowed * soft, P.r_div), pi.w);
     let old = sh_dir(si);
     let turn = P.align * dot(old, flux);
     // Away from the way the cell feels stretched the most, and within the skin as far as the cell
@@ -205,7 +217,7 @@ fn step(@builtin(global_invocation_id) g: vec3<u32>) {
     if (len_a > 1e-6) { a = a1 / len_a; }
     let room = max(1.0 - si.c.y / (P.r_div * P.max_half_length), 0.0);
     // Light holds the lengthening back (mirrors finish).
-    let eps = P.elong * (ca / (P.e_half + ca)) * (P.e_block / (P.e_block + ca)) * room * slowed * (1.0 + P.dark_stretch * (1.0 - lit));
+    let eps = P.elong * (ca / (P.e_half + ca)) * (P.e_block / (P.e_block + ca)) * room * slowed * (1.0 + P.dark_stretch * (1.0 - lit)) * soft;
     var grown = with_dir(grow_along(grow_even(si, even / pi.w), a, eps), a);
     grown.c.w = facing;
     shape_out[i] = grown;
@@ -234,8 +246,6 @@ fn step(@builtin(global_invocation_id) g: vec3<u32>) {
     // Youth: toward what the auxin calls for (mirrors finish).
     let calls = min(ca / (P.youth_half + ca) + told + fed + mine.c.y, 1.0);
     // A young skin cell switches on a new organ where its auxin peaks (mirrors finish).
-    let peak = pow(max(ca, 0.0), P.bud_steep);
-    let switched = peak / (pow(P.bud_half, P.bud_steep) + peak);
     // Only as far as the cell hears cytokinin, and held down by the relay (see `rules::finish`).
     let bud = mine.c.y + P.bud_rate * (ski * mine.a.x * switched * hears * answering - mine.c.y);
     // Skin: an identity taken on where part of the walls faces no cell (mirrors finish).

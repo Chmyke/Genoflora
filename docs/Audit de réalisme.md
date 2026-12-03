@@ -106,6 +106,18 @@ de mémoire. État du code : avant l'allumage de `young_production` (éteint par
   auxine, donc la pointe reste vide (0,1 à 0,7) ; dans le réel le dedans de la pointe n'est pas
   orienté.
 
+- 2026-12-03 (nuit), pointe de tige, suite : codées et éteintes, cinq règles tirées du réel. Les
+  filles portent une part de leurs pompes sur leur paroi neuve (`pin_plate`,
+  [Men 2008](https://europepmc.org/article/MED/18223643)) ; seul le dedans porte ses pompes selon
+  l'auxine répondue, la peau les porte toutes (`pin_half`, Reinhardt 2003) ; les pompes se tournent
+  vers les voisines qui répondent (`pin_heeds`, Bhatia 2016) ; la paroi ramollit sous la peau
+  (`wall_soft`, Peaucelle 2011) ; la peau reprend l'auxine des parois (`skin_takes`, Bainbridge
+  2008). Mesuré sur quatre graines : le centre de la pointe devient quatre fois plus riche que son
+  flanc, comme dans le réel, mais la peau se vide dans le dedans, à l'inverse du réel, et une
+  graine sur quatre perd sa pointe. Rien d'adopté. Contraires au réel, restants : un seul signal
+  (le relais) tient la pointe jeune et retient sa réponse à l'auxine, donc la pointe n'a pas de
+  flanc jeune qui réponde ; rien ne garde les pompes de la peau dans la peau.
+
 ## Les cinq à corriger d'abord (par effet probable sur la plante)
 
 1. La gravité sentie partout : elle crée tout l'axe tige-racine, alors que le réel s'appuie sur une
