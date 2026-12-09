@@ -274,7 +274,10 @@ fn stretching_cells_match_the_judge_cell_by_cell_on_a_short_run() -> Result<(), 
             .snapshot()?
             .shapes()
             .iter()
-            .filter(|s| geno_sim::checks::length_over_width(s) > 1.05)
+            // 1.01: a freshly divided cell used to be a flat half of its mother and counted as
+            // stretched; since the plate mitosis (2026-12-09) only lengthening counts, and 22 steps
+            // on the card lengthen a cell by a few hundredths.
+            .filter(|s| geno_sim::checks::length_over_width(s) > 1.01)
             .count();
         assert!(stretched > 20, "{adapter:?} only {stretched} stretched cells");
         Ok(())
@@ -615,6 +618,26 @@ fn skin_cells_switch_on_a_new_organ_like_on_the_judge() -> Result<(), EngineErro
             (0..cells.count).filter(|&i| cells.bud[i] < 0.03).count(),
         );
         assert!(on > 20 && not > 20, "{adapter:?} {on} switched on, {not} not");
+        Ok(())
+    })
+}
+
+#[test]
+fn matches_the_judge_through_a_plate_and_a_cut() -> Result<(), EngineError> {
+    on_each_adapter(|adapter| {
+        // A few cells, ready at once: they engage, their plates cross them, they are cut, and the
+        // daughters' flat faces meet.
+        let p = Params::default();
+        let mut start = lattice(4, 64, &p);
+        for i in 0..start.count {
+            start.pr[i][3] = p.r_div;
+            start.shape[i] = geno_sim::shape::sphere(p.r_div, [0.0, 0.0, 1.0]);
+        }
+        let mut gpu = GpuSim::new(&p, &start, adapter)?;
+        let gap = gap_to_judge(&mut gpu, &p, &start, 60)?;
+        assert!(gap.counts.0 > 4, "{adapter:?} no cut in 60 steps: {gap:?}");
+        assert_eq!(gap.counts.0, gap.counts.1, "{adapter:?} {gap:?}");
+        assert!(gap.position <= 1e-3 && gap.mass <= 1e-4, "{adapter:?} {gap:?}");
         Ok(())
     })
 }

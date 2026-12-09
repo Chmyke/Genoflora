@@ -19,6 +19,25 @@
 @group(0) @binding(14) var<storage, read> life: array<Life>;
 @group(0) @binding(15) var<storage, read_write> life_out: array<Life>;
 
+// The gap from face fk of cell (pi) to the face of neighbour (sq at q) that answers it, nearest
+// first; y is 1 when one does (mirrors rules::meet_faces).
+fn meet(fk: vec4<f32>, sq: Shape, pi: vec4<f32>, q: vec4<f32>, d2: f32, dv: vec3<f32>) -> vec2<f32> {
+    var best = vec2<f32>(0.0);
+    if (fk.w >= FREE_FACE) { return best; }
+    let ahead = dot(-dv, fk.xyz);
+    let aside = d2 - ahead * ahead;
+    let wide = pi.w + q.w;
+    if (aside > wide * wide) { return best; }
+    for (var l = 0u; l < 2u; l++) {
+        let fl = face_n(sq, l);
+        if (fl.w >= FREE_FACE || dot(fk.xyz, fl.xyz) >= -0.99) { continue; }
+        let gap = (dot(fk.xyz, q.xyz) - fl.w) - (dot(fk.xyz, pi.xyz) + fk.w);
+        if (abs(gap) > 0.25 * pi.w) { continue; }
+        if (best.y == 0.0 || abs(gap) < abs(best.x)) { best = vec2<f32>(gap, 1.0); }
+    }
+    return best;
+}
+
 @compute @workgroup_size(256)
 fn step(@builtin(global_invocation_id) g: vec3<u32>) {
     let i = g.x;
@@ -56,6 +75,13 @@ fn step(@builtin(global_invocation_id) g: vec3<u32>) {
     // Outer walls stretched beyond what they hold (mirrors Gathered::overstretch).
     var overstretch = 0.0;
     var overstretched = 0.0;
+    // Gap to the face of a neighbour that answers each flat face of the cell (mirrors
+    // Gathered::face_gap and face_met).
+    var gap0 = 0.0;
+    var met0 = 0.0;
+    var gap1 = 0.0;
+    var met1 = 0.0;
+    let cut_i = is_cut(si);
     // PERF: the furthest any two cells hold each other, tested before the skin of the neighbour
     // is looked up.
     let widest = P.reach * (1.0 + P.skin_reach);
@@ -71,7 +97,7 @@ fn step(@builtin(global_invocation_id) g: vec3<u32>) {
                     let sq = sshape[k];
                     let dv = pi.xyz - q.xyz;
                     let d2 = dot(dv, dv);
-                    let halves = si.c.y + sq.c.y;
+                    let halves = bound(si) + bound(sq);
                     if (d2 >= widest * widest * halves * halves || d2 <= 1e-12) { continue; }
                     // Two skin cells hold each other from further (mirrors interact).
                     let theirs = life[t.id];
@@ -81,8 +107,16 @@ fn step(@builtin(global_invocation_id) g: vec3<u32>) {
                     if (d2 >= far * far) { continue; }
                     let d = sqrt(d2);
                     let u = dv / d;
-                    let ext_i = extent(si, u);
-                    let ext_j = extent(sq, u);
+                    // The walls that answer each other (mirrors rules::meet_faces).
+                    if (cut_i && is_cut(sq)) {
+                        let m0 = meet(si.f, sq, pi, q, d2, dv);
+                        if (m0.y > 0.0 && (met0 == 0.0 || abs(m0.x) < abs(gap0))) { gap0 = m0.x; met0 = 1.0; }
+                        let m1 = meet(si.g, sq, pi, q, d2, dv);
+                        if (m1.y > 0.0 && (met1 == 0.0 || abs(m1.x) < abs(gap1))) { gap1 = m1.x; met1 = 1.0; }
+                    }
+                    // Each cell reaches toward the other (mirrors interact).
+                    let ext_i = reach(si, -u);
+                    let ext_j = reach(sq, u);
                     let rs = ext_i + ext_j;
                     let held_to = hold_reach * rs;
                     if (d >= held_to) { continue; }
@@ -215,13 +249,34 @@ fn step(@builtin(global_invocation_id) g: vec3<u32>) {
     let len_a = sqrt(dot(a1, a1));
     var a = old;
     if (len_a > 1e-6) { a = a1 / len_a; }
-    let room = max(1.0 - si.c.y / (P.r_div * P.max_half_length), 0.0);
+    let room = max(1.0 - longest(si) / (P.r_div * P.max_half_length), 0.0);
     // Light holds the lengthening back (mirrors finish).
     let eps = P.elong * (ca / (P.e_half + ca)) * (P.e_block / (P.e_block + ca)) * room * slowed * (1.0 + P.dark_stretch * (1.0 - lit)) * soft;
     var grown = with_dir(grow_along(grow_even(si, even / pi.w), a, eps), a);
     grown.c.w = facing;
+    let r = even * pow(1.0 + eps, 1.0 / 3.0);
+    var at = pi.xyz + held * disp;
+    // Flat faces: pressed ones meet halfway, free ones round off; the volume is kept, and a cell
+    // left with no face is centred on its ellipsoid again (mirrors rules::settle_faces).
+    if (is_cut(grown)) {
+                // A wall never passes the position of its cell; pressed or not, the cell rounds off behind
+        // its face (mirrors rules::settle_faces).
+        if (grown.f.w < FREE_FACE) {
+            if (met0 > 0.0) { grown.f.w = max(grown.f.w + 0.5 * gap0, 0.05 * r); }
+            grown = round_off(grown, 0u, P.face_relax);
+        }
+        if (grown.g.w < FREE_FACE) {
+            if (met1 > 0.0) { grown.g.w = max(grown.g.w + 0.5 * gap1, 0.05 * r); }
+            grown = round_off(grown, 1u, P.face_relax);
+        }
+        grown = conserve(grown, 4.0 / 3.0 * PI * r * r * r);
+        if (!is_cut(grown)) {
+            at += grown.d.xyz;
+            grown.d = vec4<f32>(0.0, 0.0, 0.0, grown.d.w);
+        }
+    }
     shape_out[i] = grown;
-    pos_out[i] = vec4<f32>(pi.xyz + held * disp, even * pow(1.0 + eps, 1.0 / 3.0));
+    pos_out[i] = vec4<f32>(at, r);
     // Pumps: toward richer neighbours, along the flow, down (mirrors rules::polarise).
     let follow = ca / (P.pin_switch + ca);
     let uphill = (1.0 - follow) / max(richness, 1e-12);

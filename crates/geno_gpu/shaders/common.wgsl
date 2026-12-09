@@ -21,6 +21,7 @@ struct Params {
     stress_spread: f32, skin_firm: f32, skin_yield: f32, bud_rate: f32,
     bud_half: f32, bud_steep: f32, pin_half: f32, relay_dulls: f32,
     pin_plate: f32, pin_heeds: f32, wall_soft: f32, skin_takes: f32,
+    plate_speed: f32, face_relax: f32, pad_p0: f32, pad_p1: f32,
 }
 struct State { count: u32, epoch: u32, pad0: u32, pad1: u32 }
 // h = hormone amounts (auxin, cytokinin, restraint signal, relay). 32 bytes with its padding.
@@ -33,10 +34,11 @@ struct Tagged { h: vec4<f32>, id: u32 }
 // how far it has switched on a new organ, -, -). Mirrors Cell::felt, Cell::slack and Cell::bud.
 struct Life { a: vec4<f32>, b: vec4<f32>, c: vec4<f32> }
 
-// Cell shape, mirrors geno_sim::shape (same 48 bytes): the ellipsoid x^T N x = 1 and the growth
+// Cell shape, mirrors geno_sim::shape (same 112 bytes): the ellipsoid x^T N x = 1 and the growth
 // direction. a = (n00, n11, n22, n01), b = (n02, n12, dir x, dir y), c = (dir z, half-length, seed
-// reserve, -).
-struct Shape { a: vec4<f32>, b: vec4<f32>, c: vec4<f32> }
+// reserve, outflow), d = (centre xyz, plate radius), e = (plate normal, -), f and g = the two flat
+// faces (outward normal, offset from the cell position).
+struct Shape { a: vec4<f32>, b: vec4<f32>, c: vec4<f32>, d: vec4<f32>, e: vec4<f32>, f: vec4<f32>, g: vec4<f32> }
 
 fn sh_dir(s: Shape) -> vec3<f32> {
     return vec3<f32>(s.b.z, s.b.w, s.c.x);
@@ -174,4 +176,203 @@ fn cell_coord(p: vec3<f32>) -> vec3<u32> {
 
 fn cell_index(c: vec3<u32>) -> u32 {
     return c.x + P.g1 * (c.y + P.g1 * c.z);
+}
+
+// ---- Cut cells (mirrors geno_sim::cut): the ellipsoid, centred at d.xyz from the cell position,
+// minus what lies beyond the flat faces f and g. A whole cell gives exactly what `extent` gives.
+
+const FREE_FACE: f32 = 0.5e30;
+
+fn face_n(s: Shape, k: u32) -> vec4<f32> {
+    if (k == 0u) { return s.f; }
+    return s.g;
+}
+
+fn has_face(s: Shape, k: u32) -> bool {
+    return face_n(s, k).w < FREE_FACE;
+}
+
+fn is_cut(s: Shape) -> bool {
+    return has_face(s, 0u) || has_face(s, 1u);
+}
+
+fn is_whole(s: Shape) -> bool {
+    return !is_cut(s) && all(s.d.xyz == vec3<f32>(0.0));
+}
+
+fn times_n(s: Shape, v: vec3<f32>) -> vec3<f32> {
+    return vec3<f32>(
+        s.a.x * v.x + s.a.w * v.y + s.b.x * v.z,
+        s.a.w * v.x + s.a.y * v.y + s.b.y * v.z,
+        s.b.x * v.x + s.b.y * v.y + s.a.z * v.z);
+}
+
+fn reach_round(s: Shape, u: vec3<f32>) -> f32 {
+    let c = s.d.xyz;
+    if (all(c == vec3<f32>(0.0))) { return extent(s, u); }
+    let nc = times_n(s, c);
+    let a = dot(u, times_n(s, u));
+    let b = dot(u, nc);
+    let cc = dot(c, nc) - 1.0;
+    return max((b + sqrt(max(b * b - a * cc, 0.0))) / a, 0.0);
+}
+
+fn reach(s: Shape, u: vec3<f32>) -> f32 {
+    if (is_whole(s)) { return extent(s, u); }
+    var t = reach_round(s, u);
+    for (var k = 0u; k < 2u; k++) {
+        let f = face_n(s, k);
+        if (f.w < FREE_FACE) {
+            let along = dot(u, f.xyz);
+            if (along > 1e-6) { t = min(t, max(f.w / along, 0.0)); }
+        }
+    }
+    return t;
+}
+
+fn bound(s: Shape) -> f32 {
+    return sqrt(dot(s.d.xyz, s.d.xyz)) + s.c.y;
+}
+
+fn ball_cap(h: f32) -> f32 {
+    return (1.0 - h) * (1.0 - h) * (2.0 + h) / 4.0;
+}
+
+const PI: f32 = 3.14159265;
+
+fn slice_area(t: f32, h2: f32, cosv: f32, sinv: f32) -> f32 {
+    let rho2 = max(1.0 - t * t, 0.0);
+    let disc = PI * rho2;
+    if (sinv < 1e-4) {
+        if (cosv * t > h2) { return disc; }
+        return 0.0;
+    }
+    let rho = sqrt(rho2);
+    let s0 = (h2 - cosv * t) / sinv;
+    if (s0 >= rho) { return 0.0; }
+    if (s0 <= -rho) { return disc; }
+    return rho2 * acos(s0 / rho) - s0 * sqrt(max(rho2 - s0 * s0, 0.0));
+}
+
+// Share of the unit ball beyond both planes (mirrors cut::beyond_both, 32 Simpson slices).
+fn beyond_both(h1: f32, h2: f32, cosv: f32) -> f32 {
+    let sinv = sqrt(max(1.0 - cosv * cosv, 0.0));
+    let step = (1.0 - h1) / 32.0;
+    var sum = slice_area(h1, h2, cosv, sinv) + slice_area(1.0, h2, cosv, sinv);
+    for (var i = 1u; i < 32u; i++) {
+        var weight = 2.0;
+        if (i % 2u == 1u) { weight = 4.0; }
+        sum += weight * slice_area(h1 + step * f32(i), h2, cosv, sinv);
+    }
+    return (sum * step / 3.0) / (4.0 / 3.0 * PI);
+}
+
+// Plane of a face mapped onto the unit ball: its distance from the centre (mirrors cut::on_ball).
+fn ball_h(s: Shape, f: vec4<f32>, det: f32) -> f32 {
+    let nn = max(dot(f.xyz, stretched(s, f.xyz)), 1e-30);
+    return clamp((f.w - dot(f.xyz, s.d.xyz)) * sqrt(det / nn), -1.0, 1.0);
+}
+
+// Share of the ellipsoid the faces leave to the cell (mirrors cut::kept).
+fn kept(s: Shape) -> f32 {
+    let det = sh_det(s);
+    var share = 1.0;
+    let one = has_face(s, 0u);
+    let two = has_face(s, 1u);
+    if (one) { share -= ball_cap(ball_h(s, s.f, det)); }
+    if (two) { share -= ball_cap(ball_h(s, s.g, det)); }
+    if (one && two) {
+        let a1 = stretched(s, s.f.xyz);
+        let nn1 = max(dot(s.f.xyz, a1), 1e-30);
+        let nn2 = max(dot(s.g.xyz, stretched(s, s.g.xyz)), 1e-30);
+        let cosv = clamp(dot(s.g.xyz, a1) / sqrt(nn1 * nn2), -1.0, 1.0);
+        share += beyond_both(ball_h(s, s.f, det), ball_h(s, s.g, det), cosv);
+    }
+    return max(share, 0.0);
+}
+
+fn radius_round(s: Shape) -> f32 {
+    return pow(sh_det(s), -1.0 / 6.0);
+}
+
+fn radius_cut(s: Shape) -> f32 {
+    if (!is_cut(s)) { return radius_round(s); }
+    return radius_round(s) * pow(kept(s), 1.0 / 3.0);
+}
+
+fn volume_cut(s: Shape) -> f32 {
+    let r = radius_cut(s);
+    return 4.0 / 3.0 * PI * r * r * r;
+}
+
+fn cube_dir(k: u32) -> vec3<f32> {
+    // The 26 directions of a cube, in the order of cut::DIRS (skipping the centre).
+    var n = k;
+    if (n >= 13u) { n += 1u; }
+    let v = vec3<f32>(f32(n / 9u), f32((n / 3u) % 3u), f32(n % 3u)) - vec3<f32>(1.0);
+    return v / sqrt(dot(v, v));
+}
+
+fn longest(s: Shape) -> f32 {
+    if (is_whole(s)) { return s.c.y; }
+    // Half the longest span through the cell position (mirrors cut::longest).
+    var far = 0.0;
+    for (var k = 0u; k < 13u; k++) { far = max(far, 0.5 * (reach(s, cube_dir(k)) + reach(s, cube_dir(25u - k)))); }
+    return far;
+}
+
+fn long_axis(s: Shape, x: vec3<f32>) -> vec3<f32> {
+    if (is_whole(s)) { return stretched(s, x); }
+    var out = vec3<f32>(0.0);
+    for (var k = 0u; k < 26u; k++) {
+        let u = cube_dir(k);
+        let r = reach(s, u);
+        out += (r * r * r * r * r * dot(u, x)) * u;
+    }
+    return out;
+}
+
+fn rim(s: Shape, d: vec3<f32>) -> f32 {
+    var a = vec3<f32>(0.0, 1.0, 0.0);
+    if (abs(d.x) < 0.9) { a = vec3<f32>(1.0, 0.0, 0.0); }
+    let e = cross(d, a);
+    let e1 = e / max(sqrt(dot(e, e)), 1e-12);
+    let e2 = cross(d, e1);
+    let h = 0.70710678;
+    var far = 0.0;
+    let cs = array<vec2<f32>, 8>(vec2<f32>(1.0, 0.0), vec2<f32>(h, h), vec2<f32>(0.0, 1.0), vec2<f32>(-h, h),
+        vec2<f32>(-1.0, 0.0), vec2<f32>(-h, -h), vec2<f32>(0.0, -1.0), vec2<f32>(h, -h));
+    for (var k = 0u; k < 8u; k++) { far = max(far, reach(s, cs[k].x * e1 + cs[k].y * e2)); }
+    return far;
+}
+
+// Scales the cell about its position back to `target` volume, faces included (mirrors
+// cut::conserve).
+fn conserve(s: Shape, goal: f32) -> Shape {
+    let f = pow(goal / max(volume_cut(s), 1e-30), 1.0 / 3.0);
+    let q = 1.0 / (f * f);
+    var out = s;
+    out.a = out.a * q;
+    out.b = vec4<f32>(out.b.x * q, out.b.y * q, out.b.z, out.b.w);
+    out.c.y = out.c.y * f;
+    out.d = vec4<f32>(out.d.xyz * f, out.d.w);
+    if (has_face(s, 0u)) { out.f.w = out.f.w * f; }
+    if (has_face(s, 1u)) { out.g.w = out.g.w * f; }
+    return out;
+}
+
+// Face k pressed by nothing: the ellipsoid flattens along the face normal from its far end and
+// draws back; the face is gone once the ellipsoid no longer reaches it (mirrors cut::round_off).
+fn round_off(s: Shape, k: u32, rate: f32) -> Shape {
+    let alpha = clamp(rate, 0.0, 0.5);
+    let f = face_n(s, k);
+    if (f.w >= FREE_FACE) { return s; }
+    let h = sqrt(max(dot(f.xyz, stretched(s, f.xyz)) / sh_det(s), 0.0));
+    var out = grow_along(s, f.xyz, -alpha);
+    out.d = vec4<f32>(out.d.xyz - alpha * h * f.xyz, out.d.w);
+    let near = dot(f.xyz, out.d.xyz) + (1.0 - alpha) * h;
+    if (near <= f.w) {
+        if (k == 0u) { out.f.w = 1.0e30; } else { out.g.w = 1.0e30; }
+    }
+    return out;
 }

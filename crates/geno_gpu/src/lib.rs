@@ -16,6 +16,8 @@ const COMMON: &str = include_str!("../shaders/common.wgsl");
 const STORAGE_BUFFERS: u32 = 15;
 /// Queued steps are handed to the GPU in batches of this size, so the command list stays short.
 const SUBMIT_EVERY: u32 = 16;
+/// Bytes of one cell shape (`geno_sim::shape::Shape`).
+const SHAPE_BYTES: usize = std::mem::size_of::<geno_sim::shape::Shape>();
 /// Longest wait for the GPU before giving up: a stuck device must fail loudly, never hang.
 const GPU_PATIENCE: std::time::Duration = std::time::Duration::from_secs(120);
 
@@ -83,8 +85,8 @@ pub struct GpuSim {
     scan_div: Scan,
 }
 
-/// Size of the uniform block: 84 four-byte fields.
-const PARAMS_BYTES: usize = 336;
+/// Size of the uniform block: 88 four-byte fields.
+const PARAMS_BYTES: usize = 352;
 /// Numbers kept side by side for one cell: its youth, how far it is skin, the stress it feels,
 /// how far its outer wall has yielded, how far it has switched on a new organ, two unused (`Life` in `shaders/common.wgsl`).
 const LIFE_FLOATS: usize = 12;
@@ -194,6 +196,10 @@ fn params_bytes(p: &Params, grid: &Grid, capacity: usize) -> Vec<u8> {
         f(p.pin_heeds),
         f(p.wall_soft),
         f(p.skin_takes),
+        f(p.plate_speed),
+        f(p.face_relax),
+        f(0.0),
+        f(0.0),
     ]
     .concat()
 }
@@ -255,8 +261,8 @@ impl GpuSim {
             buffer("h1", capacity * HORMONE_BYTES, data),
         ];
         let shape = [
-            buffer("shape0", capacity * 48, data),
-            buffer("shape1", capacity * 48, data),
+            buffer("shape0", capacity * SHAPE_BYTES, data),
+            buffer("shape1", capacity * SHAPE_BYTES, data),
         ];
         let pin = [
             buffer("pin0", capacity * 16, data),
@@ -272,13 +278,13 @@ impl GpuSim {
         let stage = U::MAP_READ | U::COPY_DST;
         let stage_pos = buffer("stage pos", capacity * 16, stage);
         let stage_hh = buffer("stage h", capacity * HORMONE_BYTES, stage);
-        let stage_shape = buffer("stage shape", capacity * 48, stage);
+        let stage_shape = buffer("stage shape", capacity * SHAPE_BYTES, stage);
         let stage_pin = buffer("stage pin", capacity * 16, stage);
         let stage_youth = buffer("stage youth", capacity * YOUTH_BYTES, stage);
         let stage_state = buffer("stage state", 16, stage);
         let sidx = buffer("sorted idx", capacity * 4, U::STORAGE);
         let spos = buffer("sorted pos", capacity * 16, U::STORAGE);
-        let sshape = buffer("sorted shape", capacity * 48, U::STORAGE);
+        let sshape = buffer("sorted shape", capacity * SHAPE_BYTES, U::STORAGE);
         let shid = buffer("sorted h+id", capacity * 32, U::STORAGE);
         // Grid scan: one extra entry so `offsets[cell + 1]` exists for the last cell.
         let n0 = round_up(grid_cells + 1, 256);
@@ -614,7 +620,7 @@ impl GpuSim {
         let count = count.min(self.capacity);
         let pr = self.read(&self.pos[self.cur], &self.stage_pos, count * 16)?;
         let h = self.read(&self.hh[self.cur], &self.stage_hh, count * HORMONE_BYTES)?;
-        let shape = self.read(&self.shape[self.cur], &self.stage_shape, count * 48)?;
+        let shape = self.read(&self.shape[self.cur], &self.stage_shape, count * SHAPE_BYTES)?;
         let pin = self.read(&self.pin[self.cur], &self.stage_pin, count * 16)?;
         let youth = self.read(&self.youth[self.cur], &self.stage_youth, count * YOUTH_BYTES)?;
         let mut cells = Cells::empty(self.capacity);
