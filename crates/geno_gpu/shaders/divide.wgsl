@@ -119,12 +119,6 @@ fn apply(@builtin(global_invocation_id) g: vec3<u32>) {
     hh[i] = h;
     hh[j] = h;
     pin[j] = pin[i];
-    // The new wall carries pumps on both its faces at first (mirrors rules::divide).
-    if (P.pin_plate > 0.0) {
-        let q = pin[i];
-        pin[i] = vec4<f32>((1.0 - P.pin_plate) * q.xyz + P.pin_plate * d, q.w);
-        pin[j] = vec4<f32>((1.0 - P.pin_plate) * q.xyz - P.pin_plate * d, q.w);
-    }
     life[j] = life[i];
 }
 

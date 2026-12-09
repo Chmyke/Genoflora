@@ -72,9 +72,6 @@ fn step(@builtin(global_invocation_id) g: vec3<u32>) {
     let felt_o = mine.b.yzw;
     var shared_d = vec3<f32>(0.0);
     var shared_o = vec3<f32>(0.0);
-    // Outer walls stretched beyond what they hold (mirrors Gathered::overstretch).
-    var overstretch = 0.0;
-    var overstretched = 0.0;
     // Gap to the face of a neighbour that answers each flat face of the cell (mirrors
     // Gathered::face_gap and face_met).
     var gap0 = 0.0;
@@ -82,9 +79,6 @@ fn step(@builtin(global_invocation_id) g: vec3<u32>) {
     var gap1 = 0.0;
     var met1 = 0.0;
     let cut_i = is_cut(si);
-    // PERF: the furthest any two cells hold each other, tested before the skin of the neighbour
-    // is looked up.
-    let widest = P.reach * (1.0 + P.skin_reach);
     for (var z = max(c.z - 1, 0); z <= min(c.z + 1, top); z++) {
         for (var y = max(c.y - 1, 0); y <= min(c.y + 1, top); y++) {
             for (var x = max(c.x - 1, 0); x <= min(c.x + 1, top); x++) {
@@ -97,14 +91,8 @@ fn step(@builtin(global_invocation_id) g: vec3<u32>) {
                     let sq = sshape[k];
                     let dv = pi.xyz - q.xyz;
                     let d2 = dot(dv, dv);
-                    let halves = bound(si) + bound(sq);
-                    if (d2 >= widest * widest * halves * halves || d2 <= 1e-12) { continue; }
-                    // Two skin cells hold each other from further (mirrors interact).
-                    let theirs = life[t.id];
-                    let both_skin = ski * theirs.a.y;
-                    let hold_reach = P.reach * (1.0 + P.skin_reach * both_skin);
-                    let far = hold_reach * halves;
-                    if (d2 >= far * far) { continue; }
+                    let far = P.reach * (bound(si) + bound(sq));
+                    if (d2 >= far * far || d2 <= 1e-12) { continue; }
                     let d = sqrt(d2);
                     let u = dv / d;
                     // The walls that answer each other (mirrors rules::meet_faces).
@@ -118,30 +106,18 @@ fn step(@builtin(global_invocation_id) g: vec3<u32>) {
                     let ext_i = reach(si, -u);
                     let ext_j = reach(sq, u);
                     let rs = ext_i + ext_j;
-                    let held_to = hold_reach * rs;
-                    if (d >= held_to) { continue; }
-                    let s = rs - d;
                     let near = P.reach * rs;
-                    var sticking = 0.0;
-                    if (d < near) { sticking = min(-s, near - d); }
-                    // The outer wall pulls only once stretched beyond its rest length, and gives
-                    // way beyond what it holds (mirrors interact).
-                    let stretch = -s - (mine.c.x * ext_i + theirs.c.x * ext_j);
-                    let wall = P.skin_hold * both_skin * min(max(stretch, 0.0), held_to - d);
+                    if (d >= near) { continue; }
+                    let s = rs - d;
+                    let sticking = min(-s, near - d);
                     var f = P.mob_rep * s;
-                    if (s <= 0.0) { f = -P.mob_adh * (sticking + wall); }
-                    let excess = stretch / rs - P.skin_firm;
-                    if (excess > 0.0) {
-                        overstretch += both_skin * excess;
-                        overstretched += both_skin;
-                    }
+                    if (s <= 0.0) { f = -P.mob_adh * sticking; }
                     let coef = f / d;
                     disp += coef * dv;
                     let push = coef * d;
                     press_d += push * u * u;
                     press_o += push * vec3<f32>(u.x * u.y, u.x * u.z, u.y * u.z);
-                    // Beyond the reach of a neighbour, two skin cells only hold each other.
-                    if (d >= P.reach * rs) { continue; }
+                    let theirs = life[t.id];
                     around += u;
                     neighbours += 1.0;
                     cover += max(dot(u, vec3<f32>(P.gx, P.gy, P.gz)), 0.0);
@@ -176,10 +152,7 @@ fn step(@builtin(global_invocation_id) g: vec3<u32>) {
                         - hi.x * faced / max(P.polar * si.c.w, 1.0);
                     facing += faced;
                     pumped += moved;
-                    // Toward the neighbours that answer auxin, as far as the cell heeds that
-                    // (mirrors interact).
-                    let wn = t.h.w / vj;
-                    let cj = t.h.x / vj * (1.0 - P.pin_heeds + P.pin_heeds * (1.0 - P.relay_dulls * wn / (P.relay_half + wn)));
+                    let cj = t.h.x / vj;
                     richer -= cj * u;
                     richness += cj;
                     let sent = P.diffusion * gap.x + P.polar * moved;
@@ -194,7 +167,7 @@ fn step(@builtin(global_invocation_id) g: vec3<u32>) {
     let dose = hi.x / vi;
     let burnt = P.burn * hi.x * dose / (P.burn_half + dose);
     let auxin = hi.x + P.diffusion * spread.x + P.polar * pumped + made - P.decay * hi.x - burnt;
-    let cytokinin = hi.y + P.ck_diffusion * spread.y + P.ck_production * hi.x + P.ck_light * lit * vi - P.ck_decay * hi.y;
+    let cytokinin = hi.y + P.ck_diffusion * spread.y + P.ck_light * lit * vi - P.ck_decay * hi.y;
     let ca = hi.x / vi;
     let cc = hi.y / vi;
     let cw = hi.w / vi;
@@ -236,14 +209,13 @@ fn step(@builtin(global_invocation_id) g: vec3<u32>) {
     let soft = 1.0 + P.wall_soft * (1.0 - ski) * switched * hears * answering;
     let even = max(min(pi.w + P.growth * min(drive, 1.0) * slowed * soft, P.r_div), pi.w);
     let old = sh_dir(si);
-    let turn = P.align * dot(old, flux);
     // Away from the way the cell feels stretched the most, and within the skin as far as the cell
     // is skin (mirrors finish).
     let eased = vec3<f32>(
         felt_d.x * old.x + felt_o.x * old.y + felt_o.y * old.z,
         felt_o.x * old.x + felt_d.y * old.y + felt_o.z * old.z,
         felt_o.y * old.x + felt_o.z * old.y + felt_d.z * old.z);
-    let a0 = old + turn * flux + P.stress_align * eased;
+    let a0 = old + P.stress_align * eased;
     let outward = around / max(sqrt(dot(around, around)), 1e-12);
     let a1 = a0 - (ski * dot(a0, outward)) * outward;
     let len_a = sqrt(dot(a1, a1));
@@ -316,5 +288,5 @@ fn step(@builtin(global_invocation_id) g: vec3<u32>) {
             ski + P.skin_rate * (becoming - ski),
             now_d.x, now_d.y),
         vec4<f32>(now_d.z, now_o),
-        vec4<f32>(mine.c.x + P.skin_yield * overstretch / max(overstretched, 1e-12), bud, 0.0, 0.0));
+        vec4<f32>(0.0, bud, 0.0, 0.0));
 }

@@ -225,7 +225,6 @@ mod tests {
             youth: 1.0,
             skin: 0.0,
             felt: [0.0; 6],
-            slack: 0.0,
             bud: 0.0,
         }
     }

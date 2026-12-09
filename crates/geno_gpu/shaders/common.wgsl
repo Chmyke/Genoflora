@@ -5,22 +5,20 @@ struct Params {
     production: f32, decay: f32, growth: f32, r_div: f32,
     inv_cbrt2: f32, seed: u32, grid_cells: u32, polar: f32,
     gx: f32, gy: f32, gz: f32, half_sat: f32,
-    ck_production: f32, ck_diffusion: f32, ck_decay: f32, ck_half: f32,
-    ck_block: f32, align: f32, elong: f32, e_half: f32,
-    e_block: f32, max_half_length: f32, pin_rate: f32, pin_switch: f32,
-    flux_half: f32, gravisense: f32, surface: f32, soil_grip: f32,
-    soil_hardness: f32, light_production: f32, light_depth: f32, youth_rate: f32,
-    youth_half: f32, ck_light: f32, shade: f32, squeeze_hold: f32,
-    restraint_made: f32, restraint_diffusion: f32, restraint_decay: f32, restraint_half: f32,
-    relay_made: f32, relay_diffusion: f32, relay_decay: f32, relay_half: f32,
-    ck_brake: f32, relay_frees: f32, pin_fair: f32, grav_skin: f32,
-    burn: f32, burn_half: f32, relay_steep: f32, dark_stretch: f32,
-    reserve_half: f32, young_production: f32, auxin_lifts: f32, statolith_half: f32,
-    pin_hold: f32, skin_rate: f32, skin_half: f32, skin_steep: f32,
-    skin_hold: f32, skin_reach: f32, stress_align: f32, stress_memory: f32,
-    stress_spread: f32, skin_firm: f32, skin_yield: f32, bud_rate: f32,
-    bud_half: f32, bud_steep: f32, pin_half: f32, relay_dulls: f32,
-    pin_plate: f32, pin_heeds: f32, wall_soft: f32, skin_takes: f32,
+    ck_diffusion: f32, ck_decay: f32, ck_half: f32, ck_block: f32,
+    elong: f32, e_half: f32, e_block: f32, max_half_length: f32,
+    pin_rate: f32, pin_switch: f32, flux_half: f32, gravisense: f32,
+    surface: f32, soil_grip: f32, soil_hardness: f32, light_production: f32,
+    light_depth: f32, youth_rate: f32, youth_half: f32, ck_light: f32,
+    shade: f32, squeeze_hold: f32, restraint_made: f32, restraint_diffusion: f32,
+    restraint_decay: f32, restraint_half: f32, relay_made: f32, relay_diffusion: f32,
+    relay_decay: f32, relay_half: f32, ck_brake: f32, relay_frees: f32,
+    pin_fair: f32, grav_skin: f32, burn: f32, burn_half: f32,
+    relay_steep: f32, dark_stretch: f32, reserve_half: f32, young_production: f32,
+    auxin_lifts: f32, statolith_half: f32, pin_hold: f32, skin_rate: f32,
+    skin_half: f32, skin_steep: f32, stress_align: f32, stress_memory: f32,
+    stress_spread: f32, bud_rate: f32, bud_half: f32, bud_steep: f32,
+    pin_half: f32, relay_dulls: f32, wall_soft: f32, skin_takes: f32,
     plate_speed: f32, face_relax: f32, pad_p0: f32, pad_p1: f32,
 }
 struct State { count: u32, epoch: u32, pad0: u32, pad1: u32 }
@@ -30,8 +28,8 @@ struct Tagged { h: vec4<f32>, id: u32 }
 @group(0) @binding(0) var<uniform> P: Params;
 
 // What a cell keeps besides its hormones and its pumps (48 bytes): a = (youth, how far it is skin,
-// stress felt xx, yy), b = (stress felt zz, xy, xz, yz), c = (how far its outer wall has yielded,
-// how far it has switched on a new organ, -, -). Mirrors Cell::felt, Cell::slack and Cell::bud.
+// stress felt xx, yy), b = (stress felt zz, xy, xz, yz), c = (-, how far it has switched on a new
+// organ, -, -). Mirrors Cell::felt and Cell::bud.
 struct Life { a: vec4<f32>, b: vec4<f32>, c: vec4<f32> }
 
 // Cell shape, mirrors geno_sim::shape (same 112 bytes): the ellipsoid x^T N x = 1 and the growth

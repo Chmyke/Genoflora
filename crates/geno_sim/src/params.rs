@@ -86,8 +86,6 @@ pub struct Params {
     pub burn: f32,
     /// Auxin concentration at which a cell breaks it down at half that pace.
     pub burn_half: f32,
-    /// Cytokinin a cell makes per step, per unit of auxin it holds.
-    pub ck_production: f32,
     /// Cytokinin a cell makes per step, per unit of its volume, in full light (light wakes the
     /// shoot tip through cytokinin, Pfeiffer et al. 2016).
     pub ck_light: f32,
@@ -196,25 +194,6 @@ pub struct Params {
     /// How sharply a cell becomes skin around `skin_half`, as the exponent of that share: a cell
     /// is skin or is not, like a gene that is on or off.
     pub skin_steep: f32,
-    /// How hard the outer wall of two skin cells pulls them together once stretched, in units of
-    /// `mob_adh` (0: the skin holds like any tissue). The skin of a plant is a layer that holds:
-    /// its outer wall is several times thicker than the others and runs from cell to cell under
-    /// one cuticle, so that the tissues inside, which push to grow, are held by a skin under
-    /// tension (Kutschera and Niklas 2007; Savaldi-Goldstein et al. 2007). It is a wall: it pulls
-    /// only when stretched beyond its rest length, which is the contact of the two cells plus what
-    /// their walls have yielded (`Cell::slack`).
-    pub skin_hold: f32,
-    /// How much further two skin cells hold each other than two other cells do, as a share of
-    /// `reach` (0: no further). Hormones do not pass further for that.
-    pub skin_reach: f32,
-    /// Stretch the outer wall of a skin cell holds without yielding, as a share of the extents of
-    /// the two cells it runs between.
-    pub skin_firm: f32,
-    /// Share of the stretch beyond that which the wall gives up for good at every step: a wall
-    /// grows by yielding under tension (Lockhart 1965). 0: it never yields, and a skin that holds
-    /// from further than its cells touch pulls them back to contact like a rubber band (measured
-    /// 2026-12-03: the embryo, all skin, crushed itself and stayed at 10 cells).
-    pub skin_yield: f32,
     /// Share of the way a cell moves per step toward having the genes of a new organ on or off,
     /// as its place and its auxin say: where the auxin of the skin peaks on the flank of a shoot,
     /// its cells switch on genes that make them proliferate and an organ grows out there
@@ -234,13 +213,6 @@ pub struct Params {
     /// skin of a shoot tip they come up only where an organ starts (Reinhardt et al. 2003). The
     /// skin carries them all. 0: every cell carries them all.
     pub pin_half: f32,
-    /// Share of the pumps of a daughter cell that sit on its new wall right after a division,
-    /// facing its sister, from 0 to 1: the wall built between two daughters carries pumps on both
-    /// its faces at first, and one face loses them afterwards (Men et al. 2008). So a daughter
-    /// does not get the full polarity of its mother for free: the pulls on its pumps have to set
-    /// it again (`pin_rate`). One third is the share of that wall in the surface of half a
-    /// sphere. 0: the daughters keep the polarity of their mother as it is.
-    pub pin_plate: f32,
     /// How far the plate of a dividing cell grows from its centre toward its wall at every
     /// division round (a length). A cell is cut in two only once its plate reaches its wall, so a
     /// wide cell takes longer to divide than a narrow one (see `docs/Mitose par plaque.md`).
@@ -248,11 +220,6 @@ pub struct Params {
     /// Share of the way to its round shape that a flat face no longer pressed by a neighbour
     /// relaxes at every step: the water inside rounds a wall that nothing holds flat.
     pub face_relax: f32,
-    /// How far a cell turns its pumps toward the neighbours that answer auxin rather than toward
-    /// those that merely hold it, from 0 to 1: pumps point toward the cells where the auxin
-    /// response is high, from one layer to the next too (Bhatia et al. 2016), and the relay holds
-    /// that response down (`relay_dulls`). 0: toward the richest neighbours, whatever they answer.
-    pub pin_heeds: f32,
     /// How many times faster a cell under the skin grows, minus one, once it answers auxin in
     /// full: where auxin is answered in a shoot tip the walls under the skin soften before
     /// anything grows out (their pectins change, Peaucelle et al. 2011), and a softer wall yields
@@ -267,11 +234,6 @@ pub struct Params {
     pub skin_takes: f32,
     /// Longest half-length of a cell, in units of `r_div`: a cell that reaches it divides.
     pub max_half_length: f32,
-    /// How fast the growth direction of a cell turns toward the line of the auxin flow through it,
-    /// per unit of flow (a weak flow turns it little). Off in the default genome since 2026-12-03:
-    /// in a plant the stress in the walls sets that direction (`stress_align`), and the flow read
-    /// by a cell goes mostly from the skin inward (measured 2026-12-02: cells laid across the stem).
-    pub align: f32,
     /// How fast the growth direction of a cell turns away from the way the cell is stretched the
     /// most, per unit of the stress it feels (`Cell::felt`, a move per step): the fibres of a wall
     /// line up with the strongest pull on it, and the cell grows across them (Hamant et al. 2008).
@@ -341,7 +303,6 @@ impl Params {
             "decay" => &mut self.decay,
             "burn" => &mut self.burn,
             "burn_half" => &mut self.burn_half,
-            "ck_production" => &mut self.ck_production,
             "ck_light" => &mut self.ck_light,
             "ck_diffusion" => &mut self.ck_diffusion,
             "ck_decay" => &mut self.ck_decay,
@@ -375,22 +336,15 @@ impl Params {
             "skin_rate" => &mut self.skin_rate,
             "skin_half" => &mut self.skin_half,
             "skin_steep" => &mut self.skin_steep,
-            "skin_hold" => &mut self.skin_hold,
-            "skin_reach" => &mut self.skin_reach,
-            "skin_firm" => &mut self.skin_firm,
             "bud_rate" => &mut self.bud_rate,
             "bud_half" => &mut self.bud_half,
             "bud_steep" => &mut self.bud_steep,
             "pin_half" => &mut self.pin_half,
-            "pin_plate" => &mut self.pin_plate,
             "plate_speed" => &mut self.plate_speed,
             "face_relax" => &mut self.face_relax,
-            "pin_heeds" => &mut self.pin_heeds,
             "wall_soft" => &mut self.wall_soft,
             "skin_takes" => &mut self.skin_takes,
             "relay_dulls" => &mut self.relay_dulls,
-            "skin_yield" => &mut self.skin_yield,
-            "align" => &mut self.align,
             "stress_align" => &mut self.stress_align,
             "stress_memory" => &mut self.stress_memory,
             "stress_spread" => &mut self.stress_spread,
@@ -448,7 +402,6 @@ impl Default for Params {
             burn_half: 10.0,
             // Off in the default genome: measured on 2026-11-25, cytokinin that only diffuses
             // makes no second pole (see docs/contexte/Feuille de route.md).
-            ck_production: 0.0,
             // Cytokinin fades within a few cells of the lit skin that makes it: it tells a cell how
             // deep it lies (measured 2026-11-25: fading ten times slower, it was the same all over
             // the stem and the relay switched on everywhere).
@@ -500,17 +453,10 @@ impl Default for Params {
             max_half_length: 2.25,
             // BALANCE: cells take on the skin identity (measured 2026-12-03 on the card: without it
             // the growth direction of the outer cells leaves the plane of the skin and the tip is
-            // lost, 4300 cells at step 24000 against 16000). Its outer wall does not hold harder
-            // (`skin_hold` 0): measured 2026-12-03 with a wall that yields, at 10 the skin is
-            // stretched (more around the stem than along it) but the stem is no slimmer, the plant
-            // grows slower, and with a slow yield (0.001) one seed in four loses its tip.
+            // lost, 4300 cells at step 24000 against 16000).
             skin_rate: 0.01,
             skin_half: 0.3,
             skin_steep: 4.0,
-            skin_hold: 0.0,
-            skin_reach: 0.0,
-            skin_firm: 0.05,
-            skin_yield: 0.01,
             // Off in the default genome. Measured 2026-12-03 on the card: switched on, it is the
             // young skin of the root and of the foot of the seedling that answers most (500 to 5000
             // cells in the soil against 10 to 150 near the summit) and the plant swells into a
@@ -519,25 +465,21 @@ impl Default for Params {
             bud_half: 2.0,
             bud_steep: 4.0,
             // Off in the default genome. Measured 2026-12-03 (night) on the card, four seeds, at 1
-            // with `pin_plate` one third: the centre of the tip holds four times more auxin than
+            // with the new walls of daughters carrying a third of their pumps: the centre of the tip holds four times more auxin than
             // its flank (0.35 against 0.09; 0.12 against 0.34 without), but the skin empties into
             // the inside (0.06, no auxin peak left on it) and one seed in four loses its tip.
             pin_half: 0.0,
-            // The four below are off in the default genome: measured the same night, none makes an
-            // organ grow out and none holds four seeds out of four (docs/contexte/Feuille de
-            // route.md).
-            pin_plate: 0.0,
             // Set so that the plate is seen crossing a cell (about twenty rounds for a cell of
             // the dividing size), to be revised on the measures of the whole plant.
             plate_speed: 0.05,
             face_relax: 0.05,
-            pin_heeds: 0.0,
+            // The two below are off in the default genome: measured the same night, neither makes an
+            // organ grow out nor holds four seeds out of four (docs/contexte/Feuille de route.md).
             wall_soft: 0.0,
             skin_takes: 0.0,
             // The relay holds the auxin answer down in full: the tip no longer depends on being
             // empty of auxin to hear cytokinin.
             relay_dulls: 1.0,
-            align: 0.0,
             // BALANCE, measured 2026-12-03 on the card, seed upright or lying on its side: long axis
             // of the stem cells along the stem by 0.76 to 0.88 at 2, 0.85 to 0.95 here, the same
             // at 10; at 25 a lying seed loses its tip. Without sharing (`stress_spread` 0) 0.55,

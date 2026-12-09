@@ -41,8 +41,8 @@ fn grow_watched(p: &Params, every: u32, mut watch: impl FnMut(&Cells)) -> Result
     Err(EngineError("the tissue never filled up".into()))
 }
 
-/// A genome whose cells stretch where auxin is moderate and turn toward the auxin flow, and toward
-/// nothing else (no skin, no stress read, a seed whose growth direction is drawn at random). Its
+/// A genome whose cells stretch where auxin is moderate, and whose growth direction never turns
+/// (no skin, no stress read, a seed whose growth direction is drawn at random). Its
 /// cells stay young, make no cytokinin and cast no shadow unless a test says otherwise.
 fn stretching() -> Params {
     Params {
@@ -58,62 +58,8 @@ fn stretching() -> Params {
         e_half: 0.2,
         e_block: 1.0,
         max_half_length: 2.25,
-        align: 10.0,
         ..Params::default()
     }
-}
-
-// Nothing says "line up vertically": each cell only turns its growth direction toward the auxin
-// that flows through it. The control genome is identical except that growth directions never
-// turn. Several seeds and a tilted gravity show the cells follow the flow, not an axis.
-#[test]
-fn stretched_cells_line_up_with_the_auxin_flow() -> Result<(), EngineError> {
-    let runs = [
-        (1, [0.0, -1.0, 0.0]),
-        (2, [0.0, -1.0, 0.0]),
-        (3, [0.0, -1.0, 0.0]),
-        (1, [0.6, 0.0, 0.8]),
-    ];
-    let (mut turning, mut control) = (0.0, 0.0);
-    // The pumps of the genome the rule was measured on (`checks::bare`): every cell senses gravity
-    // and the seed has no polarity of its own, so that a tilted gravity sets the flow alone. Since
-    // 2026-12-02 the reference keeps a polarity from the embryo and senses gravity only where
-    // auxin peaks: there, the first seed lines up at 0.649 against 0.52.
-    let bare = geno_sim::checks::bare();
-    for (seed, gravity) in runs {
-        let p = Params {
-            seed,
-            gravity,
-            polar: bare.polar,
-            pin_rate: bare.pin_rate,
-            pin_switch: bare.pin_switch,
-            pin_fair: bare.pin_fair,
-            grav_skin: bare.grav_skin,
-            statolith_half: bare.statolith_half,
-            seed_polarity: bare.seed_polarity,
-            light_production: bare.light_production,
-            young_production: bare.young_production,
-            auxin_lifts: bare.auxin_lifts,
-            ..stretching()
-        };
-        let (Some(a), Some(b)) = (grow(&p)?, grow(&Params { align: 0.0, ..p })?) else {
-            return Ok(());
-        };
-        let (l, c) = (lie(&a, p.gravity), lie(&b, p.gravity));
-        eprintln!(
-            "seed {seed} {gravity:?}: turning {:.2}, control {:.2}, {l:?}",
-            l.alignment, c.alignment
-        );
-        assert!(l.stretch >= 2.0 && l.alignment >= 0.65, "{l:?}");
-        turning += l.alignment / runs.len() as f64;
-        control += c.alignment / runs.len() as f64;
-    }
-    // Measured 2026-11-25 with the pumps: 0.74 to 0.80 against 0.32 to 0.53.
-    assert!(
-        turning >= control + 0.2,
-        "turning {turning:.2}, control {control:.2}"
-    );
-    Ok(())
 }
 
 // Nothing says "grow at the tip": cells only stay young where auxin gathers and mature where it

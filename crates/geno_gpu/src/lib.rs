@@ -132,12 +132,10 @@ fn params_bytes(p: &Params, grid: &Grid, capacity: usize) -> Vec<u8> {
         f(p.gravity[1]),
         f(p.gravity[2]),
         f(p.half_sat),
-        f(p.ck_production),
         f(p.ck_diffusion),
         f(p.ck_decay),
         f(p.ck_half),
         f(p.ck_block),
-        f(p.align),
         f(p.elong),
         f(p.e_half),
         f(p.e_block),
@@ -180,20 +178,14 @@ fn params_bytes(p: &Params, grid: &Grid, capacity: usize) -> Vec<u8> {
         f(p.skin_rate),
         f(p.skin_half),
         f(p.skin_steep),
-        f(p.skin_hold),
-        f(p.skin_reach),
         f(p.stress_align),
         f(p.stress_memory),
         f(p.stress_spread),
-        f(p.skin_firm),
-        f(p.skin_yield),
         f(p.bud_rate),
         f(p.bud_half),
         f(p.bud_steep),
         f(p.pin_half),
         f(p.relay_dulls),
-        f(p.pin_plate),
-        f(p.pin_heeds),
         f(p.wall_soft),
         f(p.skin_takes),
         f(p.plate_speed),
@@ -633,7 +625,7 @@ impl GpuSim {
         for (i, life) in lives.iter().enumerate() {
             (cells.youth[i], cells.skin[i]) = (life[0], life[1]);
             cells.felt[i].copy_from_slice(&life[2..8]);
-            (cells.slack[i], cells.bud[i]) = (life[8], life[9]);
+            cells.bud[i] = life[9];
         }
         Ok(cells)
     }
@@ -654,9 +646,19 @@ impl GpuSim {
             .map(|i| {
                 let f = cells.felt[i];
                 let (youth, skin) = (cells.youth[i], cells.skin[i]);
-                let (slack, bud) = (cells.slack[i], cells.bud[i]);
                 [
-                    youth, skin, f[0], f[1], f[2], f[3], f[4], f[5], slack, bud, 0.0, 0.0,
+                    youth,
+                    skin,
+                    f[0],
+                    f[1],
+                    f[2],
+                    f[3],
+                    f[4],
+                    f[5],
+                    0.0,
+                    cells.bud[i],
+                    0.0,
+                    0.0,
                 ]
             })
             .collect();

@@ -148,7 +148,6 @@ fn diffusion_conserves_the_hormone() -> Result<(), EngineError> {
             young_production: 0.0,
             decay: 0.0,
             burn: 0.0,
-            ck_production: 0.0,
             ck_light: 0.0,
             ck_decay: 0.0,
             restraint_made: 0.0,
@@ -212,14 +211,12 @@ fn same_inputs_same_bits_on_the_same_machine() -> Result<(), EngineError> {
 #[test]
 fn a_seed_germinates_like_on_the_judge() -> Result<(), EngineError> {
     on_each_adapter(|adapter| {
-        // Cytokinin switched on, so the judge and the shaders are compared on both hormones.
-        // Light-made auxin stays off: WARP's exponential differs from the CPU's by a few parts in
+        // Light-made auxin and cytokinin stay off: WARP's exponential differs from the CPU's by a few parts in
         // a million, enough to tip a division at step 1300 (measured 2026-11-25). The light rule is
         // compared cell by cell on the short runs.
         let p = Params {
             half_sat: 10.0,
             polar: 0.1,
-            ck_production: 0.0001,
             light_production: 0.0,
             ck_light: 0.0,
             // The bare cell: a seed on its reserve divides far more within the run, and one
@@ -243,7 +240,8 @@ fn a_seed_germinates_like_on_the_judge() -> Result<(), EngineError> {
     })
 }
 
-/// A genome whose cells stretch and turn, so the shaders are compared on the cell shape too.
+/// A genome whose cells stretch and turn (by the stress they feel, as in the reference), so the
+/// shaders are compared on the cell shape too.
 /// Light-made cytokinin stays weak, as in the other short run: the card rounds the exponential of
 /// the light a little differently, and at the strength of the reference genome that tips a
 /// division within thirty steps (measured 2026-11-25).
@@ -256,7 +254,6 @@ fn stretching() -> Params {
         e_half: 0.2,
         e_block: 1.0,
         max_half_length: 2.25,
-        align: 10.0,
         ..Params::default()
     }
 }
@@ -446,24 +443,17 @@ fn pumps_hold_their_place_like_on_the_judge() -> Result<(), EngineError> {
 }
 
 // Heavy grains only where auxin peaks: same pumps on the card as on the judge.
-// A skin that holds, and growth directions that turn away from the strongest pull: outer cells
-// become skin within the run (fast here), hold each other from beyond the reach of a neighbour
-// by an outer wall that yields (fast too),
-// and every cell takes in what its neighbours do to it, shares it with them and turns by it
-// (fast here too).
+// Growth directions that turn away from the strongest pull: outer cells become skin within the
+// run (fast here), and every cell takes in what its neighbours do to it, shares it with them and
+// turns by it (fast here too).
 #[test]
-fn the_skin_holds_and_cells_turn_across_the_pull_like_on_the_judge() -> Result<(), EngineError> {
+fn skin_forms_and_cells_turn_across_the_pull_like_on_the_judge() -> Result<(), EngineError> {
     on_each_adapter(|adapter| {
         let p = Params {
             skin_rate: 0.2,
-            skin_hold: 3.0,
-            skin_reach: 0.3,
-            skin_firm: 0.02,
-            skin_yield: 0.1,
             stress_align: 20.0,
             stress_memory: 0.2,
             stress_spread: 0.03,
-            align: 0.0,
             ..stretching()
         };
         let start = lattice(500, 4096, &p);
@@ -475,14 +465,12 @@ fn the_skin_holds_and_cells_turn_across_the_pull_like_on_the_judge() -> Result<(
                 && gap.mass <= 1e-4
                 && gap.skin <= 1e-4
                 && gap.direction <= 1e-4
-                && gap.felt <= 1e-5
-                && gap.slack <= 1e-5,
+                && gap.felt <= 1e-5,
             "{adapter:?} {gap:?}"
         );
         // The run is about something: a skin formed, and the directions turned.
         let cells = gpu.snapshot()?;
         let skin = (0..cells.count).filter(|&i| cells.skin[i] > 0.5).count();
-        let yielded = (0..cells.count).filter(|&i| cells.slack[i] > 0.01).count();
         let turned = (0..start.count)
             .filter(|&i| {
                 let (a, b) = (
@@ -493,8 +481,8 @@ fn the_skin_holds_and_cells_turn_across_the_pull_like_on_the_judge() -> Result<(
             })
             .count();
         assert!(
-            skin > 50 && turned > 50 && yielded > 20,
-            "{adapter:?} {skin} skin cells, {turned} turned, {yielded} walls yielded"
+            skin > 50 && turned > 50,
+            "{adapter:?} {skin} skin cells, {turned} turned"
         );
         Ok(())
     })
@@ -538,17 +526,13 @@ fn cells_carry_pumps_as_far_as_they_answer_auxin_like_on_the_judge() -> Result<(
     })
 }
 
-// Pumps on the new wall of the daughters, pumps turned toward the neighbours that answer auxin,
-// pumps the skin carries whatever it holds, walls that soften under the skin, auxin the skin
-// takes up: the same on the card
-// as on the judge (the tissue starts with cytokinin everywhere and relay in every other cell, and
+// Pumps the skin carries whatever it holds, walls that soften under the skin, auxin the skin
+// takes up: the same on the card as on the judge (the tissue starts with cytokinin everywhere and relay in every other cell, and
 // its outer cells become skin fast).
 #[test]
 fn pumps_and_walls_follow_the_auxin_answer_like_on_the_judge() -> Result<(), EngineError> {
     on_each_adapter(|adapter| {
         let p = Params {
-            pin_plate: 0.3,
-            pin_heeds: 1.0,
             pin_half: 0.5,
             relay_dulls: 1.0,
             wall_soft: 2.0,

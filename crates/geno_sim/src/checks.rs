@@ -28,7 +28,6 @@ pub fn bare() -> Params {
         youth_half: 3.0,
         seed_reserve: 0.0,
         max_half_length: 1.0,
-        align: 0.0,
         polar: 0.1,
         pin_switch: 1.0,
         pin_fair: 0.0,
@@ -697,9 +696,6 @@ pub struct Gap {
     pub direction: f64,
     /// Largest cell-to-cell gap in any entry of the stress a cell feels (short horizon only).
     pub felt: f64,
-    /// Largest cell-to-cell gap in how far the outer wall of a cell has yielded (short horizon
-    /// only).
-    pub slack: f64,
     /// Largest cell-to-cell gap in how far a cell has switched on a new organ (short horizon
     /// only).
     pub bud: f64,
@@ -741,9 +737,6 @@ pub fn gap_to_judge(
         .flat_map(|i| (0..6).map(move |k| (i, k)))
         .map(|(i, k)| f64::from((want.felt[i][k] - got.felt[i][k]).abs()))
         .fold(0.0, f64::max);
-    let slack = (0..both)
-        .map(|i| f64::from((want.slack[i] - got.slack[i]).abs()))
-        .fold(0.0, f64::max);
     let bud = (0..both)
         .map(|i| f64::from((want.bud[i] - got.bud[i]).abs()))
         .fold(0.0, f64::max);
@@ -756,7 +749,6 @@ pub fn gap_to_judge(
         skin,
         direction,
         felt,
-        slack,
         bud,
         counts: (got.count, want.count),
         position: position / mean_radius(&want),
@@ -1098,19 +1090,6 @@ mod tests {
         );
         // The top cell has its one neighbour on one side: all skin.
         assert_eq!(stress(&cells, &p, 1, up).skin, 1.0);
-        // Two skin cells that hold each other from beyond the reach of a neighbour: the pull of
-        // their outer wall is read, though they are no neighbours.
-        let holding = Params {
-            skin_hold: 1.0,
-            skin_reach: 0.5,
-            ..p
-        };
-        cells.pr[1][1] = 3.0;
-        cells.pr[2][1] = -3.0;
-        assert_eq!(stress(&cells, &holding, 0, up).along, 0.0);
-        cells.skin[..3].fill(1.0);
-        let held = stress(&cells, &holding, 0, up);
-        assert!((held.along + 2.0 * p.mob_adh * 0.6).abs() < 1e-6, "{held:?}");
     }
 
     #[test]
@@ -1162,7 +1141,6 @@ mod tests {
             young_production: 0.0,
             decay: 0.0,
             burn: 0.0,
-            ck_production: 0.0,
             ck_light: 0.0,
             ck_decay: 0.0,
             restraint_made: 0.0,
@@ -1409,20 +1387,18 @@ mod tests {
         Ok(())
     }
 
-    /// A genome whose cells stretch where auxin is moderate and turn toward the auxin flow.
+    /// A genome whose cells stretch where auxin is moderate.
     fn stretching() -> Params {
         Params {
             elong: 0.002,
             e_half: 0.2,
             e_block: 1.0,
             max_half_length: 2.25,
-            align: 10.0,
             ..frugal()
         }
     }
 
-    // A cheap guard on the judge: the stretching genome does stretch its cells. Whether they line
-    // up with the flow only shows on a big tissue: `geno_gpu/tests/emergence.rs` measures it.
+    // A cheap guard on the judge: the stretching genome does stretch its cells.
     #[test]
     fn the_stretching_genome_stretches_its_cells() -> Result<(), EngineError> {
         let p = on_their_own(stretching());

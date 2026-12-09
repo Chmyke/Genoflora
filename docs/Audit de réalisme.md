@@ -118,6 +118,15 @@ de mémoire. État du code : avant l'allumage de `young_production` (éteint par
   (le relais) tient la pointe jeune et retient sa réponse à l'auxine, donc la pointe n'a pas de
   flanc jeune qui réponde ; rien ne garde les pompes de la peau dans la peau.
 
+- 2026-12-09, ménage : supprimées du code les règles réfutées ou sans effet mesuré (direction par le
+  flux `align`, cytokinine faite selon l'auxine `ck_production`, tenue de la peau, `pin_plate`,
+  `pin_heeds`). Méthode changée pour sortir de la boucle des organes : un système neuf se met au
+  point sur un banc réduit avant la plante entière, avec une limite de trois essais ; les taches de
+  la pointe partent de Smith 2006 (peau seule), ce qui suppose d'emblée ce que le réel fait et que
+  le modèle n'avait pas : les pompes de la peau restent dans la peau. Prochain système, la cause
+  manquante la plus en amont : vaisseaux et sève (cytokinine montée de la racine, sucre). Détail :
+  Feuille de route, « Décidé ».
+
 ## Les cinq à corriger d'abord (par effet probable sur la plante)
 
 1. La gravité sentie partout : elle crée tout l'axe tige-racine, alors que le réel s'appuie sur une

@@ -48,11 +48,6 @@ pub struct Gathered {
     /// Sum over the neighbours of how the stress each one feels differs from what the cell feels
     /// (`Cell::felt`), entry by entry: what would pass between them if they evened it out.
     pub shared: [f32; 6],
-    /// Sum over the skin neighbours whose outer wall is stretched beyond what it holds of that
-    /// excess, as a share of the two extents...
-    pub overstretch: f32,
-    /// ...and how many such walls there are (each counts as far as both cells are skin).
-    pub overstretched: f32,
     /// For each flat face of the cell, the gap to the face of a neighbour that answers it (the
     /// opposite normal), the nearest one: below zero the two walls are pressed together...
     pub face_gap: [f32; 2],
@@ -123,12 +118,8 @@ pub fn interact(me: &Cell, other: &Cell, p: &Params, g: &mut Gathered) {
     let (pi, pj) = (&me.pr, &other.pr);
     let dv = [pi[0] - pj[0], pi[1] - pj[1], pi[2] - pj[2]];
     let d2 = dot(&dv, &dv);
-    // Two skin cells hold each other from further than other cells: the outer wall they share is
-    // the thick one, and it runs from one to the other.
-    let both_skin = me.skin * other.skin;
-    let hold_reach = p.reach * (1.0 + p.skin_reach * both_skin);
     // Cheap bound first: no cell reaches further than its half-length.
-    let far = hold_reach * (bound(&me.shape) + bound(&other.shape));
+    let far = p.reach * (bound(&me.shape) + bound(&other.shape));
     if d2 >= far * far || d2 <= 1e-12 {
         return;
     }
@@ -141,41 +132,25 @@ pub fn interact(me: &Cell, other: &Cell, p: &Params, g: &mut Gathered) {
     let toward = u.map(|v| -v);
     let (mine, theirs) = (reach(&me.shape, &toward), reach(&other.shape, &u));
     let rs = mine + theirs;
-    let held = hold_reach * rs;
-    if d >= held {
+    let near = p.reach * rs;
+    if d >= near {
         return;
     }
     // Overlap: linear repulsion. Gap: adhesion shaped as a tent that returns to zero where the
     // reach ends, so the force has no jump (a jump would amplify rounding differences).
     let s = rs - d;
-    let near = p.reach * rs;
-    let sticking = if d < near { (-s).min(near - d) } else { 0.0 };
-    // The outer wall of two skin cells is a wall, not a rubber band: it pulls only once stretched
-    // beyond its rest length (the contact, plus what each wall has yielded), as a tent too.
-    let stretch = -s - (me.slack * mine + other.slack * theirs);
-    let wall = p.skin_hold * both_skin * stretch.max(0.0).min(held - d);
+    let sticking = (-s).min(near - d);
     let coef = (if s > 0.0 {
         p.mob_rep * s
     } else {
-        -p.mob_adh * (sticking + wall)
+        -p.mob_adh * sticking
     }) / d;
-    // Stretched beyond what it holds, the wall will give way (`finish`).
-    let excess = stretch / rs - p.skin_firm;
-    if excess > 0.0 {
-        g.overstretch += both_skin * excess;
-        g.overstretched += both_skin;
-    }
     g.disp[0] += coef * dv[0];
     g.disp[1] += coef * dv[1];
     g.disp[2] += coef * dv[2];
     let push = coef * d;
     for (sum, (i, j)) in g.press.iter_mut().zip(PAIRS) {
         *sum += push * u[i] * u[j];
-    }
-    // Beyond the reach of any cell, two skin cells only hold each other: they are no neighbours,
-    // and nothing passes between them.
-    if d >= p.reach * rs {
-        return;
     }
     g.around[0] += u[0];
     g.around[1] += u[1];
@@ -214,9 +189,7 @@ pub fn interact(me: &Cell, other: &Cell, p: &Params, g: &mut Gathered) {
     let moved = hj[0] * theirs / shared(other, p) - hi[0] * mine / shared(me, p);
     g.facing += mine;
     g.pumped += moved;
-    // A cell turns its pumps toward the neighbours that answer auxin, as far as it heeds that
-    // (`pin_heeds`): a neighbour the relay keeps from answering draws them less.
-    let cj = hj[0] / vj * (1.0 - p.pin_heeds + p.pin_heeds * answering(p, hj[3] / vj));
+    let cj = hj[0] / vj;
     g.richer[0] -= cj * u[0];
     g.richer[1] -= cj * u[1];
     g.richer[2] -= cj * u[2];
@@ -339,11 +312,8 @@ pub fn finish(me: &Cell, g: &Gathered, p: &Params) -> Cell {
     let lit = soil::shaded(p, soil::light(p, pi), g.cover);
     let [made, decayed, burnt] = turnover(me, lit, p);
     let auxin = hi[0] + p.diffusion * g.spread[0] + p.polar * g.pumped + made - decayed - burnt;
-    // Cytokinin is made where auxin is and where light reaches the cell, then wanders with no
-    // preferred direction.
-    let cytokinin =
-        hi[1] + p.ck_diffusion * g.spread[1] + p.ck_production * hi[0] + p.ck_light * lit * volume
-            - p.ck_decay * hi[1];
+    // Cytokinin is made where light reaches the cell, then wanders with no preferred direction.
+    let cytokinin = hi[1] + p.ck_diffusion * g.spread[1] + p.ck_light * lit * volume - p.ck_decay * hi[1];
     // Even growth, up to the dividing size: holding a lot of auxin, or holding cytokinin while
     // auxin is scarce.
     let (ca, cc, cw) = (hi[0] / volume, hi[1] / volume, hi[3] / volume);
@@ -391,18 +361,16 @@ pub fn finish(me: &Cell, g: &Gathered, p: &Params) -> Cell {
     let even = (pi[3] + p.growth * drive.min(1.0) * slowed * soft)
         .min(p.r_div)
         .max(pi[3]);
-    // The growth direction (how the wall lets the cell grow) turns toward the line of the auxin
-    // flow, the faster the stronger the flow. The cell itself never turns.
-    let old = dir(s);
-    let turn = p.align * dot(&old, &g.flux);
-    // It turns away from the way the cell is stretched the most, too: the fibres of a wall line
+    // The growth direction (how the wall lets the cell grow) turns away from the way the cell is stretched the most, too: the fibres of a wall line
     // up with the strongest pull on it and hold against it, so the cell grows across that pull
     // (Hamant et al. 2008), which is toward where it is the least stretched or the most squeezed.
     // WHY: the stress it feels, not `g.press`. Measured 2026-12-03: what one cell reads from its
     // few contacts is noise (the most squeezed direction lies at random, and stays so for a
     // thousand steps); the direction of the organ is in the field its walls share.
+    // The cell itself never turns.
+    let old = dir(s);
     let eased = apply(&me.felt, &old);
-    let a = [0, 1, 2].map(|k| old[k] + turn * g.flux[k] + p.stress_align * eased[k]);
+    let a = [0, 1, 2].map(|k| old[k] + p.stress_align * eased[k]);
     // The wall that bears the pull on a skin cell is its outer one: as far as the cell is skin,
     // its growth direction stays in the plane of the skin.
     let out = g.around.map(|v| v / dot(&g.around, &g.around).sqrt().max(1e-12));
@@ -452,10 +420,6 @@ pub fn finish(me: &Cell, g: &Gathered, p: &Params) -> Cell {
     for (k, f) in felt.iter_mut().enumerate() {
         *f += p.stress_memory * (g.press[k] - *f) + p.stress_spread * g.shared[k];
     }
-    // A wall stretched beyond what it holds gives way for good: it grows by yielding under
-    // tension (Lockhart 1965), so the pull of a skin stays bounded and fades where nothing
-    // stretches it any more.
-    let slack = me.slack + p.skin_yield * g.overstretch / g.overstretched.max(1e-12);
     let r = even * (1.0 + eps).powf(1.0 / 3.0);
     let mut at = [0, 1, 2].map(|k| pi[k] + held * g.disp[k]);
     if cut::is_cut(&shape) {
@@ -473,7 +437,6 @@ pub fn finish(me: &Cell, g: &Gathered, p: &Params) -> Cell {
         youth,
         skin,
         felt,
-        slack,
         bud,
     }
 }
@@ -598,22 +561,10 @@ pub fn divide(cells: &mut Cells, p: &Params, epoch: u32) -> usize {
             continue;
         }
         let h = cells.h[i].map(|v| v * 0.5);
-        // The new wall carries pumps on both its faces at first (Men et al. 2008): each
-        // daughter gets that share of its pumps on the side of its sister.
         let pin = cells.pin[i];
-        let plate = |toward: f32| {
-            [0, 1, 2, 3].map(|k| {
-                if k < 3 {
-                    (1.0 - p.pin_plate) * pin[k] + p.pin_plate * toward * d[k]
-                } else {
-                    pin[k]
-                }
-            })
-        };
         let youth = cells.youth[i];
         let skin = cells.skin[i];
         let felt = cells.felt[i];
-        let slack = cells.slack[i];
         let bud = cells.bud[i];
         for (k, side) in [(i, -1.0), (j, 1.0)] {
             let (pr, shape, lost) = half(&m, &s, &d, side);
@@ -624,11 +575,10 @@ pub fn divide(cells: &mut Cells, p: &Params, epoch: u32) -> usize {
                     pr,
                     shape,
                     h,
-                    pin: plate(-side),
+                    pin,
                     youth,
                     skin,
                     felt,
-                    slack,
                     bud,
                 },
             );
@@ -863,7 +813,6 @@ mod tests {
             youth: 1.0,
             skin: 0.0,
             felt: [0.0; 6],
-            slack: 0.0,
             bud: 0.0,
         }
     }
@@ -962,108 +911,6 @@ mod tests {
     }
 
     #[test]
-    fn two_skin_cells_hold_each_other_harder_and_from_further_than_other_cells() {
-        let p = Params {
-            skin_hold: 3.0,
-            skin_reach: 0.5,
-            ..bare()
-        };
-        // Two cells of radius one, `d` apart, each skin as far as `skins` says: what the first
-        // gathers from the second.
-        let pair = |p: &Params, d: f32, skins: [f32; 2]| {
-            let (mut a, mut b) = (
-                cell([d, 0.0, 0.0], 1.0, [1.0, 0.0]),
-                cell([0.0; 3], 1.0, [5.0, 0.0]),
-            );
-            (a.skin, b.skin) = (skins[0], skins[1]);
-            let mut g = Gathered::default();
-            interact(&a, &b, p, &mut g);
-            g
-        };
-        // Contact at 2, reach of a neighbour at 2.4, hold of two skin cells up to 3.6.
-        let (plain, both) = (pair(&p, 2.2, [0.0; 2]), pair(&p, 2.2, [1.0; 2]));
-        assert!(plain.disp[0] < 0.0);
-        assert!((both.disp[0] - 4.0 * plain.disp[0]).abs() < 1e-6, "{both:?}");
-        // It takes two: a skin cell holds an inner cell like any cell does.
-        assert_eq!(pair(&p, 2.2, [1.0, 0.0]).disp, plain.disp);
-        // Further than a neighbour reaches, two skin cells still hold each other, and only that:
-        // they are no neighbours, and no hormone passes.
-        let far = pair(&p, 3.0, [1.0; 2]);
-        assert!((far.disp[0] + 3.0 * p.mob_adh * 0.6).abs() < 1e-6, "{far:?}");
-        assert_eq!(
-            (far.neighbours, far.spread[0], far.richness, far.flux),
-            (0.0, 0.0, 0.0, [0.0; 3])
-        );
-        assert_eq!(pair(&p, 3.0, [0.0; 2]).disp, [0.0; 3]);
-        // No jump at contact nor where the hold ends.
-        let pull = |d: f32| pair(&p, d, [1.0; 2]).disp[0];
-        assert!((pull(2.0 - 1e-4) - pull(2.0 + 1e-4)).abs() < 1e-4);
-        assert!(pull(3.6 - 1e-4).abs() < 1e-4);
-        assert_eq!(pull(3.6 + 1e-4), 0.0);
-        // Off, skin cells hold like the others, to the last bit.
-        let off = bare();
-        assert_eq!(pair(&off, 2.2, [1.0; 2]).disp, pair(&off, 2.2, [0.0; 2]).disp);
-    }
-
-    #[test]
-    fn the_outer_wall_of_the_skin_pulls_only_when_stretched_and_gives_way() {
-        let p = Params {
-            skin_hold: 3.0,
-            skin_reach: 0.5,
-            skin_firm: 0.05,
-            skin_yield: 0.1,
-            ..bare()
-        };
-        // Two skin cells of radius one, `d` apart, whose walls have yielded by `slack` each: what
-        // the first gathers from the second, and how slack its wall is after the step.
-        let pair = |p: &Params, d: f32, slack: f32| {
-            let (mut a, mut b) = (cell([d, 0.0, 0.0], 1.0, [0.0; 2]), cell([0.0; 3], 1.0, [0.0; 2]));
-            (a.skin, b.skin, a.slack, b.slack) = (1.0, 1.0, slack, slack);
-            let mut g = Gathered::default();
-            interact(&a, &b, p, &mut g);
-            (g.disp[0], finish(&a, &g, p).slack)
-        };
-        let plain = |d: f32| {
-            let mut g = Gathered::default();
-            interact(
-                &cell([d, 0.0, 0.0], 1.0, [0.0; 2]),
-                &cell([0.0; 3], 1.0, [0.0; 2]),
-                &p,
-                &mut g,
-            );
-            g.disp[0]
-        };
-        // A gap of 0.3 between walls that have yielded by 0.1 each: stretched by 0.1 only, and
-        // the wall pulls by that (the plain adhesion, a tent that ends at 2.4, adds its own).
-        let (pull, _) = pair(&p, 2.3, 0.1);
-        assert!((pull - plain(2.3) + 3.0 * p.mob_adh * 0.1).abs() < 1e-6, "{pull}");
-        // Slack walls (they yielded by more than the gap) do not pull at all: no contraction.
-        assert_eq!(pair(&p, 2.3, 0.2).0, plain(2.3));
-        assert_eq!(pair(&p, 3.0, 0.5).0, 0.0);
-        // No jump where the wall starts to pull.
-        assert!((pair(&p, 2.3, 0.15 - 1e-4).0 - pair(&p, 2.3, 0.15 + 1e-4).0).abs() < 1e-4);
-        // Stretched by 0.3 for two extents of one each, 0.15 in share, against the 0.05 it
-        // holds: the wall gives up a tenth of the 0.10 beyond. Within what it holds, nothing.
-        let (_, yielded) = pair(&p, 2.3, 0.0);
-        assert!((yielded - 0.01).abs() < 1e-6, "{yielded}");
-        assert_eq!(pair(&p, 2.08, 0.0).1, 0.0);
-        // Step after step the wall yields until it holds what is left: the pull of a skin kept
-        // stretched fades to what its walls hold, 0.05 of the two extents, and no further.
-        let mut slack = 0.0;
-        for _ in 0..2000 {
-            slack = pair(&p, 2.3, slack).1;
-        }
-        assert!((0.3 - 2.0 * slack - 0.05 * 2.0).abs() < 1e-3, "{slack}");
-        // Walls that never yield hold as before, and daughters keep the wall of their mother.
-        let stiff = Params { skin_yield: 0.0, ..p };
-        assert_eq!(pair(&stiff, 2.3, 0.0).1, 0.0);
-        let mut cells = Cells::seed(&p, 2, 1.0);
-        cells.slack[0] = 0.07;
-        divide_now(&mut cells, &p, 0);
-        assert_eq!((cells.count, cells.slack[0], cells.slack[1]), (2, 0.07, 0.07));
-    }
-
-    #[test]
     fn a_young_skin_cell_switches_on_a_new_organ_where_its_auxin_peaks() {
         let p = Params {
             bud_rate: 0.01,
@@ -1130,86 +977,6 @@ mod tests {
         cells.bud[0] = 0.6;
         divide_now(&mut cells, &p, 0);
         assert_eq!((cells.count, cells.bud[0], cells.bud[1]), (2, 0.6, 0.6));
-    }
-
-    #[test]
-    fn daughters_carry_pumps_on_their_new_wall() {
-        let p = Params {
-            pin_plate: 0.25,
-            ..bare()
-        };
-        let q = [0.0, -0.8, 0.0, 0.7];
-        let split = |p: &Params| {
-            let mut cells = Cells::seed(p, 2, 1.0);
-            cells.pin[0] = q;
-            divide_now(&mut cells, p, 0);
-            assert_eq!(cells.count, 2);
-            cells
-        };
-        let cells = split(&p);
-        // The unit vector from the first daughter to the second: the new wall lies across it.
-        let gap = [0, 1, 2].map(|k| cells.pr[1][k] - cells.pr[0][k]);
-        let d = gap.map(|v| v / dot(&gap, &gap).sqrt());
-        // Each daughter keeps three quarters of the pumps where its mother had them and holds a
-        // quarter on its new wall, which faces its sister.
-        for k in 0..3 {
-            assert!((cells.pin[0][k] - (0.75 * q[k] + 0.25 * d[k])).abs() < 1e-6);
-            assert!((cells.pin[1][k] - (0.75 * q[k] - 0.25 * d[k])).abs() < 1e-6);
-        }
-        // So neither is as polarised as a cell can be, and the fourth slot (no pump) is kept.
-        for i in 0..2 {
-            assert!(dot(&cells.pin[i], &cells.pin[i]).sqrt() < 0.86);
-            assert_eq!(cells.pin[i][3], 0.7);
-        }
-        // Off, the daughters keep the polarity of their mother to the last bit.
-        let off = split(&bare());
-        assert_eq!((off.pin[0], off.pin[1]), (q, q));
-    }
-
-    #[test]
-    fn a_cell_turns_its_pumps_toward_the_neighbours_that_answer_auxin() {
-        let p = Params {
-            pin_heeds: 1.0,
-            relay_dulls: 1.0,
-            ..bare()
-        };
-        // Two neighbours that hold the same auxin, one on each side; the one on the left holds
-        // relay at `relay_half`, so it answers half of its auxin.
-        let me = cell([0.0; 3], 1.0, [1.0, 0.0]);
-        let free = cell([2.0, 0.0, 0.0], 1.0, [4.0, 0.0]);
-        let mut dulled = cell([-2.0, 0.0, 0.0], 1.0, [4.0, 0.0]);
-        dulled.h[crate::cells::RELAY] = p.relay_half;
-        let gather = |p: &Params| {
-            let mut g = Gathered::default();
-            interact(&me, &free, p, &mut g);
-            interact(&me, &dulled, p, &mut g);
-            g
-        };
-        // The cell reads 4 on its right and 2 on its left: its pumps move to the right.
-        let g = gather(&p);
-        assert!(
-            (g.richer[0] - 2.0).abs() < 1e-6 && (g.richness - 6.0).abs() < 1e-6,
-            "{g:?}"
-        );
-        assert!(finish(&me, &g, &p).pin[0] > 0.0);
-        // A cell that does not heed the answer reads 4 on both sides: nothing moves its pumps
-        // one way or the other. Nor when the relay dulls nothing.
-        for even in [
-            Params { pin_heeds: 0.0, ..p },
-            Params {
-                relay_dulls: 0.0,
-                ..p
-            },
-        ] {
-            let g = gather(&even);
-            assert_eq!((g.richer[0], g.richness), (0.0, 8.0));
-        }
-        // Heeding by half, it reads halfway: 4 and 3.
-        let g = gather(&Params { pin_heeds: 0.5, ..p });
-        assert!(
-            (g.richer[0] - 1.0).abs() < 1e-6 && (g.richness - 7.0).abs() < 1e-6,
-            "{g:?}"
-        );
     }
 
     #[test]
@@ -2127,35 +1894,6 @@ mod tests {
     }
 
     #[test]
-    fn the_growth_direction_turns_with_the_flow_not_the_cell() {
-        let p = Params { align: 1.0, ..bare() };
-        let tilted = Cell {
-            shape: sphere(1.0, [0.6, -0.8, 0.0]),
-            ..cell([0.0; 3], 1.0, [1.0, 0.0])
-        };
-        let turned = |flow: f32| {
-            let g = Gathered {
-                flux: [0.0, flow, 0.0],
-                ..Gathered::default()
-            };
-            dir(&finish(&tilted, &g, &p).shape)
-        };
-        // Either way along the flow, and the stronger the flow the further it turns.
-        assert!(turned(1.0)[1].abs() > 0.9 && turned(-1.0)[1].abs() > 0.9);
-        assert!(turned(0.01)[1].abs() < turned(0.1)[1].abs() && turned(0.1)[1].abs() < turned(1.0)[1].abs());
-        // A long cell keeps its length where it was: nothing rotates it.
-        let long = Cell {
-            shape: grow_along(&tilted.shape, &[0.6, -0.8, 0.0], 1.0),
-            ..tilted
-        };
-        let g = Gathered {
-            flux: [0.0, 1.0, 0.0],
-            ..Gathered::default()
-        };
-        assert!((extent(&finish(&long, &g, &p).shape, &[0.6, -0.8, 0.0]) - 2.0).abs() < 1e-4);
-    }
-
-    #[test]
     fn the_growth_direction_turns_across_the_strongest_pull_and_stays_in_the_skin() {
         let p = Params {
             stress_align: 1.0,
@@ -2277,15 +2015,8 @@ mod tests {
             assert!((b[k] - 0.1 * felt[k]).abs() < 1e-7, "{b:?}");
             assert!((a[k] + b[k] - felt[k]).abs() < 1e-7, "{a:?} {b:?}");
         }
-        // Out of reach, nothing passes; nor between two skin cells that only hold each other from
-        // beyond the reach of a neighbour.
+        // Out of reach, nothing passes.
         assert_eq!(pair(&p, 2.5, 0.0), (felt, [0.0; 6]));
-        let holding = Params {
-            skin_hold: 3.0,
-            skin_reach: 0.5,
-            ..p
-        };
-        assert_eq!(pair(&holding, 3.0, 1.0).1, [0.0; 6]);
         // Off, each cell feels alone.
         let alone = Params {
             stress_spread: 0.0,

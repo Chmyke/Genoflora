@@ -33,9 +33,6 @@ pub struct Cell {
     /// `rules::Gathered::press`: what its neighbours do to it, taken in slowly and shared with
     /// them (`rules::finish`).
     pub felt: [f32; 6],
-    /// How far the outer wall of the cell has yielded, as a share of its extent: the gap to a
-    /// skin neighbour up to which that wall is slack and does not pull (`rules::interact`).
-    pub slack: f32,
     /// How far the cell has switched on the genes of a new organ, from 0 to 1: a skin cell does
     /// where its auxin peaks, and its daughters keep them on for a while (`rules::finish`).
     pub bud: f32,
@@ -53,7 +50,6 @@ pub struct Cells {
     pub youth: Vec<f32>,
     pub skin: Vec<f32>,
     pub felt: Vec<[f32; 6]>,
-    pub slack: Vec<f32>,
     pub bud: Vec<f32>,
 }
 
@@ -69,7 +65,6 @@ impl Cells {
             youth: vec![1.0; capacity],
             skin: vec![0.0; capacity],
             felt: vec![[0.0; 6]; capacity],
-            slack: vec![0.0; capacity],
             bud: vec![0.0; capacity],
         }
     }
@@ -117,7 +112,6 @@ impl Cells {
                 youth: 1.0,
                 skin: 0.0,
                 felt: [0.0; 6],
-                slack: 0.0,
                 bud: 0.0,
             },
         );
@@ -137,7 +131,6 @@ impl Cells {
             youth: self.youth[i],
             skin: self.skin[i],
             felt: self.felt[i],
-            slack: self.slack[i],
             bud: self.bud[i],
         }
     }
@@ -150,7 +143,6 @@ impl Cells {
         self.youth[i] = cell.youth;
         self.skin[i] = cell.skin;
         self.felt[i] = cell.felt;
-        self.slack[i] = cell.slack;
         self.bud[i] = cell.bud;
     }
 

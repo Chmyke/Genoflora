@@ -68,9 +68,28 @@
   dans une page web aussi (relecture seulement, contraire à « jamais le web »). Première version :
   la plante en direct, caméra libre, pause, mêmes couleurs que la visionneuse.
 
+- Sortie de la boucle des feuilles (2026-12-09, tranché par Mickaël sur questions). Constat : du
+  2026-11-28 au 2026-12-03, quatre sections sur les feuilles, une dizaine de règles codées, aucune
+  adoptée ; chaque essai dans la plante entière révèle un effet de bord plus loin, qui devient la
+  « cause suivante ». Décisions :
+  - Un système neuf se met au point sur un banc réduit (dôme, colonne) avec les vraies fonctions
+    du juge, avant la plante entière. Limite fixée d'avance : trois essais sans adoption, puis
+    arrêt et blocage présenté à Mickaël, au lieu d'ajouter une règle.
+  - Les taches de la pointe partent de Smith 2006 (peau seule, pompes vers la voisine riche, zone
+    centrale), en deux paliers : dôme figé (pics espacés qui tiennent), puis dôme qui grandit (pics
+    qui se renouvellent). Mécanismes repris, jamais leurs chiffres. Portage dans la plante : lot à
+    part, avec sa propre limite.
+  - Une règle n'est recopiée sur le GPU qu'une fois adoptée ; elle naît toujours dans le juge avec
+    son test. Les règles réfutées sont supprimées (git les garde).
+  - Systèmes voulus, dans l'ordre de pertinence (avis de Claude, accepté) : vaisseaux et sève
+    (canalisation qui fait les vaisseaux, sève brute qui monte, sucre qui descend ; la réserve de
+    graine devient le sucre de départ), chloroplastes et photosynthèse, horloge interne, tropismes
+    puis circumnutation, eau et turgescence, cellules collées par leurs parois. Les réglages
+    viennent après. Raison : le transport à longue distance est la cause manquante la plus en amont
+    (cytokinine qui ne fait que diffuser le 2026-11-25, sucre réclamé partout par l'audit).
+
 ## Ouvert
 
-- Équations du premier modèle d'auxine : partir de Jönsson 2006 ou Smith 2006.
 - Forme des cellules : comment elles s'étirent. Pistes : ellipsoïdes qui s'allongent selon un
   axe ; ou rendu par cellules de Voronoï autour des centres (polyèdres jointifs, comme un vrai
   tissu, sans changer la mécanique) ; ou cellules déformables (modèle à sommets, plus cher).
@@ -103,9 +122,15 @@ Le reste de ce fichier est le journal des mesures : n'y chercher qu'une section 
   grossit encore sur une grande carte, fenêtre de réglage étroite, une pointe perdue ne revient
   pas, cap du bout de racine très variable (11 à 96° de la verticale, comme avant). Les grains
   lourds construisent encore l'axe de la racine (sans eux, pas de racine).
-- Éteints, dans le code : `dark_stretch` (n'a pas servi), `align` (mauvaise cause et mauvaise
-  direction), la tenue de la peau (`skin_hold`, `skin_reach` : paroi qui cède depuis le
-  2026-12-03, sans gain mesuré sur la plante). La fontaine de la racine est mise de côté.
+- Éteints, dans le code : `dark_stretch` (attend le jour et la nuit) ; en sursis jusqu'à la fin du
+  portage des taches dans la plante, puis supprimés s'ils ne sont pas adoptés : `bud_rate`,
+  `pin_half`, `wall_soft`, `skin_takes`. `light_production` reste : seule source d'auxine de
+  l'ancien génome `checks::bare()` et de ses tests, à revoir avec le sucre. La fontaine de la
+  racine est mise de côté.
+- Supprimés le 2026-12-09 (réfutés ou sans effet mesuré, git les garde) : `align`,
+  `ck_production`, la tenue de la peau (`skin_hold`, `skin_reach`, `skin_firm`, `skin_yield` et
+  l'état `Cell::slack`), `pin_plate`, `pin_heeds`. Avec les réglages par défaut, le juge reste au
+  bit près (chacun valait zéro).
 - Dette : la réserve de graine loge dans une case libre de la forme (`shape::RESERVE`).
 - Chantier clos (2026-12-03) : la direction d'allongement par les contraintes. Détail : dernières
   sections du journal.
