@@ -107,6 +107,14 @@ pub struct Drawn<'a> {
     pub youth: &'a Buffer,
 }
 
+/// The first rule switched on in `p` that only the judge has, if any.
+fn judge_only(p: &Params) -> Option<&'static str> {
+    [("pin_steep", p.pin_steep), ("pin_sat", p.pin_sat)]
+        .into_iter()
+        .find(|&(_, v)| v != 0.0)
+        .map(|(name, _)| name)
+}
+
 /// Uniform block of the shaders. Layout mirrors `Params` in `shaders/common.wgsl`.
 fn params_bytes(p: &Params, grid: &Grid, capacity: usize) -> Vec<u8> {
     let f = |v: f32| v.to_le_bytes();
@@ -200,6 +208,13 @@ impl GpuSim {
     /// Builds the engine and uploads `cells`. The capacity of `cells` is the most the plant can
     /// ever hold.
     pub fn new(p: &Params, cells: &Cells, adapter: Adapter) -> Result<Self, EngineError> {
+        // A rule reaches the shaders only once adopted (docs/contexte/Feuille de route.md): a
+        // genome that switches on one the shaders lack is refused, not computed wrong.
+        if let Some(rule) = judge_only(p) {
+            return Err(EngineError(format!(
+                "{rule} is a judge-only prototype: the shaders do not have it"
+            )));
+        }
         let software = adapter == Adapter::Software;
         let mut desc = wgpu::InstanceDescriptor::new_without_display_handle_from_env();
         if software {

@@ -21,7 +21,7 @@
 use geno_gpu::{Adapter, GpuSim};
 use geno_sim::checks::{
     Layer, across, budget, foci, heading, kept_neighbours, length_over_width, long_axis, patch, peaks,
-    profile, pulls_on, pumps_across, run, stress, under,
+    profile, pulls_on, pumps_across, reads_as_skin, run, skin_ties, stress, under,
 };
 use geno_sim::shape::PLATE;
 use geno_sim::{Cells, Engine, Params};
@@ -313,6 +313,38 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             println!(
                 "  auxin peaks on the skin within {PEAK_REACH:.0} of the summit (skin mean {mean:.3}): {}",
                 found.len()
+            );
+            // Whether the skin holds together as a sheet: a skin cell with few skin neighbours is
+            // a dead end where pumped auxin piles up (measured 2026-12-09 on the surface bench).
+            let ties = skin_ties(&cells, &p, near, |j| reads_as_skin(&cells, &p, j));
+            let mean_ties = |of: &[usize]| of.iter().sum::<usize>() as f32 / of.len().max(1) as f32;
+            let all: Vec<usize> = ties.iter().map(|t| t.1).collect();
+            let at_peaks: Vec<usize> = ties
+                .iter()
+                .filter(|t| {
+                    let q = cells.pr[t.0];
+                    found.iter().any(|k| k.at == [q[0], q[1], q[2]])
+                })
+                .map(|t| t.1)
+                .collect();
+            println!(
+                "  skin neighbours per skin cell there: {:.2} over {} cells ({:.0} % with 2 or fewer), {:.2} over the peaks",
+                mean_ties(&all),
+                all.len(),
+                100.0 * all.iter().filter(|&&n| n <= 2).count() as f32 / all.len().max(1) as f32,
+                mean_ties(&at_peaks)
+            );
+            // The same, skin read as the identity cells carry (`Cell::skin`), not from where
+            // their neighbours lie.
+            let carried: Vec<usize> = skin_ties(&cells, &p, near, |j| cells.skin[j] > 0.5)
+                .iter()
+                .map(|t| t.1)
+                .collect();
+            println!(
+                "  same, skin as the identity cells carry (above one half): {:.2} over {} cells ({:.0} % with 2 or fewer)",
+                mean_ties(&carried),
+                carried.len(),
+                100.0 * carried.iter().filter(|&&n| n <= 2).count() as f32 / carried.len().max(1) as f32
             );
             for (n, k) in found.iter().enumerate() {
                 let nearest = found

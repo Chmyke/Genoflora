@@ -248,6 +248,289 @@ pub fn peaks(c: &Cells, p: &Params, keep: impl Fn(&[f32; 4]) -> bool) -> (f32, V
     (mean, out)
 }
 
+/// Whether cell `i` reads as skin the way `peaks` reads it: `rules::skin` at least `SKIN`.
+pub fn reads_as_skin(c: &Cells, p: &Params, i: usize) -> bool {
+    crate::rules::skin(&gathered(c, p, i)) >= SKIN
+}
+
+/// The skin cells among those `keep` retains, each with how many of its neighbours are skin too:
+/// how well the skin holds together as a sheet. In an epidermis a cell has about six neighbours in
+/// its own layer; a skin cell with one or two is a dead end where auxin pumped along the skin
+/// piles up. Which cells are skin is `is_skin`'s answer (`reads_as_skin` on a plant).
+pub fn skin_ties(
+    c: &Cells,
+    p: &Params,
+    keep: impl Fn(&[f32; 4]) -> bool,
+    is_skin: impl Fn(usize) -> bool,
+) -> Vec<(usize, usize)> {
+    let skin: Vec<usize> = (0..c.count).filter(|&i| keep(&c.pr[i]) && is_skin(i)).collect();
+    skin.iter()
+        .map(|&i| {
+            let me = c.get(i);
+            let ties = (0..c.count)
+                .filter(|&j| {
+                    let mut g = crate::rules::Gathered::default();
+                    j != i && {
+                        crate::rules::interact(&me, &c.get(j), p, &mut g);
+                        g.neighbours > 0.0
+                    }
+                })
+                .filter(|&j| is_skin(j))
+                .count();
+            (i, ties)
+        })
+        .collect()
+}
+
+/// The genome `p` held still for the surface bench of the shoot tip (docs/Banc de surface.md): no
+/// growth, no force, no division (cells are mature), no gravity, no relay, no light-made hormone,
+/// no seed reserve, skin that stays as it is. Only auxin moves, by the rules of the judge.
+pub fn frozen_skin(p: Params) -> Params {
+    Params {
+        growth: 0.0,
+        elong: 0.0,
+        mob_rep: 0.0,
+        mob_adh: 0.0,
+        gravisense: 0.0,
+        light_production: 0.0,
+        young_production: 0.0,
+        youth_rate: 0.0,
+        skin_rate: 0.0,
+        ck_light: 0.0,
+        relay_made: 0.0,
+        restraint_made: 0.0,
+        seed_reserve: 0.0,
+        ..p
+    }
+}
+
+/// Closest two cells of a `skin_dome` may lie, in radii: they overlap a little, as cells pressed in
+/// a tissue (the bench has no force). Measured 2026-12-09: at 1.8 the darts leave holes, the sheet
+/// has 3 neighbours per cell against about 6 in a skin, and auxin gathers in the cells that have
+/// only 2 whatever the rules; at 1.3, 5.9 neighbours.
+pub const SHEET_GAP: f32 = 1.3;
+/// Band of the open lower edge of a `skin_dome` to leave out of a reading, in radii: cells there
+/// miss the neighbours below them, and auxin piles up against the edge (an artefact of the bench).
+pub const EDGE: f32 = 4.0;
+/// Darts thrown in a row without finding room before a `skin_dome` counts as full.
+const DART_MISSES: u32 = 4000;
+
+/// A single layer of skin cells of radius `r`, darts thrown evenly over the dome (a half sphere of
+/// radius `big` centred at height `centre`) and the cylinder under it (`tall` high), kept when no
+/// other cell lies closer than `gap`. Nearly even auxin, a hair of noise drawn from the seed.
+pub fn skin_dome(p: &Params, gap: f32, r: f32, big: f32, tall: f32, centre: f32) -> Cells {
+    let dome = 2.0 * std::f32::consts::PI * big * big;
+    let side = 2.0 * std::f32::consts::PI * big * tall;
+    let mut at: Vec<[f32; 3]> = Vec::new();
+    let (mut misses, mut dart) = (0, 0u32);
+    while misses < DART_MISSES {
+        let draw = |salt: u32| unit(hash(p.seed, dart, salt));
+        let around = 2.0 * std::f32::consts::PI * draw(1);
+        let spot = if draw(0) * (dome + side) < dome {
+            // Even over the half sphere: the height is even over the radius (Archimedes).
+            let up = big * draw(2);
+            let ring = (big * big - up * up).max(0.0).sqrt();
+            [ring * around.cos(), centre + up, ring * around.sin()]
+        } else {
+            [big * around.cos(), centre - tall * draw(2), big * around.sin()]
+        };
+        dart += 1;
+        let room = at
+            .iter()
+            .all(|o| (0..3).map(|k| (o[k] - spot[k]).powi(2)).sum::<f32>() >= gap * gap);
+        if room {
+            at.push(spot);
+            misses = 0;
+        } else {
+            misses += 1;
+        }
+    }
+    let mut cells = Cells::empty(at.len());
+    cells.count = at.len();
+    let volume = r * r * r;
+    for (i, a) in at.iter().enumerate() {
+        cells.pr[i] = [a[0], a[1], a[2], r];
+        cells.skin[i] = 1.0;
+        cells.youth[i] = 0.0;
+        let noise = 1.0 + 0.01 * (2.0 * unit(hash(p.seed, i as u32, 7)) - 1.0);
+        cells.h[i][crate::cells::AUXIN] = noise * volume;
+    }
+    cells
+}
+
+/// An auxin spot on a sheet of cells (`spots`): a cell richer than all its neighbours and than
+/// `PEAK_OVER_SKIN` times the mean of the sheet, with the patch around it.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Spot {
+    pub cell: usize,
+    pub at: [f32; 3],
+    /// Concentration in the cell, over the mean of the sheet.
+    pub over_mean: f32,
+    /// How many cells the patch holds: the cells joined to the peak through neighbours that each
+    /// hold at least half of what the peak holds. One: a lone cell, not a patch.
+    pub size: usize,
+}
+
+/// The auxin spots of the sheet made of the cells `keep` retains (neighbours as `rules::interact`
+/// sees them, within the sheet only), the strongest first, and the mean of the sheet.
+pub fn spots(c: &Cells, p: &Params, keep: impl Fn(usize) -> bool) -> (f32, Vec<Spot>) {
+    let sheet: Vec<usize> = (0..c.count).filter(|&i| keep(i)).collect();
+    let auxin = |i: usize| {
+        let r = c.pr[i][3];
+        c.h[i][crate::cells::AUXIN] / (r * r * r)
+    };
+    let neighbours: Vec<Vec<usize>> = sheet
+        .iter()
+        .map(|&i| {
+            let me = c.get(i);
+            sheet
+                .iter()
+                .copied()
+                .filter(|&j| {
+                    let mut g = crate::rules::Gathered::default();
+                    j != i && {
+                        crate::rules::interact(&me, &c.get(j), p, &mut g);
+                        g.neighbours > 0.0
+                    }
+                })
+                .collect()
+        })
+        .collect();
+    let place = |i: usize| sheet.binary_search(&i).unwrap_or(0);
+    let mean = sheet.iter().map(|&i| auxin(i)).sum::<f32>() / sheet.len().max(1) as f32;
+    let mut out: Vec<Spot> = sheet
+        .iter()
+        .enumerate()
+        .filter(|&(n, &i)| {
+            auxin(i) > PEAK_OVER_SKIN * mean && neighbours[n].iter().all(|&j| auxin(j) < auxin(i))
+        })
+        .map(|(n, &i)| {
+            let floor = 0.5 * auxin(i);
+            let mut patch = vec![n];
+            let mut seen = vec![false; sheet.len()];
+            seen[n] = true;
+            let mut k = 0;
+            while k < patch.len() {
+                for &j in &neighbours[patch[k]] {
+                    let m = place(j);
+                    if !seen[m] && auxin(j) >= floor {
+                        seen[m] = true;
+                        patch.push(m);
+                    }
+                }
+                k += 1;
+            }
+            Spot {
+                cell: i,
+                at: [c.pr[i][0], c.pr[i][1], c.pr[i][2]],
+                over_mean: auxin(i) / mean.max(1e-12),
+                size: patch.len(),
+            }
+        })
+        .collect();
+    out.sort_by(|a, b| b.over_mean.total_cmp(&a.over_mean));
+    (mean, out)
+}
+
+/// The auxin patches of the sheet made of the cells `keep` retains: groups of neighbouring cells
+/// that each hold more than `PEAK_OVER_SKIN` times the mean of the sheet, the biggest first. Each
+/// is read as a `Spot`: its richest cell, its centre (the mean of its cells weighted by their
+/// auxin), that cell over the mean, and how many cells it holds. Unlike `spots`, a broad patch with
+/// several maxima counts once.
+pub fn patches(c: &Cells, p: &Params, keep: impl Fn(usize) -> bool) -> (f32, Vec<Spot>) {
+    let sheet: Vec<usize> = (0..c.count).filter(|&i| keep(i)).collect();
+    let auxin = |i: usize| {
+        let r = c.pr[i][3];
+        c.h[i][crate::cells::AUXIN] / (r * r * r)
+    };
+    let mean = sheet.iter().map(|&i| auxin(i)).sum::<f32>() / sheet.len().max(1) as f32;
+    let rich: Vec<usize> = sheet
+        .iter()
+        .copied()
+        .filter(|&i| auxin(i) > PEAK_OVER_SKIN * mean)
+        .collect();
+    let touching = |a: usize, b: usize| {
+        let mut g = crate::rules::Gathered::default();
+        crate::rules::interact(&c.get(a), &c.get(b), p, &mut g);
+        g.neighbours > 0.0
+    };
+    let mut group = vec![usize::MAX; rich.len()];
+    let mut out = Vec::new();
+    for start in 0..rich.len() {
+        if group[start] != usize::MAX {
+            continue;
+        }
+        group[start] = start;
+        let mut members = vec![start];
+        let mut k = 0;
+        while k < members.len() {
+            let a = rich[members[k]];
+            for (m, &b) in rich.iter().enumerate() {
+                if group[m] == usize::MAX && touching(a, b) {
+                    group[m] = start;
+                    members.push(m);
+                }
+            }
+            k += 1;
+        }
+        let cells: Vec<usize> = members.iter().map(|&m| rich[m]).collect();
+        let total: f32 = cells.iter().map(|&i| auxin(i)).sum();
+        let richest = cells
+            .iter()
+            .copied()
+            .max_by(|&a, &b| auxin(a).total_cmp(&auxin(b)))
+            .unwrap_or(rich[start]);
+        out.push(Spot {
+            cell: richest,
+            at: [0, 1, 2].map(|d| cells.iter().map(|&i| c.pr[i][d] * auxin(i)).sum::<f32>() / total),
+            over_mean: auxin(richest) / mean.max(1e-12),
+            size: cells.len(),
+        });
+    }
+    out.sort_by(|a, b| b.size.cmp(&a.size).then(b.over_mean.total_cmp(&a.over_mean)));
+    (mean, out)
+}
+
+/// How evenly spots lie: the mean distance from each spot to its nearest other one, and the spread
+/// of those distances over their mean (0: a perfect lattice). None under two spots.
+pub fn spacing(spots: &[Spot]) -> Option<(f32, f32)> {
+    if spots.len() < 2 {
+        return None;
+    }
+    let nearest: Vec<f32> = spots
+        .iter()
+        .enumerate()
+        .map(|(n, a)| {
+            spots
+                .iter()
+                .enumerate()
+                .filter(|&(m, _)| m != n)
+                .map(|(_, b)| (0..3).map(|k| (a.at[k] - b.at[k]).powi(2)).sum::<f32>().sqrt())
+                .fold(f32::INFINITY, f32::min)
+        })
+        .collect();
+    let mean = nearest.iter().sum::<f32>() / nearest.len() as f32;
+    let var = nearest.iter().map(|d| (d - mean).powi(2)).sum::<f32>() / nearest.len() as f32;
+    Some((mean, var.sqrt() / mean.max(1e-12)))
+}
+
+/// Share of the spots of `before` that still have a spot of `after` within `within` of where they
+/// were: 1, every spot held; 0, all moved or vanished. 1 when `before` has none.
+pub fn held(before: &[Spot], after: &[Spot], within: f32) -> f32 {
+    if before.is_empty() {
+        return 1.0;
+    }
+    let kept = before
+        .iter()
+        .filter(|a| {
+            after
+                .iter()
+                .any(|b| (0..3).map(|k| (a.at[k] - b.at[k]).powi(2)).sum::<f32>() < within * within)
+        })
+        .count();
+    kept as f32 / before.len() as f32
+}
+
 /// How the neighbours of a cell press on it or pull on it, along and across a direction.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Stress {
@@ -907,6 +1190,128 @@ mod tests {
 
     fn judge(p: &Params, n: usize, capacity: usize) -> Reference {
         Reference::new(p, &lattice(n, capacity, p))
+    }
+
+    /// Patches of the surface bench (docs/Banc de surface.md) at two readings, 3000 steps apart,
+    /// on a dome of radius 12 over a cylinder 8 high, the lower edge left out.
+    fn bench_patches(p: &Params) -> Result<(Vec<Spot>, Vec<Spot>), EngineError> {
+        let (big, tall) = (12.0, 8.0);
+        let centre = p.surface + 40.0 + tall;
+        let mut sim = Reference::new(p, &skin_dome(p, SHEET_GAP, 1.0, big, tall, centre));
+        let mut read = || -> Result<Vec<Spot>, EngineError> {
+            for _ in 0..3000 {
+                sim.step();
+            }
+            let now = sim.snapshot()?;
+            Ok(patches(&now, p, |i| now.pr[i][1] > centre - tall + EDGE).1)
+        };
+        Ok((read()?, read()?))
+    }
+
+    // Step 1 of the surface bench: on a still skin, pumps that follow their richest neighbour
+    // steeply hold auxin in patches of several cells, evenly apart, that stay where they are.
+    // Measured 2026-12-09, four seeds: 7 to 9 patches of 9 to 13 cells, spacing spread 0.10 to
+    // 0.20, 80 to 100 % held; the reference rules make patches that wander (45 to 71 % held).
+    #[test]
+    #[ignore = "long: surface bench, run by the full check"]
+    fn steep_pumps_hold_even_patches_of_auxin_on_a_still_skin() -> Result<(), EngineError> {
+        let p = frozen_skin(Params {
+            pin_steep: 10.0,
+            ..Params::default()
+        });
+        let (before, after) = bench_patches(&p)?;
+        for found in [&before, &after] {
+            let size = found.iter().map(|s| s.size).sum::<usize>() as f32 / found.len().max(1) as f32;
+            let (_, spread) = spacing(found).unwrap_or((0.0, 1.0));
+            assert!(found.len() >= 3 && size >= 3.0 && spread <= 0.3, "{found:?}");
+        }
+        let kept = held(&before, &after, 1.5);
+        assert!(kept >= 0.8, "{kept}");
+        // The control: the reference rules, the same skin.
+        let (before, after) = bench_patches(&frozen_skin(Params::default()))?;
+        let wander = held(&before, &after, 1.5);
+        assert!(wander < 0.8, "{wander}");
+        Ok(())
+    }
+
+    #[test]
+    fn skin_ties_count_the_skin_neighbours_of_each_skin_cell() {
+        let p = Params::default();
+        // A sheet of three by three cells 1.9 apart, said to be skin, over a cell under its middle
+        // that is not.
+        let mut cells = Cells::empty(10);
+        cells.count = 10;
+        let h = p.surface + 30.0;
+        for n in 0..9 {
+            let (x, z) = ((n % 3) as f32 - 1.0, (n / 3) as f32 - 1.0);
+            cells.pr[n] = [1.9 * x, h, 1.9 * z, 1.0];
+        }
+        cells.pr[9] = [0.0, h - 1.9, 0.0, 1.0];
+        let sheet = |i: usize| i < 9;
+        let ties = skin_ties(&cells, &p, |_| true, sheet);
+        let of = |i: usize| ties.iter().find(|t| t.0 == i).map(|t| t.1);
+        // A corner touches two skin cells (the diagonal is out of reach); the middle one touches
+        // four, the cell under it not counted; the cell under is no skin, so not listed.
+        assert_eq!((of(0), of(4), of(9)), (Some(2), Some(4), None), "{ties:?}");
+        // Keeping only the left column lists three cells, their ties read in the whole tissue.
+        let left = skin_ties(&cells, &p, |q| q[0] < -1.0, sheet);
+        assert_eq!(left.iter().map(|t| t.1).collect::<Vec<_>>(), [2, 3, 2]);
+        // On a plant, skin is read from where the neighbours lie: the lone cell under the sheet
+        // has its only neighbour on one side.
+        assert!(reads_as_skin(&cells, &p, 9) && !reads_as_skin(&cells, &p, 4));
+    }
+
+    #[test]
+    fn a_spot_is_a_rich_cell_with_its_patch_and_spots_are_read_for_spacing_and_hold() {
+        let p = Params::default();
+        // A row of twelve cells 1.9 apart: each touches only the next one. A patch of three
+        // around the fourth cell, a lone rich cell at the tenth.
+        let row = [1.0, 1.0, 5.0, 8.0, 5.0, 1.0, 1.0, 1.0, 1.0, 6.0, 1.0, 1.0];
+        let mut cells = Cells::empty(row.len());
+        cells.count = row.len();
+        for (n, a) in row.iter().enumerate() {
+            cells.pr[n] = [1.9 * n as f32, 50.0, 0.0, 1.0];
+            cells.h[n][crate::cells::AUXIN] = *a;
+        }
+        let (mean, found) = spots(&cells, &p, |_| true);
+        assert!((mean - 32.0 / 12.0).abs() < 1e-6, "{mean}");
+        assert_eq!(
+            found.iter().map(|s| (s.cell, s.size)).collect::<Vec<_>>(),
+            [(3, 3), (9, 1)]
+        );
+        assert!((found[0].over_mean - 8.0 / mean).abs() < 1e-5, "{found:?}");
+        let (gap, spread) = spacing(&found).unwrap_or_default();
+        assert!(
+            (gap - 6.0 * 1.9).abs() < 1e-4 && spread.abs() < 1e-6,
+            "{gap} {spread}"
+        );
+        assert_eq!(spacing(&found[..1]), None);
+        // Only the patch is still there later: half the spots held.
+        assert_eq!(held(&found, &found[..1], 1.0), 0.5);
+        assert_eq!(held(&[], &found, 1.0), 1.0);
+        // Read as patches above twice the mean (5.33): the patch counts its one cell above (8),
+        // the lone cell its own; a broad patch with two maxima counts once.
+        let (_, groups) = patches(&cells, &p, |_| true);
+        assert_eq!(
+            groups.iter().map(|s| (s.cell, s.size)).collect::<Vec<_>>(),
+            [(3, 1), (9, 1)]
+        );
+        let mut broad = cells.clone();
+        for (n, a) in [(2, 9.5), (3, 8.0), (4, 9.0), (9, 7.0)] {
+            broad.h[n][crate::cells::AUXIN] = a;
+        }
+        let (bmean, groups) = patches(&broad, &p, |_| true);
+        assert_eq!(
+            groups.iter().map(|s| (s.cell, s.size)).collect::<Vec<_>>(),
+            [(2, 3), (9, 1)],
+            "{bmean}"
+        );
+        let centre = 1.9 * (2.0 * 9.5 + 3.0 * 8.0 + 4.0 * 9.0) / 26.5;
+        assert!((groups[0].at[0] - centre).abs() < 1e-4, "{groups:?}");
+        assert_eq!(spots(&broad, &p, |_| true).1.len(), 3);
+        // Leaving the patch out of the sheet leaves only the lone cell, against a lower mean.
+        let (_, rest) = spots(&cells, &p, |i| !(2..5).contains(&i));
+        assert_eq!(rest.iter().map(|s| s.cell).collect::<Vec<_>>(), [9]);
     }
 
     #[test]

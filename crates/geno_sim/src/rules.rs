@@ -186,10 +186,18 @@ pub fn interact(me: &Cell, other: &Cell, p: &Params, g: &mut Gathered) {
     // Under the skin, a cell carries pumps as far as it answers auxin (`carries`).
     let mine = (-dot(qi, &u)).max(0.0) * carries(p, me.skin, hi[0] / vi * answering(p, hi[3] / vi));
     let theirs = dot(qj, &u).max(0.0) * carries(p, other.skin, hj[0] / vj * answering(p, hj[3] / vj));
-    let moved = hj[0] * theirs / shared(other, p) - hi[0] * mine / shared(me, p);
+    // What a cell takes in saturates with what it already holds (`takes_in`).
+    let moved = hj[0] * theirs / shared(other, p) * takes_in(p, hi[0] / vi)
+        - hi[0] * mine / shared(me, p) * takes_in(p, hj[0] / vj);
     g.facing += mine;
     g.pumped += moved;
-    let cj = hj[0] / vj;
+    // How hard the neighbour draws the pumps: what it holds, or, as steeply as `pin_steep` says,
+    // how far it holds more than the cell (`steep_pull`).
+    let cj = if p.pin_steep > 0.0 {
+        steep_pull(p, hj[0] / vj - hi[0] / vi)
+    } else {
+        hj[0] / vj
+    };
     g.richer[0] -= cj * u[0];
     g.richer[1] -= cj * u[1];
     g.richer[2] -= cj * u[2];
@@ -199,6 +207,22 @@ pub fn interact(me: &Cell, other: &Cell, p: &Params, g: &mut Gathered) {
     g.flux[1] += sent * u[1];
     g.flux[2] += sent * u[2];
 }
+
+/// How hard a neighbour that holds `ahead` more auxin than the cell (a concentration, below zero
+/// when it holds less) draws its pumps, when they follow neighbours steeply (`pin_steep` above 0):
+/// exponentially, so that the richest neighbour takes nearly all of them. PIN1 of the skin
+/// gathers toward the neighbour with the most auxin, and the exponential form of that pull is the
+/// most critical part of the model that makes spots of auxin apart on a shoot tip (Smith et al.
+/// 2006). Only the shares between neighbours count (the pull is normalised), so the exponent is
+/// read against the cell itself and kept below what a float holds.
+/// PROTOTYPE (2026-12-09), judge only until adopted, off in the default genome.
+#[inline]
+pub fn steep_pull(p: &Params, ahead: f32) -> f32 {
+    (p.pin_steep * ahead).min(STEEPEST).exp()
+}
+
+/// Largest exponent `steep_pull` takes: e to it stays far from the largest float.
+const STEEPEST: f32 = 30.0;
 
 /// Share of what a cell does in answer to auxin that the relay it holds lets through, from 0 to
 /// 1: the centre of a shoot tip holds auxin and senses it, yet WUS switches off the genes of its
@@ -221,6 +245,17 @@ pub fn carries(p: &Params, skin: f32, auxin: f32) -> f32 {
     } else {
         1.0
     }
+}
+
+/// Share of what is pumped toward a cell holding `auxin` (a concentration) that it takes in: 1 at
+/// none, less the more it holds, as 1 / (1 + `pin_sat` auxin^2). In the model that makes spots of
+/// auxin apart on a shoot tip, the flux from one cell to the next saturates with the auxin of the
+/// cell that receives, and that saturation sets how far apart the spots lie (Smith et al. 2006,
+/// who chose its form without data). 0: a cell takes in all that comes, however much it holds.
+/// PROTOTYPE (2026-12-09), judge only until adopted, off in the default genome.
+#[inline]
+pub fn takes_in(p: &Params, auxin: f32) -> f32 {
+    1.0 / (1.0 + p.pin_sat * auxin * auxin)
 }
 
 /// By how much a cell divides what its pumps send to each neighbour, so that it never sends more
@@ -1196,6 +1231,59 @@ mod tests {
             c.pin = finish(&c, g, p).pin;
         }
         c.pin
+    }
+
+    #[test]
+    fn a_rich_cell_takes_in_less_of_what_is_pumped_toward_it_and_none_is_lost() {
+        let p = Params {
+            pin_sat: 0.25,
+            ..bare()
+        };
+        // The first cell pumps all its way toward the second (on +x), which holds `held`.
+        let pair = |p: &Params, held: f32| {
+            let mut a = cell([0.0; 3], 1.0, [1.0, 0.0]);
+            a.pin = [1.0, 0.0, 0.0, 0.0];
+            let b = cell([1.9, 0.0, 0.0], 1.0, [held, 0.0]);
+            let (mut ga, mut gb) = (Gathered::default(), Gathered::default());
+            interact(&a, &b, p, &mut ga);
+            interact(&b, &a, p, &mut gb);
+            (ga.pumped, gb.pumped)
+        };
+        let off = pair(&Params { pin_sat: 0.0, ..p }, 2.0);
+        // Holding 2, the receiver takes in 1 / (1 + 0.25 * 4) = half; what one loses the other gains.
+        let on = pair(&p, 2.0);
+        assert!(
+            (on.1 - 0.5 * off.1).abs() < 1e-6 && on.0 == -on.1,
+            "{on:?} {off:?}"
+        );
+        // An empty receiver takes in all.
+        assert_eq!(pair(&p, 0.0), pair(&Params { pin_sat: 0.0, ..p }, 0.0));
+    }
+
+    #[test]
+    fn steep_pumps_give_nearly_all_the_pull_to_the_richest_neighbour() {
+        let p = Params {
+            pin_steep: 5.0,
+            ..bare()
+        };
+        // A neighbour holding 2 on +x, one holding 1 on -x, the cell holding 1.
+        let gather = |p: &Params| {
+            let me = cell([0.0; 3], 1.0, [1.0, 0.0]);
+            let mut g = Gathered::default();
+            interact(&me, &cell([1.9, 0.0, 0.0], 1.0, [2.0, 0.0]), p, &mut g);
+            interact(&me, &cell([-1.9, 0.0, 0.0], 1.0, [1.0, 0.0]), p, &mut g);
+            g.richer[0] / g.richness
+        };
+        // Read in proportion, the richer side draws one third more than the even pull: (2 - 1) / 3.
+        assert!((gather(&Params { pin_steep: 0.0, ..p }) - 1.0 / 3.0).abs() < 1e-6);
+        // Read steeply: (e^5 - 1) / (e^5 + 1).
+        let steep = gather(&p);
+        assert!(
+            (steep - (5.0f32.exp() - 1.0) / (5.0f32.exp() + 1.0)).abs() < 1e-5,
+            "{steep}"
+        );
+        // The pull of a neighbour far richer stays finite.
+        assert!(steep_pull(&p, 1e6).is_finite());
     }
 
     #[test]

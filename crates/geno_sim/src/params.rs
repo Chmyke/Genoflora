@@ -53,6 +53,13 @@ pub struct Params {
     /// another (a gradient), so even neighbours pull its pumps nowhere. On (1) in the default genome
     /// since 2026-12-02.
     pub pin_fair: f32,
+    /// How steeply the pumps of a cell follow its richer neighbours, per unit of how much more
+    /// auxin a neighbour holds than the cell (`rules::steep_pull`). 0: in proportion to what each
+    /// neighbour holds. PROTOTYPE (2026-12-09), judge only until adopted.
+    pub pin_steep: f32,
+    /// How much what is pumped toward a cell saturates with the auxin it holds
+    /// (`rules::takes_in`). 0: not at all. PROTOTYPE (2026-12-09), judge only until adopted.
+    pub pin_sat: f32,
     /// Auxin flow through a cell at which its pumps follow the flow half as much as they can.
     pub flux_half: f32,
     /// How far the heavy grains settled on the lower side of a cell pull its pumps down (0: the
@@ -293,6 +300,8 @@ impl Params {
             "pin_hold" => &mut self.pin_hold,
             "pin_switch" => &mut self.pin_switch,
             "pin_fair" => &mut self.pin_fair,
+            "pin_steep" => &mut self.pin_steep,
+            "pin_sat" => &mut self.pin_sat,
             "flux_half" => &mut self.flux_half,
             "gravisense" => &mut self.gravisense,
             "grav_skin" => &mut self.grav_skin,
@@ -381,6 +390,9 @@ impl Default for Params {
             pin_hold: 1.0,
             pin_switch: 1.0,
             pin_fair: 1.0,
+            // Off: tried on the surface bench (docs/Banc de surface.md), judge only until adopted.
+            pin_steep: 0.0,
+            pin_sat: 0.0,
             flux_half: 0.01,
             gravisense: 0.3,
             grav_skin: 5.0,

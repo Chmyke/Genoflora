@@ -95,7 +95,14 @@
   tissu, sans changer la mécanique) ; ou cellules déformables (modèle à sommets, plus cher).
 - Rendu 3D multi-échelle : de la plante à la cellule, avec niveaux de détail.
 
-## État actuel (2026-11-28), à lire en premier
+## État actuel (2026-11-28, repris le 2026-12-09), à lire en premier
+
+- 2026-12-09 : sortie de la boucle des feuilles (« Décidé »), ménage des règles réfutées, contrôle
+  court (`check.ps1 -Quick`), banc de surface de la pointe (`docs/Banc de surface.md`). Palier 1
+  vert sur le banc : les pompes réparties de façon exponentielle (`pin_steep` 10, réservé au juge)
+  tiennent des plages d'auxine régulières, sur huit graines. Trouvé aussi : la peau de la plante
+  n'est pas une feuille (2,5 voisines de peau par cellule, contre environ 6 dans un épiderme).
+  Décision attendue de Mickaël sur la suite (dernière section du journal).
 
 Le reste de ce fichier est le journal des mesures : n'y chercher qu'une section précise.
 
@@ -2624,3 +2631,38 @@ pas à comparer l'effectif.
 Limite vue au film : une fois la face effacée, les deux filles sont des ellipsoïdes qui ne se
 touchent qu'en un point, un liseré clair les sépare jusqu'à ce qu'elles se pressent. C'était déjà
 le cas avant ; des cellules à facettes (une face par voisin) l'effaceraient, autre chantier.
+
+### Banc de surface de la pointe : trois essais, aucun adopté, et un banc qui n'était pas un tissu (2026-12-09)
+
+Détail, sources et tableaux : `docs/Banc de surface.md`. En bref :
+
+- Smith 2006 lu en entier : son cœur (pompes réparties de façon exponentielle vers la voisine
+  riche, flux qui sature dans la cellule qui reçoit, pompes montées par l'auxine, peau seule) est
+  fait de causes locales ; le renouvellement des pics repose chez lui sur des béquilles (zones et
+  ébauches imposées).
+- Banc : une couche de peau sur un dôme figé, les vraies règles du juge, 9 s pour 6000 pas. Mesure
+  neuve `checks::spots`, `spacing`, `held`, avec leur test.
+- Essais : règles de la référence (taches d'une cellule, comme dans la plante), `pin_steep`
+  (exponentiel, une graine sur quatre), `pin_sat` (saturation, une fois sur vingt). Aucun adopté ;
+  les deux restent éteints, réservés au juge, le moteur GPU refuse un génome qui les allume.
+- Trouvé en cherchant pourquoi rien ne changeait l'espacement : les taches retombaient sur les
+  mêmes cellules, celles à 2 voisines d'une feuille trop clairsemée (3 voisines par cellule contre
+  environ 6 dans un épiderme). Feuille corrigée : la référence fait des plages de 13 à 25 cellules
+  qui voyagent, sans régularité.
+- Question ouverte que cela pose sur la plante : les taches d'une cellule mesurées le 2026-12-02
+  viennent-elles du même défaut, une peau dont les cellules ont trop peu de voisines dans la peau ?
+  Non mesuré.
+
+Suite, même jour, choix A1 de Mickaël (mesurer avant d'essayer), aucune règle neuve :
+
+- La peau de la plante (sonde `report`, `checks::skin_ties`) : près du sommet, une cellule de peau
+  a 2,5 voisines de peau (identité `Cell::skin`), la moitié en ont 2 ou moins ; la peau lue par la
+  géométrie (`rules::skin`, celle de `checks::peaks`) ne garde que des cellules isolées (0,3
+  voisine). Les taches d'une cellule du 2026-12-02 tenaient en partie à cette lecture, et la peau
+  est trop peu liée pour porter un motif (le banc à 3 voisines faisait des taches d'une cellule).
+- Le banc mesuré en plages (`checks::patches`) sur la feuille corrigée : la référence fait des
+  plages régulières qui voyagent ; `pin_steep` de 10 ou 20 les tient en place, quatre graines sur
+  quatre chacun, et sur un dôme plus grand (même espacement, deux fois plus de plages). Seuil entre
+  5 et 10. Test long : `steep_pumps_hold_even_patches_of_auxin_on_a_still_skin`, avec son témoin.
+- `pin_steep` n'est pas adopté dans la plante : le portage est un lot à part, et la peau de la
+  plante n'offre pas encore la feuille que le banc suppose.
