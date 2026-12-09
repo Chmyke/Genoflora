@@ -10,6 +10,7 @@
 pub mod bench;
 pub mod bonds;
 pub mod cells;
+pub mod centre;
 pub mod checks;
 pub mod cut;
 pub mod engine;

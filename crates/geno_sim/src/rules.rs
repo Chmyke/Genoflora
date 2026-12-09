@@ -1,6 +1,7 @@
 //! The local rules of a cell. Every rule is written here first, then mirrored in the GPU shaders.
 
 use crate::cells::{Cell, Cells, SUGAR, VEIN};
+use crate::centre;
 use crate::cut::{self, bound, reach};
 use crate::fate;
 use crate::hash::axis;
@@ -400,9 +401,10 @@ pub fn finish(me: &Cell, g: &Gathered, p: &Params) -> Cell {
     let relay = hi[3] + p.relay_diffusion * g.spread[3] + p.relay_made * induced * competent * volume
         - p.relay_decay * hi[3];
     // A cell of the skin that holds relay makes the restraint signal, which goes back to where
-    // the relay is made.
-    let restraint = hi[2] + p.restraint_diffusion * g.spread[2] + p.restraint_made * told * skin(g) * volume
-        - p.restraint_decay * hi[2];
+    // the relay is made (`centre::makes_restraint`: which cells, at which dose).
+    let restraint =
+        hi[2] + p.restraint_diffusion * g.spread[2] + centre::makes_restraint(p, told, skin(g)) * volume
+            - p.restraint_decay * hi[2];
     let push = dot(&g.disp, &g.disp).sqrt();
     let held = (1.0 - p.soil_grip * soil * exposed / push.max(1e-12)).max(0.0);
     // A cell grows by pushing its wall out with its own pressure: what presses back on the wall

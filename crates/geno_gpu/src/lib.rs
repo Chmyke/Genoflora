@@ -120,6 +120,8 @@ fn judge_only(p: &Params) -> Option<&'static str> {
         ("tor_young", p.tor_young),
         ("tor_relay", p.tor_relay),
         ("commit_steep", p.commit_steep),
+        ("restraint_inner", p.restraint_inner),
+        ("restraint_dual", p.restraint_dual),
         ("vein_rate", p.vein_rate),
         ("vein_pumps", p.vein_pumps),
         ("vein_takes", p.vein_takes),

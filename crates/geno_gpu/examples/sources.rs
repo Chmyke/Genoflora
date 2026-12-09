@@ -2,7 +2,9 @@
 //! the card, then reads the plant in slices across gravity, from the top down: height (0 at the
 //! seed), cells, mean youth, then the four terms that call a cell young in `rules::finish`
 //! (auxin it holds, relay, seed reserve, new organ), each as its mean over the slice, then the
-//! share of all the auxin the plant makes per step that the slice makes (`rules::turnover`).
+//! share of all the auxin the plant makes per step that the slice makes (`rules::turnover`), the
+//! share of its cells young enough to divide, and what calls the relay there (`rules::finish`):
+//! cytokinin as the cell reads it through the restraint, and sugar through TOR.
 //! Usage: cargo run --release -p geno_gpu --example sources -- <steps> [seed=1] [capacity=8192]
 //!        [judge=1] [any parameter of the genome, as name=value]
 //! `judge=1` grows the seedling on the judge instead of the card (slow: every pair at every
@@ -11,7 +13,8 @@
 use geno_gpu::{Adapter, GpuSim};
 use geno_sim::cells::RELAY;
 use geno_sim::checks::run;
-use geno_sim::rules::turnover;
+use geno_sim::params::YOUNG;
+use geno_sim::rules::{answering, ck_heard, heard, turnover};
 use geno_sim::{Cells, Engine, Params, Reference, soil};
 
 /// Thickness of a slice, in dividing radii.
@@ -58,7 +61,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         "{} cells after {steps} steps; auxin made per step {total:.3}",
         c.count
     );
-    println!("height cells youth | auxin relay reserve organ | share of auxin made");
+    println!("height cells youth | auxin relay reserve organ | auxin made | young | cytokinin sugar");
     let slice = SLICE * p.r_div;
     let mut top = hi;
     while top > lo {
@@ -72,8 +75,15 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         let ca = |i: usize| c.h[i][0] / volume(i);
         let cw = |i: usize| c.h[i][RELAY] / volume(i);
         let cr = |i: usize| c.sap[i][geno_sim::cells::SUGAR] / volume(i);
+        // What calls the relay, as in `rules::finish`.
+        let reading = |i: usize| {
+            let (a, w) = (ca(i), cw(i));
+            let push = ck_heard(&p, a, c.h[i][1] / volume(i), w)
+                * (p.ck_block / (p.ck_block + a * answering(&p, w)));
+            push * heard(&p, c.h[i][2] / volume(i))
+        };
         println!(
-            "{:6.1} {:5} {:.2} | {:.2} {:.2} {:.2} {:.2} | {:.3}",
+            "{:6.1} {:5} {:.2} | {:.2} {:.2} {:.2} {:.2} | {:.3} | {:.2} | {:.2} {:.2}",
             top - 0.5 * slice,
             inside.len(),
             mean(&|i| c.youth[i]),
@@ -82,6 +92,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             mean(&|i| cr(i) / (p.reserve_half + cr(i))),
             mean(&|i| c.bud[i]),
             inside.iter().map(|&i| made[i]).sum::<f32>() / total,
+            mean(&|i| f32::from(u8::from(c.youth[i] > YOUNG))),
+            mean(&reading),
+            mean(&|i| p.tor_relay * cr(i) / (p.reserve_half + cr(i))),
         );
         top -= slice;
     }

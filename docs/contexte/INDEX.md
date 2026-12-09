@@ -17,4 +17,5 @@
 | Où la plante fait son auxine, ce qui tient ses cellules jeunes (sonde `sources`, plantule sur le juge avec `judge=1`) | Feuille de route, « Sources d'auxine localisées » (fin du journal) |
 | Banc des vaisseaux : plantule figée (`geno_sim::bench`, `still`), sonde `vessel_bench`, essais | Feuille de route, « Vaisseaux et sève » (fin du journal) |
 | Engagement à mûrir : une cellule sortie du méristème n'y revient plus (`geno_sim::fate`), essais | Feuille de route, « Engagement à mûrir » (fin du journal) |
+| Frontière du centre : qui fait la retenue (CLV3), seuil de WUS (`geno_sim::centre`), essais | Feuille de route, « Frontière du centre » (fin du journal) |
 | Audit de réalisme : chaque décision du modèle face au réel, les cinq à corriger d'abord | `docs/Audit de réalisme.md` |

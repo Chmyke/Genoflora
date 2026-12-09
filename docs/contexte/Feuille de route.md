@@ -109,6 +109,9 @@
   - Après la photosynthèse (A1, 2026-12-09) : lot « engagement à mûrir ». Une cellule qui quitte
     le méristème s'engage et perd sa compétence pour de bon (bascule sans retour), avec les règles
     du sucre allumées (essai 3 du lot photosynthèse). Peut débloquer tige, sources et vaisseaux.
+  - Après l'engagement à mûrir (A1, 2026-12-09) : lot « frontière du centre ». Ce qui fait du
+    relais un domaine net au centre de la pointe plutôt qu'un dégradé (boucle WUS et CLV3), sur le
+    même banc (plantule sur le juge, sucre et engagement de l'essai 1 allumés), trois essais au plus.
   - Banc (« le plus réaliste », choix laissé à Claude) : une vraie plantule du juge figée à un pas
     donné (sa géométrie, ses hormones), croissance et division arrêtées, où seuls le transport, les
     pompes, les vaisseaux et le sucre tournent. Critères, quatre graines sur quatre : un brin de
@@ -167,6 +170,8 @@ Le reste de ce fichier est le journal des mesures : n'y chercher qu'une section 
   `ck_production`, la tenue de la peau (`skin_hold`, `skin_reach`, `skin_firm`, `skin_yield` et
   l'état `Cell::slack`), `pin_plate`, `pin_heeds`. Avec les réglages par défaut, le juge reste au
   bit près (chacun valait zéro).
+- Frontière du centre (2026-12-09) : essai 3 (`restraint_dual=1`, `centre.rs`) tient tige, sommet et
+  hauteur sur quatre graines, la pointe fait 0,40 à 0,50 de l'auxine ; adoption soumise à Mickaël.
 - Engagement à mûrir (2026-12-09) : trois essais, aucun adopté ; la tige mûrit enfin (`fate.rs`),
   mais la pointe reste sur son seuil, faute d'un centre net (fin du journal). Blocage présenté.
 - Photosynthèse et sucre (2026-12-09) : trois essais, aucun adopté ; le sucre sauve la pointe
@@ -2981,3 +2986,57 @@ la tige a le mieux mûri (2 et 4) font le moins d'auxine en tout et le moins de 
 
 Outils : `vessel_bench` accepte `judge=1` (la plantule pousse sur le juge) et `grow.<nom>=valeur`
 (génome de pousse) ; un `nom=valeur` simple reste au banc seul.
+
+### Frontière du centre : trois essais, le centre devient net avec le seuil de WUS (2026-12-09)
+
+Décision de Mickaël (A1) : ce qui fait du relais un domaine net au centre de la pointe, même banc
+(sonde `sources`, `judge=1`, 8000 pas, quatre graines), sucre et engagement de l'essai 1 du lot
+précédent allumés (`photo=0.004 growth_cost=0.12 sugar_spread=0.01 tor_young=1 relay_young=1
+tor_relay=1 commit_half=0.3 commit_steep=4`).
+
+Mesure d'abord (la sonde `sources` lit maintenant, par tranche, la part des cellules qui peuvent
+se diviser et ce qui appelle le relais : cytokinine lue à travers la retenue, sucre par TOR). Le
+relais diffuse peu (longueur de diffusion sous une cellule) : il est fait sur place. Graines 2 et
+4 : centre déjà net (jeunes 0,72 puis 0,05), la pointe ne fait que 0,21 à 0,38 de l'auxine parce
+qu'un millier de cellules mûres en font chacune le dixième d'une jeune (`production`). Graines 1
+et 3 : zone jeune sur 12 rayons (0,95, 0,57 ; 1,00, 0,91, 0,54), la cytokinine lue y appelle
+encore le relais (0,18 à 0,26, puis 0,08 à 0,10), et la retenue, faite par la peau là où le relais
+est le plus riche, freine surtout le sommet.
+
+Règle neuve (`centre.rs`, juge seul, éteinte, refusée par la carte, avec ses tests) : qui fait la
+retenue (CLV3). `restraint_inner` : les cellules sous la peau la font aussi, comme les cellules
+souches des trois couches ; `restraint_dual` : une dose de relais proche du plein l'éteint au lieu
+de l'allumer (WUS lu comme un seuil, Perales 2016), si bien que la retenue naît au bord du domaine
+du relais et non sur lui. Éteinte, la règle donne les mêmes bits (ordre des produits gardé).
+
+| Essai | Cellules | Hauteur | Sommet | Tige | Part de la pointe |
+|---|---|---|---|---|---|
+| départ (engagement, essai 1) | 1119 à 1382 | 15,3 à 26,1 | 0,62 à 0,79 | 0,01 à 0,24 | 0,21 à 0,49 |
+| 1 : `ck_skin=1` rejoué (cytokinine activée par la peau jeune, LOG4) | 591 à 1336 | 10,4 à 21,6 | 0 / 0,76 / 0,72 / 0 | 0 à 0,20 | 0,21 à 0,50 |
+| 2 : `restraint_inner=1 restraint_dual=1` | 528 à 971 | 10,3 à 13,5 | 0 / 0 / 0 / 0,55 | 0 à 0,19 | 0,18 à 0,37 |
+| 3 : `restraint_dual=1` (la peau seule, au bord du relais) | 1790 à 2427 | 27,0 à 30,7 | 0,71 à 0,73 | 0,01 à 0,04 | 0,40 / 0,44 / 0,50 / 0,45 |
+
+Critère (pointe à la moitié de l'auxine, tige à 0,1 au plus, sommet à 0,6 au moins, 70 % de la
+hauteur) : l'essai 3 tient la tige, le sommet et la hauteur sur les quatre graines, la part de la
+pointe sur une seule (0,40 à 0,50). Pas adopté au sens du critère ; décision présentée à Mickaël.
+
+Ce que les trois désignent. Essai 1 : une cytokinine faite par la seule peau jeune s'éteint avec
+elle, la pointe a un état mort stable (deux graines). Essai 2 : faite aussi dans le dedans, la
+retenue est bien plus abondante (`restraint_made` était réglé pour la peau seule) et tue trois
+pointes ; les cellules du dedans restent à rejouer avec une retenue mesurée, pas réfutées. Essai
+3 : la première plante où tout tient sur quatre graines, et la plus régulière d'une graine à
+l'autre (sommet 0,71 à 0,73). Le domaine est net : jeunes 0,99 à 1,00 au sommet, 0,34 à 0,51 dans
+la tranche dessous, 0 à 0,04 ensuite ; la cytokinine lue passe de 0,43 au sommet à 0,12 à 0,16
+dessous. Ce qui manque à la part de la pointe est la fabrication de fond des cellules mûres
+(`production`, le dixième d'une jeune, sur 1500 à 2000 cellules) : question de réglage ou du
+critère, pas de cause ; dans le réel toute cellule fait un peu d'auxine (Ljung 2001), la racine
+aussi.
+
+Banc des vaisseaux rejoué sur la plantule de l'essai 3 (réglages des essais 2 et 3 du lot des
+vaisseaux) : aucun brin continu, tige 0,18 à 0,61, aucun vaisseau dans la racine, sucre 1,7 à 2,0
+fois plus tôt (contre 3,1 à 3,4 sur deux graines avec la plantule de l'engagement). L'auxine
+descend la tige de plus en plus fort (0,2 au sommet, 2,5 à 4,5 plus bas), mais toujours répartie
+sur sa section (cellules à flux fort : 0 à 8 % par tranche de tige, 64 à 98 % dans la racine).
+Des sources localisées ne suffisent donc pas à canaliser : la cause suivante est dans la tige
+elle-même (ce qui fait qu'une cellule qui draine gagne ses voisines au lieu de les perdre), non
+mesurée ici. Règles des vaisseaux gardées éteintes.
