@@ -5,7 +5,9 @@
 //! distance to its axis), root depth, root width, share of their neighbours the mature cells of
 //! the stem kept over the last steps, mean bonds per cell, bonds lost for want of a free slot,
 //! share of the bonds whose two cells no longer touch, mean pressure on a cell (the sum of how
-//! deep its neighbours overlap it, in radii: growth stops when it reaches `1 / squeeze_hold`).
+//! deep its neighbours overlap it, in radii: growth stops when it reaches `1 / squeeze_hold`),
+//! and how many skin neighbours a skin cell of the air has (cells with open walls,
+//! `checks::exposure` at least `skin_half`; about six in an epidermis).
 //! Usage: cargo run --release -p geno_sim --example glue -- <steps> <snapshots> <wall strength>
 //!        [capacity=2048] [touch=1.2] [hold=0.1] [creep=0.01] [across=1]
 //!        [any parameter of the genome, as name=value]
@@ -13,7 +15,7 @@
 //! `hold`, `creep`, `across`: see `bonds::Glue`.
 
 use geno_sim::bonds::Glue;
-use geno_sim::checks::{kept_neighbours, run};
+use geno_sim::checks::{exposure, kept_neighbours, run, skin_ties};
 use geno_sim::rules::{Gathered, interact};
 use geno_sim::{Cells, Engine, Params, Reference};
 
@@ -51,7 +53,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     } else {
         Reference::new(&p, &seed)
     };
-    println!("step cells air height width root_depth root_width kept bonds dropped apart pressure");
+    println!("step cells air height width root_depth root_width kept bonds dropped apart pressure skin_ties");
     for shot in 1..=shots {
         let watched = SLIDE_STEPS.min(steps / shots);
         run(&mut sim, steps / shots - watched, Some(p.divide_every));
@@ -94,8 +96,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
         let apart = apart as f32 / all.max(1) as f32;
         let pressure = pressure / cells.count.max(1) as f32;
+        let open: Vec<bool> = (0..cells.count)
+            .map(|j| exposure(&cells, &p, j) >= p.skin_half)
+            .collect();
+        let ties = skin_ties(&cells, &p, |q| in_air(q), |j| open[j]);
+        let ties = ties.iter().map(|t| t.1).sum::<usize>() as f32 / ties.len().max(1) as f32;
         println!(
-            "{:>6} {:>5} {:>5} {height:>5.1} {:>5.1} {depth:>5.1} {:>5.1} {kept:>4.2} {bonds:>4.1} {dropped} {apart:>4.2} {pressure:>4.2}",
+            "{:>6} {:>5} {:>5} {height:>5.1} {:>5.1} {depth:>5.1} {:>5.1} {kept:>4.2} {bonds:>4.1} {dropped} {apart:>4.2} {pressure:>4.2} {ties:>4.2}",
             shot * (steps / shots),
             cells.count,
             air.len(),

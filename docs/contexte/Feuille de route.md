@@ -2684,3 +2684,26 @@ sommet) :
   (`skin_hold`, 2026-12-03) a été réfutée parce qu'elle contracte la peau ; la version fidèle
   demande une paroi partagée avec sa longueur de repos par paire, que la carte ne garde pas. C'est
   un choix d'architecture, soumis à Mickaël.
+
+Essai 1 (sans règle neuve) : le prototype des parois partagées du juge (`bonds.rs`, longueur de
+repos qui cède), jugé cette fois sur la peau. Sonde `glue` (colonne neuve : voisines de peau d'une
+cellule de peau à l'air, peau lue par `exposure`), `touch=1.5`, 12000 pas, plafond 2048 :
+
+| Parois | Cellules | Voisines de peau | Liens entre cellules qui ne se touchent plus | Pression |
+|---|---|---|---|---|
+| aucune (référence du juge) | 572 / 962 / 2048 | 2,55 / 2,54 / 2,51 | | 0,19 à 0,30 |
+| force 0,05 | 244 / 496 / 676 | 3,24 / 3,14 / 3,02 | 41 % | 0,66 à 0,69 |
+| force 0,2 | 88 / 177 / 226 | 3,81 / 3,35 / 4,05 | 32 % | 1,0 à 1,1 |
+| force 1 ou 4 | positions infinies dès le pas 4000 | | | |
+
+Non adopté : la peau gagne une voisine au mieux (loin des 6 d'un épiderme), au prix d'une plante
+étouffée. Le juge sur la carte (GPU) et le juge seul donnent la même référence (2,5) : le défaut
+est dans le modèle, pas dans la copie. Trouvé en chemin : à force 1 ou plus le prototype diverge,
+ce qui n'était pas le cas le 2026-11-26 (parois « raides » mesurées) ; régression non cherchée,
+probablement depuis le ménage (`dfa9c20` a touché `bonds.rs`).
+
+Ce que cela désigne : une cellule ronde posée sur un tas ne laisse pas de place de côté ; la peau
+d'un vrai méristème est une couche de cellules aplaties, pressées côte à côte par la poussée du
+dedans contre une paroi externe tendue. Les deux causes restantes touchent le modèle de cellule
+ou le moteur (paroi externe continue qui porte la tension, ou parois partagées sur la carte) :
+soumis à Mickaël avant tout autre essai.
