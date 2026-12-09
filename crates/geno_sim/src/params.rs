@@ -115,6 +115,12 @@ pub struct Params {
     /// Cytokinin a cell makes per step, per unit of its volume, in full light (light wakes the
     /// shoot tip through cytokinin, Pfeiffer et al. 2016).
     pub ck_light: f32,
+    /// How far the making of cytokinin is kept to the young skin, from 0 (any lit cell makes it)
+    /// to 1 (only a lit cell that is skin and young, in proportion to both): the active cytokinin
+    /// of a shoot tip is made by LOG4 in its outer layer (Chickarmane et al. 2012), and light acts
+    /// on the tip through it (Pfeiffer et al. 2016). PROTOTYPE (2026-12-09), judge only until
+    /// adopted.
+    pub ck_skin: f32,
     /// Same as `diffusion`, for cytokinin.
     /// It has no preferred direction.
     pub ck_diffusion: f32,
@@ -145,6 +151,10 @@ pub struct Params {
     /// (cytokinin does not keep a shoot cell young by itself: it switches on a protein, WUS, that
     /// passes from cell to cell and does).
     pub relay_made: f32,
+    /// How far making the relay needs the cell to be young, from 0 (any cell that hears
+    /// cytokinin makes it) to 1 (in proportion to its youth): a cell that has matured has lost
+    /// the competence of the meristem (Gordon et al. 2009). PROTOTYPE (2026-12-09), judge only.
+    pub relay_young: f32,
     /// Same as `diffusion`, for the relay.
     pub relay_diffusion: f32,
     /// Fraction of the relay lost per step.
@@ -338,6 +348,8 @@ impl Params {
             "burn" => &mut self.burn,
             "burn_half" => &mut self.burn_half,
             "ck_light" => &mut self.ck_light,
+            "ck_skin" => &mut self.ck_skin,
+            "relay_young" => &mut self.relay_young,
             "ck_diffusion" => &mut self.ck_diffusion,
             "ck_decay" => &mut self.ck_decay,
             "ck_half" => &mut self.ck_half,
@@ -449,6 +461,8 @@ impl Default for Params {
             // deep it lies (measured 2026-11-25: fading ten times slower, it was the same all over
             // the stem and the relay switched on everywhere).
             ck_light: 0.3,
+            ck_skin: 0.0,
+            relay_young: 0.0,
             ck_diffusion: 0.05,
             ck_decay: 0.01,
             ck_half: 1.0,

@@ -161,6 +161,8 @@ Le reste de ce fichier est le journal des mesures : n'y chercher qu'une section 
   `ck_production`, la tenue de la peau (`skin_hold`, `skin_reach`, `skin_firm`, `skin_yield` et
   l'état `Cell::slack`), `pin_plate`, `pin_heeds`. Avec les réglages par défaut, le juge reste au
   bit près (chacun valait zéro).
+- Sources d'auxine localisées (2026-12-09) : trois essais, aucun adopté ; la pointe ne tient
+  que par le relais, il lui manque le sucre (photosynthèse). Blocage présenté (fin du journal).
 - Vaisseaux et sève (2026-12-09) : banc de la plantule figée, trois essais, aucun adopté ; le
   flux d'auxine de la tige est diffus, il manque des sources localisées. Blocage présenté (fin du
   journal).
@@ -2832,3 +2834,42 @@ réel, la fabrication d'auxine (TAA1, YUCCA) est propre à la pointe et aux jeun
 cellule de tige mûre répond à l'auxine sans en fabriquer beaucoup. Cause à traiter en premier
 dans ce lot : ce qui distingue une cellule qui fabrique l'auxine d'une cellule qui n'y répond
 que (à lire dans les sources avant de coder).
+
+Suite, même jour (« il faut enchaîner », Mickaël) : mesure, sources, banc, trois essais, aucun
+adopté.
+
+Mesure (sonde neuve `sources` : par tranche, jeunesse, les quatre termes qui l'appellent dans
+`finish`, part de l'auxine faite) : ce n'est pas l'auxine qui tient la tige jeune, c'est le
+relais (terme 0,14 à 0,31 dans la tige, 0,68 sous le sommet ; auxine 0,01 à 0,06 ; réserve
+épuisée). Les deux tranches de la pointe ne font que 12 à 21 % de l'auxine. Chaîne : toute cellule
+éclairée fait la cytokinine (`ck_light`), la tige l'entend, fait du relais, reste à mi-jeunesse
+et fait l'auxine.
+
+Sources lues (agent, Europe PMC) : LOG4, qui active la cytokinine, est dans la couche externe du
+méristème (Chickarmane 2012) ; la lumière n'en fait pas faire plus, elle en empêche la
+destruction (CKX5 et CKX6 la détruisent à l'obscurité) et elle est perçue hors du méristème ; le
+sucre, par TOR, est requis avec elle pour allumer WUS (Pfeiffer 2016) ; WUS est tenu au centre
+organisateur, entre autres par le domaine du récepteur AHK4 (Gordon 2009) ; la capacité à faire
+l'auxine est la plus forte dans les plus jeunes feuilles et chute avec l'âge (Ljung 2001), la
+tige n'y était pas mesurée.
+
+Banc : la plantule pousse sur le juge lui-même (`sources judge=1` : 8000 pas en 82 s, même forme
+que sur la carte), quatre graines. Critère fixé d'avance : la pointe (8 sous le sommet) fait au
+moins la moitié de l'auxine, la tige sous elle a une jeunesse moyenne d'au plus 0,1, le sommet
+reste jeune (au moins 0,6) et la plante garde 70 % de sa hauteur.
+
+| Réglage | Part de la pointe | Jeunesse de la tige | Sommet | Hauteur | Cellules |
+|---|---|---|---|---|---|
+| référence | 0,12 à 0,21 | 0,22 à 0,32 | 0,56 à 0,78 | 23 à 29 | 1037 à 2226 |
+| 1 : `ck_skin=1` (cytokinine faite par la peau jeune seule) | 0,17 à 0,51 | 0 à 0,23 | 0,23 à 0,30 | 8 à 13 | 455 à 510 |
+| 2 : la même, `ck_light` 1,5 ou 3 | 0,08 à 0,14 | 0,53 à 0,79 | 0,83 à 0,85 | 29 à 31 | 8192 (carte pleine) |
+| 3 : `relay_young=1` (relais fait à proportion de la jeunesse, AHK4) | 0,27 à 0,44 | 0 à 0,33 | 0,26 à 0,33 | 8 à 14 | 467 à 553 |
+
+Ce que les trois désignent : tout ce qui confine la jeunesse à la pointe la tue aussi, tout ce qui
+la nourrit davantage rajeunit la tige entière. La pointe ne tient que par un seul signal (le
+relais), posé sur son seuil : contraire au réel, déjà noté par l'audit. Dans le réel un second
+entretien, indépendant, la tient : le sucre, par TOR, requis avec la lumière pour allumer WUS. Le
+sucre existe (`Cell::sap`), mais rien ne le fabrique encore : la cause en amont est la
+photosynthèse (le système suivant de la liste « Décidé »), puis le sucre qui allume la pointe.
+`ck_skin` et `relay_young` restent éteints, réservés au juge, à rejouer avec ce second entretien
+(règle « bloqué n'est pas réfuté »). Blocage présenté à Mickaël.

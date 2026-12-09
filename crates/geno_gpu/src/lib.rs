@@ -113,6 +113,8 @@ fn judge_only(p: &Params) -> Option<&'static str> {
     [
         ("pin_steep", p.pin_steep),
         ("pin_sat", p.pin_sat),
+        ("ck_skin", p.ck_skin),
+        ("relay_young", p.relay_young),
         ("vein_rate", p.vein_rate),
         ("vein_pumps", p.vein_pumps),
         ("vein_takes", p.vein_takes),

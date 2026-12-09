@@ -360,8 +360,11 @@ pub fn finish(me: &Cell, g: &Gathered, p: &Params) -> Cell {
     let lit = soil::shaded(p, soil::light(p, pi), g.cover);
     let [made, decayed, burnt] = turnover(me, lit, p);
     let auxin = hi[0] + p.diffusion * g.spread[0] + p.polar * g.pumped + made - decayed - burnt;
-    // Cytokinin is made where light reaches the cell, then wanders with no preferred direction.
-    let cytokinin = hi[1] + p.ck_diffusion * g.spread[1] + p.ck_light * lit * volume - p.ck_decay * hi[1];
+    // Cytokinin is made where light reaches the cell, as far as `ck_skin` says only by young skin,
+    // then wanders with no preferred direction.
+    let maker = 1.0 - p.ck_skin + p.ck_skin * me.skin * me.youth;
+    let cytokinin =
+        hi[1] + p.ck_diffusion * g.spread[1] + p.ck_light * lit * volume * maker - p.ck_decay * hi[1];
     // Even growth, up to the dividing size: holding a lot of auxin, or holding cytokinin while
     // auxin is scarce.
     let (ca, cc, cw) = (hi[0] / volume, hi[1] / volume, hi[3] / volume);
@@ -386,8 +389,12 @@ pub fn finish(me: &Cell, g: &Gathered, p: &Params) -> Cell {
     // Cytokinin does not keep a cell young by itself: where it calls, the cell makes a relay that
     // passes from cell to cell, and the relay does. The restraint signal dulls that call.
     let reading = ck_push * heard(p, hi[2] / volume);
-    let relay =
-        hi[3] + p.relay_diffusion * g.spread[3] + p.relay_made * reading * volume - p.relay_decay * hi[3];
+    // Only a cell of the meristem switches the relay on, as far as `relay_young` says: a cell
+    // that has matured has lost that competence (WUS is held to the organising centre, where the
+    // cytokinin receptor AHK4 is, Gordon et al. 2009).
+    let competent = 1.0 - p.relay_young + p.relay_young * me.youth;
+    let relay = hi[3] + p.relay_diffusion * g.spread[3] + p.relay_made * reading * competent * volume
+        - p.relay_decay * hi[3];
     // A cell of the skin that holds relay makes the restraint signal, which goes back to where
     // the relay is made.
     let restraint = hi[2] + p.restraint_diffusion * g.spread[2] + p.restraint_made * told * skin(g) * volume
@@ -1618,6 +1625,44 @@ mod tests {
         divide_now(&mut cells, &p, 0);
         assert_eq!(cells.count, 2);
         assert_eq!((cells.sap[0][SUGAR], cells.sap[1][SUGAR]), (4.0, 4.0));
+    }
+
+    #[test]
+    fn a_mature_cell_makes_no_relay_as_far_as_relay_young_says() {
+        let p = Params {
+            relay_decay: 0.0,
+            ..bare()
+        };
+        let made = |relay_young: f32, youth: f32| {
+            let mut c = cell([0.0, p.surface + 20.0, 0.0], 1.0, [0.0, 3.0]);
+            c.youth = youth;
+            finish(&c, &Gathered::default(), &Params { relay_young, ..p }).h[3]
+        };
+        assert!(made(0.0, 0.0) > 0.0);
+        assert_eq!(made(0.0, 0.0), made(0.0, 1.0));
+        assert_eq!(made(1.0, 0.0), 0.0);
+        assert_eq!(made(1.0, 1.0), made(0.0, 1.0));
+    }
+
+    #[test]
+    fn only_young_skin_makes_cytokinin_as_far_as_ck_skin_says() {
+        let p = Params {
+            ck_light: 0.01,
+            ck_decay: 0.0,
+            ..bare()
+        };
+        let made = |ck_skin: f32, skin: f32, youth: f32| {
+            let mut c = cell([0.0, p.surface + 20.0, 0.0], 1.0, [0.0, 0.0]);
+            (c.skin, c.youth) = (skin, youth);
+            finish(&c, &Gathered::default(), &Params { ck_skin, ..p }).h[1]
+        };
+        // Off: any lit cell makes it, skin or not.
+        assert_eq!(made(0.0, 0.0, 0.0), made(0.0, 1.0, 1.0));
+        assert!(made(0.0, 0.0, 0.0) > 0.0);
+        // On: a mature inner cell makes none, young skin all of it, in proportion to both.
+        assert_eq!(made(1.0, 0.0, 0.0), 0.0);
+        assert_eq!(made(1.0, 1.0, 1.0), made(0.0, 0.0, 0.0));
+        assert!((made(1.0, 0.5, 0.5) - 0.25 * made(0.0, 0.0, 0.0)).abs() < 1e-9);
     }
 
     #[test]
