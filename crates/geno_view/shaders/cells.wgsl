@@ -1,5 +1,7 @@
-// Draws every cell as its true ellipsoid: one camera-facing quad per cell, and the fragment
-// shader intersects the view ray with the ellipsoid (an impostor: exact shape, no mesh).
+// Draws every cell as its true shape: one camera-facing quad per cell, and the fragment shader
+// intersects the view ray with the ellipsoid of the cell, cut by its flat faces (an impostor:
+// exact shape, no mesh). A cell laying a plate shows it through its body, as a translucent
+// cell does under the microscope.
 // The cell buffers are the simulation's own (layouts in geno_gpu/shaders/common.wgsl).
 struct View {
     view_proj: mat4x4<f32>,
@@ -14,7 +16,7 @@ struct View {
     look: vec4<f32>,
 }
 struct State { count: u32, epoch: u32, pad0: u32, pad1: u32 }
-struct Shape { a: vec4<f32>, b: vec4<f32>, c: vec4<f32> }
+struct Shape { a: vec4<f32>, b: vec4<f32>, c: vec4<f32>, d: vec4<f32>, e: vec4<f32>, f: vec4<f32>, g: vec4<f32> }
 
 @group(0) @binding(0) var<uniform> V: View;
 @group(0) @binding(1) var<storage, read> S: State;
@@ -33,6 +35,12 @@ struct Out {
     @location(2) @interpolate(flat) n_diag: vec3<f32>,
     @location(3) @interpolate(flat) n_off: vec3<f32>,
     @location(4) @interpolate(flat) value: f32,
+    // Cell position, its two flat faces (outward normal, offset; w above 0.5e30: none) and its
+    // plate (normal, radius; w below zero: none).
+    @location(5) @interpolate(flat) at: vec3<f32>,
+    @location(6) @interpolate(flat) face0: vec4<f32>,
+    @location(7) @interpolate(flat) face1: vec4<f32>,
+    @location(8) @interpolate(flat) plate: vec4<f32>,
 }
 
 const CORNERS = array<vec2<f32>, 6>(
@@ -70,12 +78,17 @@ fn cell(@builtin(vertex_index) v: u32, @builtin(instance_index) i: u32) -> Out {
         out.clip = vec4<f32>(2.0, 2.0, 2.0, 1.0);
         return out;
     }
-    // The quad covers the sphere that bounds the cell (its half-length), with room for perspective.
-    let corner = CORNERS[v] * s.c.y * 1.3;
+    // The quad covers the sphere that bounds the cell (its ellipsoid, wherever its centre lies),
+    // with room for perspective.
+    let corner = CORNERS[v] * (sqrt(dot(s.d.xyz, s.d.xyz)) + s.c.y) * 1.3;
     let world = p.xyz + V.right.xyz * corner.x + V.up.xyz * corner.y;
     out.clip = V.view_proj * vec4<f32>(world, 1.0);
     out.world = world;
-    out.centre = p.xyz;
+    out.centre = p.xyz + s.d.xyz;
+    out.at = p.xyz;
+    out.face0 = s.f;
+    out.face1 = s.g;
+    out.plate = vec4<f32>(s.e.xyz, s.d.w);
     out.n_diag = s.a.xyz;
     out.n_off = vec3<f32>(s.a.w, s.b.x, s.b.y);
     out.value = shown(i);
@@ -126,15 +139,47 @@ fn paint(in: Out) -> Pixel {
     let c = dot(oc, apply(in.n_diag, in.n_off, oc)) - 1.0;
     let disc = b * b - 4.0 * a * c;
     if (disc < 0.0) { discard; }
-    let t = (-b - sqrt(disc)) / (2.0 * a);
-    let hit = V.eye.xyz + t * d;
-    let normal = normalize(apply(in.n_diag, in.n_off, hit - in.centre));
+    // The ray is inside the ellipsoid from t_in to t_out; each face cuts that span.
+    var t_in = (-b - sqrt(disc)) / (2.0 * a);
+    var t_out = (-b + sqrt(disc)) / (2.0 * a);
+    var flat_side = vec3<f32>(0.0);
+    let faces = array<vec4<f32>, 2>(in.face0, in.face1);
+    for (var k = 0u; k < 2u; k++) {
+        let f = faces[k];
+        if (f.w > 0.5e30) { continue; }
+        let along = dot(f.xyz, d);
+        let room = f.w - dot(f.xyz, V.eye.xyz - in.at);
+        if (abs(along) < 1e-8) {
+            if (room < 0.0) { discard; }
+            continue;
+        }
+        let t = room / along;
+        if (along > 0.0) {
+            t_out = min(t_out, t);
+        } else if (t > t_in) {
+            t_in = t;
+            flat_side = f.xyz;
+        }
+    }
+    if (t_in > t_out) { discard; }
+    let hit = V.eye.xyz + t_in * d;
+    var normal = normalize(apply(in.n_diag, in.n_off, hit - in.centre));
+    if (dot(flat_side, flat_side) > 0.0) { normal = flat_side; }
     var base = sequential(in.value);
     if (u32(V.look.x) == 4u) { base = diverging(in.value); }
     // Soft light from the camera side and from above, darker toward the rim so cells read apart.
     let facing = max(dot(normal, -d), 0.0);
     let above = 0.5 + 0.5 * dot(normal, V.sky.xyz);
     var colour = base * (0.45 + 0.4 * facing + 0.15 * above);
+    // The plate seen through the cell: the ray crosses its disc inside the cell.
+    if (in.plate.w >= 0.0) {
+        let along = dot(in.plate.xyz, d);
+        if (abs(along) > 1e-8) {
+            let t = dot(in.plate.xyz, in.at - V.eye.xyz) / along;
+            let on = V.eye.xyz + t * d - in.at;
+            if (t > t_in && t < t_out && dot(on, on) <= in.plate.w * in.plate.w) { colour = colour * 0.6; }
+        }
+    }
     // Under the surface, the soil in front tints the cell.
     if (dot(hit, V.sky.xyz) < V.look.y) { colour = mix3(colour, vec3<f32>(0.62, 0.52, 0.40), 0.15); }
     let clip = V.view_proj * vec4<f32>(hit, 1.0);

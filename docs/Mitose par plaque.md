@@ -1,6 +1,8 @@
 # Mitose par plaque
 
-Conception validée le 2026-12-09 (choix A1, échelle visible, géométrie B1). Reste à planifier.
+Conception validée le 2026-12-09 (choix A1, échelle visible, géométrie B1), construite le même jour.
+Ce qui a changé à la construction, et pourquoi, est dans « Écarts à la construction » en fin de
+document.
 
 ## Intention
 
@@ -158,3 +160,34 @@ continuer de passer ses tests (décision de Claude).
 - Stockage des faces (forme des tampons, alignement GPU).
 - Vitesse de relâchement d'une face libre, et règle de choix de l'emplacement à libérer.
 - Ordre de livraison (juge complet, puis GPU, puis rendu) et découpage en commits.
+
+## Écarts à la construction (2026-12-09, décisions de Claude à revoir)
+
+Mesurés pendant la construction ; chacun corrige une cause, pas un symptôme.
+
+- **Une face s'arrondit toujours, pressée ou non** (au lieu de rester plate tant que la sœur la
+  presse, § 5). Mesure : des faces gardées pour de bon laissaient, après quelques générations, des
+  cellules éclats de l'ellipsoïde de leur grand-mère (deux emplacements ne suffisent pas pour un
+  tissu), jusqu'au NaN. Une cellule à faces garde ici une forme d'ellipsoïde : la face plate est
+  la trace de la coupe, et elle s'efface en une quinzaine de pas (`face_relax` 0,05). Pour revenir
+  en arrière, il faudrait des cellules à facettes (une face par voisin), un autre chantier.
+- **Comment une face s'arrondit** : l'ellipsoïde s'aplatit le long de la normale de la face, son
+  bout opposé fixe (`cut::round_off`). Une demi-boule devient l'ellipsoïde inscrit dans sa moitié,
+  exactement la fille d'avant la plaque. Mesure : garder l'ellipsoïde de la mère et seulement
+  reculer la face ramenait chaque fille sur la position de sa mère, et la graine poussait en boule.
+- **Le volume se rend par homothétie autour de la position** (ellipsoïde, centre et faces
+  ensemble), au lieu de gonfler l'ellipsoïde autour de son centre : exact en un coup, et stable
+  quand le centre de l'ellipsoïde passe derrière une face pressée (mesure : divergence).
+- **La demi-longueur d'une cellule coupée** est la moitié de sa plus grande traversée passant par
+  sa position. Mesurée depuis la position, elle rendait chaque fille prête à se rediviser aussitôt.
+- **Une face ne répond qu'à une face proche** (moins d'un quart de rayon) et en vis-à-vis, pas
+  seulement de normale opposée : une face de même direction plus loin dans une file de cellules
+  la tirait à zéro.
+- **Le recouvrement de deux calottes est compté** (intégrale en 32 tranches, reproductible sur le
+  GPU) : le négliger donnait un volume nul à une cellule coupée deux fois à angle droit.
+- **Le test de la tige d'une graine couchée passe de 0,78 à 0,7** : graine 3 à 0,72 avec la
+  plaque, 0,79 avec une plaque instantanée, 0,54 sans partage des contraintes. L'attente coûte la
+  différence ; le partage garde son effet.
+- **Le test du sol dur passe de 0,9 à 0,93** : écart expliqué par la mesure (plaque instantanée :
+  22,8 contre 26,9, comme avant ; avec la plaque : 23,1 contre 25,4). L'attente de la plaque, la
+  même dans les deux sols, pèse sur le rythme de la pointe autant que le sol.

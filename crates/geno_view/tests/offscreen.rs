@@ -132,3 +132,70 @@ fn cutting_hides_the_near_half() -> Result<(), EngineError> {
     assert!(w > 20, "only {w} pixels wide");
     Ok(())
 }
+
+/// Pixels that are not the air colour, as a mask.
+fn mask(picture: &[u8]) -> Vec<bool> {
+    let air = pixel(picture, 2, 2);
+    picture.as_chunks::<4>().0.iter().map(|px| *px != air).collect()
+}
+
+#[test]
+fn a_division_does_not_change_the_silhouette() -> Result<(), EngineError> {
+    use geno_sim::shape::{PLATE, PLATE_DIR};
+    let p = no_ground();
+    // A cell twice as long upward, its plate across its length about to reach its wall.
+    let (mut cells, look) = scene(1.0, 1.0);
+    let up = [0.0, 1.0, 0.0];
+    cells.shape[0][PLATE_DIR..PLATE_DIR + 3].copy_from_slice(&up);
+    let rim = geno_sim::cut::rim(&cells.shape[0], &up);
+    cells.shape[0][PLATE] = rim - 0.5 * p.plate_speed;
+    let before = mask(&picture(&p, &cells, &look)?);
+    geno_sim::rules::divide(&mut cells, &p, 0);
+    assert_eq!(cells.count, 2);
+    let after = mask(&picture(&p, &cells, &look)?);
+    let changed = before.iter().zip(&after).filter(|(a, b)| a != b).count();
+    let shown = before.iter().filter(|&&a| a).count();
+    assert!(shown > 1000, "only {shown} pixels of cell");
+    assert!(
+        changed as f32 <= 0.005 * before.len() as f32,
+        "{changed} pixels changed out of {}",
+        before.len()
+    );
+    Ok(())
+}
+
+#[test]
+fn a_plate_shows_through_the_cell() -> Result<(), EngineError> {
+    use geno_sim::shape::{PLATE, PLATE_DIR};
+    let p = no_ground();
+    let (mut cells, look) = scene(1.0, 0.0);
+    let plain = pixel(&picture(&p, &cells, &look)?, SIZE / 2, SIZE / 2);
+    // A plate facing the camera (which stands on -x), half way to the wall.
+    cells.shape[0][PLATE_DIR..PLATE_DIR + 3].copy_from_slice(&[1.0, 0.0, 0.0]);
+    cells.shape[0][PLATE] = 0.5;
+    let laid = pixel(&picture(&p, &cells, &look)?, SIZE / 2, SIZE / 2);
+    let sum = |px: [u8; 4]| u32::from(px[0]) + u32::from(px[1]) + u32::from(px[2]);
+    assert!(
+        sum(laid) as f32 <= 0.75 * sum(plain) as f32,
+        "{laid:?} against {plain:?}"
+    );
+    Ok(())
+}
+
+#[test]
+fn a_half_cell_shows_its_flat_face() -> Result<(), EngineError> {
+    use geno_sim::shape::FACES;
+    let p = no_ground();
+    let (cells, look) = scene(1.0, 0.0);
+    let (w, h) = covered(&picture(&p, &cells, &look)?);
+    // Only the lower half of the ball is left: a flat face upward, through the centre.
+    let mut half = cells.clone();
+    let f = FACES[0];
+    half.shape[0][f..f + 4].copy_from_slice(&[0.0, 1.0, 0.0, 0.0]);
+    let (w2, h2) = covered(&picture(&p, &half, &look)?);
+    assert!(
+        (h2 as f32 - 0.5 * h as f32).abs() <= 2.5 && (w2 as f32 - w as f32).abs() <= 2.5,
+        "{w2} x {h2} against {w} x {h}"
+    );
+    Ok(())
+}
