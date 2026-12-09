@@ -20,8 +20,8 @@
 //! `seed_relay` is the relay the seed cell holds at first (an embryo already carries its tip).
 use geno_gpu::{Adapter, GpuSim};
 use geno_sim::checks::{
-    Layer, across, budget, foci, heading, kept_neighbours, length_over_width, long_axis, patch, peaks,
-    profile, pulls_on, pumps_across, reads_as_skin, run, skin_ties, stress, under,
+    Layer, across, budget, exposure, foci, heading, kept_neighbours, length_over_width, long_axis, patch,
+    peaks, profile, pulls_on, pumps_across, reads_as_skin, run, skin_ties, stress, under,
 };
 use geno_sim::shape::PLATE;
 use geno_sim::{Cells, Engine, Params};
@@ -345,6 +345,93 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 mean_ties(&carried),
                 carried.len(),
                 100.0 * carried.iter().filter(|&&n| n <= 2).count() as f32 / carried.len().max(1) as f32
+            );
+            // Why: whether the cells that carry the skin identity lie at the surface (their
+            // neighbours on one side), how many neighbours they have in all, and how many of the
+            // cells at the surface carry the identity.
+            let carrying: Vec<usize> = (0..cells.count)
+                .filter(|&j| near(&cells.pr[j]) && cells.skin[j] > 0.5)
+                .collect();
+            let surface: Vec<usize> = (0..cells.count)
+                .filter(|&j| near(&cells.pr[j]) && reads_as_skin(&cells, &p, j))
+                .collect();
+            let all_ties = skin_ties(&cells, &p, near, |_| true);
+            let total = |of: &[usize]| {
+                of.iter()
+                    .map(|j| all_ties.iter().find(|t| t.0 == *j).map_or(0, |t| t.1))
+                    .sum::<usize>() as f32
+                    / of.len().max(1) as f32
+            };
+            println!(
+                "  skin identity: {} cells carry it, {:.0} % of them at the surface, {:.1} neighbours each in all; {:.0} % of the {} surface cells carry it",
+                carrying.len(),
+                100.0 * carrying.iter().filter(|&&j| reads_as_skin(&cells, &p, j)).count() as f32
+                    / carrying.len().max(1) as f32,
+                total(&carrying),
+                100.0 * surface.iter().filter(|&&j| cells.skin[j] > 0.5).count() as f32
+                    / surface.len().max(1) as f32,
+                surface.len()
+            );
+            // The same read from the walls that face nothing (`rules::exposed`, what makes a
+            // cell become skin from `skin_half` on): how the carriers split, and the ties of the
+            // open cells among themselves.
+            let open = |j: usize| exposure(&cells, &p, j) >= p.skin_half;
+            let bands = [0.0, 0.1, 0.2, 0.3, 0.5, 2.0];
+            let split: Vec<String> = bands
+                .windows(2)
+                .map(|w| {
+                    let n = carrying
+                        .iter()
+                        .filter(|&&j| (w[0]..w[1]).contains(&exposure(&cells, &p, j)))
+                        .count();
+                    format!("{:.1}-{:.1}: {n}", w[0], w[1])
+                })
+                .collect();
+            let open_ties: Vec<usize> = skin_ties(&cells, &p, near, open).iter().map(|t| t.1).collect();
+            println!(
+                "  carriers by open walls [{}]; open cells (>= {:.2}): {}, {:.2} open neighbours each ({:.0} % with 2 or fewer)",
+                split.join(", "),
+                p.skin_half,
+                open_ties.len(),
+                mean_ties(&open_ties),
+                100.0 * open_ties.iter().filter(|&&n| n <= 2).count() as f32 / open_ties.len().max(1) as f32
+            );
+            // How far apart open cells lie: for each, the gaps to its three nearest open cells
+            // and to its nearest inner cell, over the sum of the two radii (neighbours from
+            // `reach` down). A skin of cells pressed side by side reads about 1 to its fellows.
+            let close: Vec<(usize, bool)> = (0..cells.count)
+                .filter(|&j| near(&cells.pr[j]))
+                .map(|j| (j, open(j)))
+                .collect();
+            let opens: Vec<usize> = close.iter().filter(|c| c.1).map(|c| c.0).collect();
+            let gap = |a: usize, b: usize| {
+                let (x, y) = (cells.pr[a], cells.pr[b]);
+                (0..3).map(|d| (x[d] - y[d]).powi(2)).sum::<f32>().sqrt() / (x[3] + y[3])
+            };
+            let mut third = Vec::new();
+            let mut inner = Vec::new();
+            for &a in &opens {
+                let mut g: Vec<f32> = opens.iter().filter(|&&b| b != a).map(|&b| gap(a, b)).collect();
+                g.sort_by(f32::total_cmp);
+                if g.len() >= 3 {
+                    third.push(g[2]);
+                }
+                let nearest_inner = close
+                    .iter()
+                    .filter(|c| !c.1)
+                    .map(|c| gap(a, c.0))
+                    .fold(f32::INFINITY, f32::min);
+                inner.push(nearest_inner);
+            }
+            let median = |v: &mut Vec<f32>| {
+                v.sort_by(f32::total_cmp);
+                v.get(v.len() / 2).copied().unwrap_or(0.0)
+            };
+            println!(
+                "  gap over radii, median: third nearest open cell {:.2}, nearest inner cell {:.2} (reach {:.2})",
+                median(&mut third),
+                median(&mut inner),
+                p.reach
             );
             for (n, k) in found.iter().enumerate() {
                 let nearest = found

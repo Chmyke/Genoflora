@@ -2666,3 +2666,21 @@ Suite, même jour, choix A1 de Mickaël (mesurer avant d'essayer), aucune règle
   5 et 10. Test long : `steep_pumps_hold_even_patches_of_auxin_on_a_still_skin`, avec son témoin.
 - `pin_steep` n'est pas adopté dans la plante : le portage est un lot à part, et la peau de la
   plante n'offre pas encore la feuille que le banc suppose.
+
+Suite, même jour, choix A1 de Mickaël (une peau qui fait feuille), d'abord mesurer pourquoi la peau
+est peu liée (sonde `report`, `checks::exposure`, graines 1 et 2, pas 20000, à moins de 30 du
+sommet) :
+
+- L'identité de peau est juste : 92 % des cellules qui la portent ont au moins 0,3 de paroi libre
+  (`exposed`), aucune n'est enfouie. Ce n'est donc pas l'identité qui fuit vers le dedans.
+- Ces cellules ont 6,3 voisines en tout, mais 2,3 seulement parmi les cellules de surface (61 %
+  en ont 2 ou moins) : le reste, ce sont des cellules du dedans.
+- Distances (sur la somme des deux rayons, médiane) : la troisième cellule de surface la plus
+  proche est à 1,29, au-delà de la portée (1,2) ; la cellule du dedans la plus proche est à 0,87
+  (pressée). Les cellules de peau ne se touchent plus de côté : le dedans s'intercale entre elles,
+  comme des billes sur un tas, pas comme un épiderme où les parois de côté restent collées.
+- Cause réelle désignée : dans un tissu, deux cellules qui partagent une paroi ne se séparent
+  jamais (elle ne se déchire pas, les cellules ne glissent pas). La tenue par attraction
+  (`skin_hold`, 2026-12-03) a été réfutée parce qu'elle contracte la peau ; la version fidèle
+  demande une paroi partagée avec sa longueur de repos par paire, que la carte ne garde pas. C'est
+  un choix d'architecture, soumis à Mickaël.

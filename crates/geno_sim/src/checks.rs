@@ -248,6 +248,12 @@ pub fn peaks(c: &Cells, p: &Params, keep: impl Fn(&[f32; 4]) -> bool) -> (f32, V
     (mean, out)
 }
 
+/// Share of the walls of cell `i` that face no other cell (`rules::exposed`): what makes a cell
+/// become skin (`skin_half` and over).
+pub fn exposure(c: &Cells, p: &Params, i: usize) -> f32 {
+    crate::rules::exposed(&gathered(c, p, i))
+}
+
 /// Whether cell `i` reads as skin the way `peaks` reads it: `rules::skin` at least `SKIN`.
 pub fn reads_as_skin(c: &Cells, p: &Params, i: usize) -> bool {
     crate::rules::skin(&gathered(c, p, i)) >= SKIN
@@ -1259,6 +1265,17 @@ mod tests {
         // On a plant, skin is read from where the neighbours lie: the lone cell under the sheet
         // has its only neighbour on one side.
         assert!(reads_as_skin(&cells, &p, 9) && !reads_as_skin(&cells, &p, 4));
+        // Its walls: the middle of the sheet has neighbours on all sides but one (the cell
+        // under it), the corner on one side; the lone cell under has one neighbour.
+        let (corner, middle, under) = (
+            exposure(&cells, &p, 0),
+            exposure(&cells, &p, 4),
+            exposure(&cells, &p, 9),
+        );
+        assert!(
+            middle < corner && corner < under && (under - 1.0).abs() < 1e-5,
+            "{corner} {middle} {under}"
+        );
     }
 
     #[test]
