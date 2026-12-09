@@ -103,6 +103,9 @@
     encore parce qu'un autre système manque n'est pas supprimée ; elle reste éteinte et suivie.
     Seule une règle réfutée par la mesure est supprimée. Les règles des vaisseaux restent donc, à
     rejouer sur le banc dès que les sources seront localisées.
+  - Après les sources d'auxine (A1, 2026-12-09) : lot « photosynthèse et sucre ». Les cellules
+    éclairées font du sucre, la croissance le consomme, et le sucre réveille la pointe avec la
+    lumière (TOR). Cause en amont des deux blocages (vaisseaux, sources localisées).
   - Banc (« le plus réaliste », choix laissé à Claude) : une vraie plantule du juge figée à un pas
     donné (sa géométrie, ses hormones), croissance et division arrêtées, où seuls le transport, les
     pompes, les vaisseaux et le sucre tournent. Critères, quatre graines sur quatre : un brin de
@@ -161,6 +164,8 @@ Le reste de ce fichier est le journal des mesures : n'y chercher qu'une section 
   `ck_production`, la tenue de la peau (`skin_hold`, `skin_reach`, `skin_firm`, `skin_yield` et
   l'état `Cell::slack`), `pin_plate`, `pin_heeds`. Avec les réglages par défaut, le juge reste au
   bit près (chacun valait zéro).
+- Photosynthèse et sucre (2026-12-09) : trois essais, aucun adopté ; le sucre sauve la pointe
+  (essai 3), la tige reste à mi-jeunesse parce que la jeunesse est réversible. Blocage présenté.
 - Sources d'auxine localisées (2026-12-09) : trois essais, aucun adopté ; la pointe ne tient
   que par le relais, il lui manque le sucre (photosynthèse). Blocage présenté (fin du journal).
 - Vaisseaux et sève (2026-12-09) : banc de la plantule figée, trois essais, aucun adopté ; le
@@ -2873,3 +2878,37 @@ sucre existe (`Cell::sap`), mais rien ne le fabrique encore : la cause en amont 
 photosynthèse (le système suivant de la liste « Décidé »), puis le sucre qui allume la pointe.
 `ck_skin` et `relay_young` restent éteints, réservés au juge, à rejouer avec ce second entretien
 (règle « bloqué n'est pas réfuté »). Blocage présenté à Mickaël.
+
+### Photosynthèse et sucre : trois essais, la pointe sauvée par le sucre, la tige toujours à mi-jeunesse (2026-12-09)
+
+Décision de Mickaël (A1) : photosynthèse et sucre. Règles neuves (`sugar.rs`, juge seul,
+éteintes, refusées par la carte, avec leurs tests) : une cellule éclairée fait du sucre à
+proportion de sa lumière et de sa maturité (`photo`) ; grandir coûte du sucre par volume gagné,
+sans sucre pas de croissance (`growth_cost`) ; le sucre n'entretient la jeunesse que d'une
+cellule déjà jeune (`tor_young`, TOR) ; le sucre allume le relais comme la cytokinine, chacun
+suffisant seul (`tor_relay`, Pfeiffer 2016). Sources lues (agent) : le sucre seul allume WUS par
+TOR, même à l'obscurité, la lumière seule aussi ; le sucre ne réveille que des méristèmes (Xiong
+2013) ; à la pointe, TOR demande sucre et lumière, l'auxine pouvant remplacer la lumière (Li 2017,
+PNAS) ; le méristème n'a pas que des proplastes (couches L1 et L3 à thylakoïdes, L2 sans,
+Charuvi 2012) : « jeune = sans chloroplaste » est une approximation.
+
+Banc et critère : ceux du lot des sources (plantule sur le juge, quatre graines). Réglages communs :
+`growth_cost=0.12` (la réserve paie environ un quart de la plantule), `sugar_spread=0.01`.
+
+| Essai | Cellules | Hauteur | Sommet | Tige | Part de la pointe | Sucre gardé |
+|---|---|---|---|---|---|---|
+| référence | 1037 à 2226 | 23 à 29 | 0,56 à 0,78 | 0,22 à 0,32 | 0,12 à 0,21 | |
+| 1 : `photo=0.001 tor_young=1 relay_young=1` | 283 à 315 | 7 à 14 | 0,13 à 0,26 | 0 à 0,11 | 0,28 à 0,48 | 79 à 96 |
+| témoin de 1 sans `relay_young` | 764 à 886 | 18 à 20 | 0,63 à 0,71 | 0,26 à 0,37 | 0,21 à 0,29 | 2 à 5 (affamée) |
+| 2 : `photo=0.004`, `relay_young` 0,5 ou 0,75 | 576 à 888 | 11 à 20 | 0,46 à 0,58 | 0,20 à 0,37 | 0,16 à 0,37 | 190 à 250 |
+| 3 : 2, plus `relay_young=1 tor_relay=1` | 1501 à 1646 | 21 à 24 | 0,57 à 0,70 | 0,26 à 0,33 | 0,13 à 0,21 | 153 à 180 |
+
+Aucun n'est adopté (la tige reste à mi-jeunesse). Mais l'essai 3 confirme la cause désignée au lot
+précédent : le sucre, second entretien du relais, sauve la pointe que la compétence réservée aux
+cellules jeunes tuait (sommet 0,57 à 0,70 au lieu de 0,26 à 0,33, plante de la taille de la
+référence). Ce qui reste, mesuré (profil de la graine 1) : le sucre arrive partout (terme 0,05 à
+0,10 dans toute la plante), et une cellule de tige à jeunesse 0,3 est compétente à 30 % : elle
+refabrique un peu de relais, qui la garde à 0,3. Cause désignée : la jeunesse est un continu
+réversible, alors que dans le réel quitter le méristème est un engagement (une cellule
+différenciée ne reste pas méristématique à 30 %, et le sucre ne la réveille pas). Blocage
+présenté à Mickaël ; règles gardées éteintes (« bloqué n'est pas réfuté »).

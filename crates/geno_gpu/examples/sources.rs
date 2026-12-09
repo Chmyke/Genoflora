@@ -85,6 +85,24 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         );
         top -= slice;
     }
+    // Sugar: what the plant makes per step, what it holds, and where it is made.
+    let sugar_made: Vec<f32> = (0..c.count)
+        .map(|i| {
+            geno_sim::sugar::made(
+                &p,
+                soil::shaded(&p, soil::light(&p, &c.pr[i]), 0.0),
+                c.youth[i],
+                c.pr[i][3].powi(3),
+            )
+        })
+        .collect();
+    println!(
+        "sugar: held {:.1}, made per step at most {:.3} (unshaded)",
+        (0..c.count)
+            .map(|i| c.sap[i][geno_sim::cells::SUGAR])
+            .sum::<f32>(),
+        sugar_made.iter().sum::<f32>(),
+    );
     // The criterion of the lot (Feuille de route): the tip makes most of the auxin, the stem
     // below it has matured, the tip lives.
     let tip = TIP * p.r_div;

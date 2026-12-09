@@ -1,0 +1,102 @@
+//! ROLE:    the local rules of sugar: a lit cell makes it, growth pays for it, and it keeps a
+//!          young cell young. Read by `rules::finish`; sugar moves between cells by `vessels`.
+//! INVARIANTS: with `photo`, `growth_cost` and `tor_young` at zero, nothing here changes a cell
+//!          (the judge stays bit for bit what it was).
+//!
+//! A cell photosynthesises as far as it is lit and has its chloroplasts: the cells of a meristem
+//! hold proplastids, which turn into chloroplasts as the cell leaves it, in the light. Growth is
+//! paid in sugar (walls, respiration): a cell that has none left stops growing, as a seedling in
+//! the dark does once its seed reserve is spent. Sugar wakes the meristem through TOR, but only
+//! cells that are still meristematic: it does not turn a mature cell young again (Xiong et al.
+//! 2013; Pfeiffer et al. 2016: light is needed too, at the shoot).
+//! PROTOTYPE (2026-12-09), judge only until adopted, off in the default genome.
+
+use crate::params::Params;
+
+/// Sugar a cell of `volume` makes in one step, receiving `lit` light, as young as `youth`.
+#[inline]
+pub fn made(p: &Params, lit: f32, youth: f32, volume: f32) -> f32 {
+    p.photo * lit * (1.0 - youth).max(0.0) * volume
+}
+
+/// Share of the growth it wants (`grown`, a volume, in radii cubed) that a cell holding `sugar`
+/// can pay for: all of it while sugar costs nothing or the cell holds enough.
+#[inline]
+pub fn afford(p: &Params, sugar: f32, grown: f32) -> f32 {
+    let cost = p.growth_cost * grown;
+    if cost > sugar {
+        (sugar / cost).max(0.0)
+    } else {
+        1.0
+    }
+}
+
+/// How far the sugar a cell holds keeps it young, from the share `fed` it would at full
+/// competence: as far as `tor_young` says, only in proportion to how young the cell already is.
+#[inline]
+pub fn wakes(p: &Params, fed: f32, youth: f32) -> f32 {
+    fed * (1.0 - p.tor_young + p.tor_young * youth)
+}
+
+/// How strongly the relay is called in a cell that reads cytokinin as `reading` (0 to 1) and
+/// holds sugar enough to fill `fed` of TOR (0 to 1): light through cytokinin and sugar through
+/// TOR each switch WUS on alone (Pfeiffer et al. 2016), as far as `tor_relay` says; at most 1.
+#[inline]
+pub fn calls(p: &Params, reading: f32, fed: f32) -> f32 {
+    if p.tor_relay > 0.0 {
+        (reading + p.tor_relay * fed).min(1.0)
+    } else {
+        reading
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_mature_lit_cell_makes_sugar_a_young_or_dark_one_does_not() {
+        let p = Params {
+            photo: 0.1,
+            ..Params::default()
+        };
+        assert!((made(&p, 1.0, 0.0, 2.0) - 0.2).abs() < 1e-6);
+        assert_eq!(made(&p, 0.0, 0.0, 2.0), 0.0);
+        assert_eq!(made(&p, 1.0, 1.0, 2.0), 0.0);
+        assert_eq!(made(&Params::default(), 1.0, 0.0, 2.0), 0.0);
+    }
+
+    #[test]
+    fn growth_stops_where_sugar_runs_out() {
+        let p = Params {
+            growth_cost: 2.0,
+            ..Params::default()
+        };
+        assert_eq!(afford(&p, 10.0, 1.0), 1.0);
+        assert_eq!(afford(&p, 1.0, 1.0), 0.5);
+        assert_eq!(afford(&p, 0.0, 1.0), 0.0);
+        assert_eq!(afford(&Params::default(), 0.0, 1.0), 1.0);
+    }
+
+    #[test]
+    fn sugar_calls_the_relay_even_with_no_cytokinin() {
+        let p = Params {
+            tor_relay: 1.0,
+            ..Params::default()
+        };
+        assert_eq!(calls(&p, 0.0, 0.4), 0.4);
+        assert_eq!(calls(&p, 0.8, 0.4), 1.0);
+        assert_eq!(calls(&Params::default(), 0.3, 0.9), 0.3);
+    }
+
+    #[test]
+    fn sugar_keeps_a_young_cell_young_not_a_mature_one() {
+        let p = Params {
+            tor_young: 1.0,
+            ..Params::default()
+        };
+        assert_eq!(wakes(&p, 0.8, 1.0), 0.8);
+        assert_eq!(wakes(&p, 0.8, 0.0), 0.0);
+        assert_eq!(wakes(&Params::default(), 0.8, 0.0), 0.8);
+    }
+}

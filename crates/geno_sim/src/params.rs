@@ -155,6 +155,18 @@ pub struct Params {
     /// cytokinin makes it) to 1 (in proportion to its youth): a cell that has matured has lost
     /// the competence of the meristem (Gordon et al. 2009). PROTOTYPE (2026-12-09), judge only.
     pub relay_young: f32,
+    /// Sugar a mature cell makes per step, per unit of its volume, in full light (`sugar::made`).
+    /// PROTOTYPE (2026-12-09), judge only until adopted.
+    pub photo: f32,
+    /// Sugar a cell spends per unit of volume it grows (`sugar::afford`). 0: growth is free.
+    /// PROTOTYPE (2026-12-09), judge only until adopted.
+    pub growth_cost: f32,
+    /// How far the sugar a cell holds keeps it young only in proportion to how young it is
+    /// (`sugar::wakes`): 0, any cell; 1, only a meristematic one. PROTOTYPE (2026-12-09).
+    pub tor_young: f32,
+    /// How strongly the sugar a cell holds calls the relay through TOR, beside cytokinin
+    /// (`sugar::calls`). 0: only cytokinin does. PROTOTYPE (2026-12-09), judge only.
+    pub tor_relay: f32,
     /// Same as `diffusion`, for the relay.
     pub relay_diffusion: f32,
     /// Fraction of the relay lost per step.
@@ -350,6 +362,10 @@ impl Params {
             "ck_light" => &mut self.ck_light,
             "ck_skin" => &mut self.ck_skin,
             "relay_young" => &mut self.relay_young,
+            "photo" => &mut self.photo,
+            "growth_cost" => &mut self.growth_cost,
+            "tor_young" => &mut self.tor_young,
+            "tor_relay" => &mut self.tor_relay,
             "ck_diffusion" => &mut self.ck_diffusion,
             "ck_decay" => &mut self.ck_decay,
             "ck_half" => &mut self.ck_half,
@@ -463,6 +479,10 @@ impl Default for Params {
             ck_light: 0.3,
             ck_skin: 0.0,
             relay_young: 0.0,
+            photo: 0.0,
+            growth_cost: 0.0,
+            tor_young: 0.0,
+            tor_relay: 0.0,
             ck_diffusion: 0.05,
             ck_decay: 0.01,
             ck_half: 1.0,

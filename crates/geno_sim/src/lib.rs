@@ -20,6 +20,7 @@ pub mod rules;
 pub mod shape;
 pub mod soil;
 pub mod still;
+pub mod sugar;
 pub mod vessels;
 
 pub use cells::Cells;

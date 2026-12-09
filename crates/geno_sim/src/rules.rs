@@ -8,6 +8,7 @@ use crate::shape::{
     CENTRE, FACES, FREE, NO_PLATE, OUTFLOW, PLATE, PLATE_DIR, Shape, dir, grow_along, grow_even, with_dir,
 };
 use crate::soil;
+use crate::sugar;
 use crate::vessels;
 
 /// What a cell gathers from its neighbours during one step.
@@ -377,7 +378,7 @@ pub fn finish(me: &Cell, g: &Gathered, p: &Params) -> Cell {
     // The seed reserve a cell still holds feeds its growth and keeps it young, whatever its
     // hormones say: an embryo lives on its food before any signal can tell its cells apart.
     let cr = me.sap[SUGAR] / volume;
-    let fed = cr / (p.reserve_half + cr);
+    let fed = sugar::wakes(p, cr / (p.reserve_half + cr), me.youth);
     // A cell that has switched on the genes of a new organ grows and stays young by them (below).
     let drive = ca / (p.half_sat + ca) + ck_push + fed + me.bud;
     // The soil holds the cell and pushes back on it, but only through the walls that press on soil
@@ -393,7 +394,9 @@ pub fn finish(me: &Cell, g: &Gathered, p: &Params) -> Cell {
     // that has matured has lost that competence (WUS is held to the organising centre, where the
     // cytokinin receptor AHK4 is, Gordon et al. 2009).
     let competent = 1.0 - p.relay_young + p.relay_young * me.youth;
-    let relay = hi[3] + p.relay_diffusion * g.spread[3] + p.relay_made * reading * competent * volume
+    // Sugar switches the relay on too, through TOR, even with no cytokinin heard (`sugar::calls`).
+    let induced = sugar::calls(p, reading, cr / (p.reserve_half + cr));
+    let relay = hi[3] + p.relay_diffusion * g.spread[3] + p.relay_made * induced * competent * volume
         - p.relay_decay * hi[3];
     // A cell of the skin that holds relay makes the restraint signal, which goes back to where
     // the relay is made.
@@ -413,7 +416,7 @@ pub fn finish(me: &Cell, g: &Gathered, p: &Params) -> Cell {
     // Where auxin is answered, the walls under the skin soften before anything grows out
     // (Peaucelle et al. 2011): a softer wall yields more to the same pressure.
     let soft = 1.0 + p.wall_soft * (1.0 - me.skin) * switched * answers;
-    let even = (pi[3] + p.growth * drive.min(1.0) * slowed * soft)
+    let mut even = (pi[3] + p.growth * drive.min(1.0) * slowed * soft)
         .min(p.r_div)
         .max(pi[3]);
     // The growth direction (how the wall lets the cell grow) turns away from the way the cell is stretched the most, too: the fibres of a wall line
@@ -439,7 +442,15 @@ pub fn finish(me: &Cell, g: &Gathered, p: &Params) -> Cell {
     let room = (1.0 - crate::cut::longest(s) / (p.r_div * p.max_half_length)).max(0.0);
     // Light holds that growth back: in the dark a cell stretches faster.
     let dark = 1.0 + p.dark_stretch * (1.0 - lit);
-    let eps = p.elong * (ca / (p.e_half + ca)) * (p.e_block / (p.e_block + ca)) * room * slowed * dark * soft;
+    let mut eps =
+        p.elong * (ca / (p.e_half + ca)) * (p.e_block / (p.e_block + ca)) * room * slowed * dark * soft;
+    // Growth is paid in sugar: a cell grows only as far as it can pay (`sugar::afford`).
+    if p.growth_cost > 0.0 {
+        let wanted = even.powi(3) * (1.0 + eps) - volume;
+        let paid = sugar::afford(p, me.sap[SUGAR], wanted);
+        even = pi[3] + (even - pi[3]) * paid;
+        eps *= paid;
+    }
     let mut shape = with_dir(&grow_along(&grow_even(s, even / pi[3]), &a, eps), a);
     shape[OUTFLOW] = g.facing;
     let mut pin = polarise(me, g, p, ca);
@@ -476,10 +487,14 @@ pub fn finish(me: &Cell, g: &Gathered, p: &Params) -> Cell {
         *f += p.stress_memory * (g.press[k] - *f) + p.stress_spread * g.shared[k];
     }
     // Sugar levels out with the neighbours; the cell becomes a vessel where auxin flows through it.
-    let mut sap = me.sap;
-    sap[SUGAR] += g.sugar;
-    sap[VEIN] = vessels::becomes(p, me.sap[VEIN], dot(&g.flux, &g.flux).sqrt() / volume);
+    // A lit cell makes sugar, growth spends it.
     let r = even * (1.0 + eps).powf(1.0 / 3.0);
+    let mut sap = me.sap;
+    sap[SUGAR] += g.sugar + sugar::made(p, lit, me.youth, volume);
+    if p.growth_cost > 0.0 {
+        sap[SUGAR] = (sap[SUGAR] - p.growth_cost * (r.powi(3) - volume)).max(0.0);
+    }
+    sap[VEIN] = vessels::becomes(p, me.sap[VEIN], dot(&g.flux, &g.flux).sqrt() / volume);
     let mut at = [0, 1, 2].map(|k| pi[k] + held * g.disp[k]);
     if cut::is_cut(&shape) {
         let (round, shift) = settle_faces(&shape, g, p, r);
