@@ -2563,3 +2563,36 @@ Suite proposée, dans l'ordre :
    bas. À lire d'abord (STM, cytokinine du flanc), avant de coder.
 2. Les pompes de la peau tenues dans la peau : lire ce qui, dans le réel, les y garde.
 3. Reprendre alors `pin_half`, `pin_heeds`, `wall_soft` et `bud_rate`, déjà codés.
+
+### La mitose par plaque : la cellule ne se dédouble plus d'un coup (2026-12-09)
+
+Demande de Mickaël : une division plus douce et plus réaliste que deux boules qui apparaissent
+d'un coup. Conception : `docs/Mitose par plaque.md` ; ce qui a changé à la construction y est
+consigné, avec les décisions de Claude à revoir.
+
+Ce qui change : une cellule prête pose une plaque en son centre, perpendiculaire à son grand axe
+(lu sur sa vraie forme) ; la plaque s'étend de `plate_speed` par pas et coupe la cellule quand
+elle atteint le bord. Les filles sont les deux moitiés de la mère, chacune avec une face plate
+contre sa sœur ; la face s'efface en une quinzaine de pas pendant que la cellule s'arrondit. La
+silhouette ne bouge pas au moment de la coupe (test du rendu). Film d'une division :
+`cargo run --release -p geno_view --example division -- sorties/division`, une image par pas.
+
+Mesures (bilan, 12 000 pas, trois graines, avant puis après) :
+
+| Graine | Cellules | Hauteur | Profondeur de la racine |
+|---|---|---|---|
+| 1 | 5 096 → 4 481 | 49,7 → 45,3 | 22,2 → 21,9 |
+| 2 | 7 206 → 6 367 | 54,0 → 50,2 | 26,5 → 20,7 |
+| 3 | 4 654 → 4 415 | 48,2 → 44,2 | 24,4 → 21,2 |
+
+Une dizaine de pour cent de cellules en moins et une tige 8 % plus courte : chaque division
+attend que sa plaque traverse la cellule (une vingtaine de pas), sans qu'aucune cellule n'attende
+longtemps (compteur du bilan : 0 à chaque relevé). Deux seuils d'émergence bougent, chacun
+expliqué par une mesure plaque instantanée contre plaque lente (sol dur 0,9 → 0,93, tige d'une
+graine couchée 0,78 → 0,7). La planche varie du simple au double d'un tirage à l'autre (avant le
+chantier déjà : 2 967 cellules au bilan, 6 161 sur la planche pour le même génome) ; elle ne sert
+pas à comparer l'effectif.
+
+Limite vue au film : une fois la face effacée, les deux filles sont des ellipsoïdes qui ne se
+touchent qu'en un point, un liseré clair les sépare jusqu'à ce qu'elles se pressent. C'était déjà
+le cas avant ; des cellules à facettes (une face par voisin) l'effaceraient, autre chantier.

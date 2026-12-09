@@ -6,7 +6,8 @@
 //! the highest cell and across the stem at three depths (where the relay is made, where it is
 //! found, where the cells are young: a tip is a place, a stem held at the threshold is not).
 //! Under each line: the silhouette of the stem and of the root in slices, and whether the mature
-//! cells of the stem kept their neighbours (cells of a plant never slide past each other).
+//! cells of the stem kept their neighbours (cells of a plant never slide past each other), and how
+//! many cells are crossing a plate, waiting long for it, or still show a flat face.
 //! Last, the root across at four heights above its tip: youth, auxin and which way the auxin
 //! pumps point (in a real root auxin goes down the middle and back up the outside).
 //! Columns: step, cells, cells in the air, stem height, stem width (twice the root mean square
@@ -22,6 +23,7 @@ use geno_sim::checks::{
     Layer, across, budget, foci, heading, kept_neighbours, length_over_width, long_axis, patch, peaks,
     profile, pulls_on, pumps_across, run, stress, under,
 };
+use geno_sim::shape::PLATE;
 use geno_sim::{Cells, Engine, Params};
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -251,6 +253,16 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             slices(p.surface, -(depth + 0.01))
         );
         println!("  mature cells of the stem kept {kept:.2} of their neighbours over {watched} steps");
+        // Plate mitosis: how many cells are crossing a plate, how many wait long for it (twice
+        // the time a plate takes to cross a dividing cell), how many still show a flat face.
+        let shapes = cells.shapes();
+        let plates: Vec<f32> = shapes.iter().map(|s| s[PLATE]).filter(|&r| r >= 0.0).collect();
+        let waiting = plates.iter().filter(|&&r| r > 2.0 * p.r_div).count();
+        let faced = shapes.iter().filter(|s| geno_sim::cut::is_cut(s)).count();
+        println!(
+            "  plates: {} cells crossing one, {waiting} for long; {faced} cells with a flat face",
+            plates.len()
+        );
         // How the cells of the stem are pressed or pulled along the stem, around it and through
         // its skin, inside and in the skin: what a cell reads to know which way to lengthen.
         if every_profile || shot == shots {

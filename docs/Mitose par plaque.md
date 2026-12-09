@@ -1,6 +1,7 @@
 # Mitose par plaque
 
-Conception validée le 2026-12-09 (choix A1, échelle visible, géométrie B1), construite le même jour.
+Conception validée le 2026-12-09 (choix A1, échelle visible, géométrie B1), construite et mesurée
+le même jour (Feuille de route, « La mitose par plaque »).
 Ce qui a changé à la construction, et pourquoi, est dans « Écarts à la construction » en fin de
 document.
 
