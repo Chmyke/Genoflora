@@ -12,8 +12,11 @@
 //!    alone (`sugar_flow` 0), from the same vessels.
 //!
 //! Usage: cargo run --release -p geno_gpu --example vessel_bench -- <grow> <still> <every>
-//!        <horizon> [seeds=1,2,3,4] [capacity=4096] [any parameter of the genome, as name=value]
-//! The parameters apply to the bench only: the seedling always grows with the default genome.
+//!        <horizon> [seeds=1,2,3,4] [capacity=4096] [judge=1] [grow.<name>=value]
+//!        [any parameter of the genome, as name=value]
+//! A plain `name=value` applies to the bench only. The seedling grows with the default genome,
+//! changed by every `grow.<name>=value`; `judge=1` grows it on the judge instead of the card
+//! (slow), for a rule the card does not have yet.
 
 use geno_gpu::{Adapter, GpuSim};
 use geno_sim::bench::{Strand, VESSEL, sow_sugar, still_plant, strand, sugar_level, tips_sugar};
@@ -21,7 +24,7 @@ use geno_sim::cells::{SUGAR, VEIN};
 use geno_sim::checks::run;
 use geno_sim::rules::{Gathered, interact};
 use geno_sim::still::Still;
-use geno_sim::{Cells, Engine, Params};
+use geno_sim::{Cells, Engine, Params, Reference};
 
 /// Sugar is sown in the cells within this many dividing radii of the origin, where the seed was.
 const SEED_REACH: f32 = 3.0;
@@ -41,21 +44,29 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut seeds = vec![1u32, 2, 3, 4];
     let mut capacity = 4096;
     let mut bench = Params::default();
+    let mut grown = Params::default();
+    let mut on_judge = false;
     for arg in args.iter().skip(5) {
         let (key, value) = arg.split_once('=').ok_or("expected key=value")?;
         match key {
             "seeds" => seeds = value.split(',').map(str::parse).collect::<Result<_, _>>()?,
             "capacity" => capacity = value.parse()?,
-            _ => bench.set(key, value)?,
+            "judge" => on_judge = value != "0",
+            _ => match key.strip_prefix("grow.") {
+                Some(name) => grown.set(name, value)?,
+                None => bench.set(key, value)?,
+            },
         }
     }
     for seed in seeds {
-        let p = Params {
-            seed,
-            ..Params::default()
+        let p = Params { seed, ..grown };
+        let start = Cells::seed(&p, capacity, 1.0);
+        let mut sim: Box<dyn Engine> = if on_judge {
+            Box::new(Reference::new(&p, &start))
+        } else {
+            Box::new(GpuSim::new(&p, &start, Adapter::Hardware)?)
         };
-        let mut sim = GpuSim::new(&p, &Cells::seed(&p, capacity, 1.0), Adapter::Hardware)?;
-        run(&mut sim, grow, Some(p.divide_every));
+        run(sim.as_mut(), grow, Some(p.divide_every));
         let plant = sim.snapshot()?;
         let held = still_plant(Params { seed, ..bench });
         println!("seed {seed}: {} cells after {grow} steps", plant.count);

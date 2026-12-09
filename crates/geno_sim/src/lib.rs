@@ -13,6 +13,7 @@ pub mod cells;
 pub mod checks;
 pub mod cut;
 pub mod engine;
+pub mod fate;
 pub mod hash;
 pub mod params;
 pub mod reference;

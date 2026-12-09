@@ -167,6 +167,8 @@ Le reste de ce fichier est le journal des mesures : n'y chercher qu'une section 
   `ck_production`, la tenue de la peau (`skin_hold`, `skin_reach`, `skin_firm`, `skin_yield` et
   l'état `Cell::slack`), `pin_plate`, `pin_heeds`. Avec les réglages par défaut, le juge reste au
   bit près (chacun valait zéro).
+- Engagement à mûrir (2026-12-09) : trois essais, aucun adopté ; la tige mûrit enfin (`fate.rs`),
+  mais la pointe reste sur son seuil, faute d'un centre net (fin du journal). Blocage présenté.
 - Photosynthèse et sucre (2026-12-09) : trois essais, aucun adopté ; le sucre sauve la pointe
   (essai 3), la tige reste à mi-jeunesse parce que la jeunesse est réversible. Blocage présenté.
 - Sources d'auxine localisées (2026-12-09) : trois essais, aucun adopté ; la pointe ne tient
@@ -2915,3 +2917,67 @@ refabrique un peu de relais, qui la garde à 0,3. Cause désignée : la jeunesse
 réversible, alors que dans le réel quitter le méristème est un engagement (une cellule
 différenciée ne reste pas méristématique à 30 %, et le sucre ne la réveille pas). Blocage
 présenté à Mickaël ; règles gardées éteintes (« bloqué n'est pas réfuté »).
+
+### Engagement à mûrir : trois essais, la tige mûrit enfin, la pointe reste sur son seuil (2026-12-09)
+
+Décision de Mickaël (A1) : coder dans le juge la cause désignée au lot de la photosynthèse, avec
+les règles du sucre allumées comme dans son essai 3 (`photo=0.004 growth_cost=0.12
+sugar_spread=0.01 tor_young=1 relay_young=1 tor_relay=1`). Banc et critère : ceux du lot des
+sources (sonde `sources`, `judge=1`, 8000 pas, quatre graines).
+
+Règle (`fate.rs`, juge seule, éteinte, refusée par la carte, avec ses tests) : une cellule n'est
+appelée jeune qu'autant qu'elle est encore méristématique, une fonction raide de sa jeunesse
+(`fate::competence`, moitié à `commit_half`, raideur `commit_steep`) qui multiplie l'appel dans
+`finish`. Choix de Claude : l'identité du méristème est un interrupteur à mémoire, pas un
+cadran ; les gènes qui la font (STM, KNOX, WUS) tiennent leur propre expression, et ceux de la
+cellule qui se différencie les éteignent pour de bon (AS1 et AS2 recrutent Polycomb, qui fait
+taire KNOX, Lodha 2013). Lue sur la jeunesse elle-même, la règle donne deux états sous le même
+appel : la cellule jeune se tient, la cellule tombée sous la moitié ne revient plus (à jeunesse
+nulle, l'appel est nul : état absorbant). Aucun champ neuf.
+
+| Essai | Cellules | Hauteur | Sommet | Tige | Part de la pointe |
+|---|---|---|---|---|---|
+| référence (essai 3 du lot photosynthèse, rejouée) | 1501 à 1646 | 20,8 à 24,1 | 0,57 à 0,70 | 0,26 à 0,33 | 0,13 à 0,21 |
+| 1 : `commit_half=0.3 commit_steep=4` | 1119 à 1382 | 15,3 à 26,1 | 0,62 à 0,79 | 0,01 / 0,01 / 0,17 / 0,24 | 0,21 à 0,49 |
+| 2 : bascule au seuil de division (`commit_half=0.5`, `YOUNG`) | 481 à 502 | 9,4 à 14,9 | 0 (pointe morte) | 0 | 0,23 à 0,44 |
+| 3 : bascule plus raide entre les deux (`commit_half=0.35 commit_steep=8`) | 707 à 1447 | 14,0 à 24,1 | 0,69 / 0,62 / 0 / 0 | 0 à 0,14 | 0,23 à 0,49 |
+| mesure : 1 sans fabrication de fond (`production=0`) | 1089 à 1759 | 22,6 à 23,3 | 0,27 à 0,69 | 0,03 à 0,30 | 0,38 à 0,50 |
+
+Critère : pointe à la moitié de l'auxine, tige à 0,1 au plus, sommet à 0,6 au moins, 70 % de la
+hauteur. Aucun essai ne le tient sur quatre graines ; rien n'est adopté.
+
+Ce qui a changé : pour la première fois la tige mûrit (jeunesse 0,00 à 0,03 du sol aux deux
+tiers, graines 2 et 4 de l'essai 1), sans perdre la pointe, et la pointe fait deux à trois fois
+plus de sa part de l'auxine. La cause désignée était la bonne : une cellule qui a quitté le
+méristème ne doit plus y revenir.
+
+Ce qui reste, mesuré (profils, graines 1 et 3 de l'essai 1) : sous le sommet, une zone de 8 à
+16 rayons garde une jeunesse de 0,4 à 0,7, appelée par le relais qui descend du sommet (terme
+0,4 à 0,6) ; c'est elle qui fait l'auxine hors de la pointe, pas la fabrication de fond (sans
+elle, la part ne monte qu'à 0,38 à 0,50). Et le sommet n'est appelé qu'à 0,6 à 0,8 : une
+bascule assez haute ou raide pour faire mûrir la zone du dessous fait aussi tomber le sommet,
+selon la graine (essais 2 et 3). Rien dans le modèle ne distingue le centre de la pointe de la
+zone qu'il entretient : un seul signal, le relais, en dégradé. Dans le réel le centre est un
+domaine net, tenu par la boucle WUS et CLV3 (WUS fait CLV3, qui le restreint au centre
+organisateur : Schoof 2000, Brand 2000) ; la retenue du modèle (`restraint`) en tient lieu, faite
+par la peau. Cause suivante désignée, non vérifiée : la frontière du centre, c'est-à-dire ce
+qui rend le relais un domaine plutôt qu'un dégradé.
+
+Banc des vaisseaux rejoué (sonde `vessel_bench`, la plantule poussée sur le juge avec l'essai 1,
+réglages de vaisseaux des essais 2 et 3 du lot des vaisseaux, 6000 pas figés) :
+
+| Réglage | Brin continu | Tige, tranche la plus large | Racine | Sucre aux deux pointes, contre les parois seules |
+|---|---|---|---|---|
+| témoin, sans règle de vaisseau | 0 sur 4 (aucun vaisseau) | 0 | 0 | 1 |
+| essai 2 des vaisseaux | 1 sur 4 | 0,45 / 0,22 / 0,47 / 0,04 | 0 à 0,67 | 3,4 / 1,7 / 3,1 / 1,3 fois plus tôt |
+| essai 3 des vaisseaux (`vein_takes=2`) | 1 sur 4 | 0,46 / 0,17 / 0,44 / 0,04 | 0 à 0,52 | 3,2 / 1,6 / 3,1 / 1,3 |
+
+Mieux qu'avant le lot (sucre 1,6 à 2,0 fois plus tôt, aucun brin), sans tenir le critère (cinq
+fois, brin continu, tige sous 0,25). Le flux d'auxine de la tige se concentre davantage (part
+des cellules à flux fort 0,04 à 0,26 par tranche, contre 0 à 0,04), mais les deux graines dont
+la tige a le mieux mûri (2 et 4) font le moins d'auxine en tout et le moins de vaisseaux :
+`vein_half=1` était lu contre le flux de l'ancienne plantule. Règles des vaisseaux gardées
+éteintes.
+
+Outils : `vessel_bench` accepte `judge=1` (la plantule pousse sur le juge) et `grow.<nom>=valeur`
+(génome de pousse) ; un `nom=valeur` simple reste au banc seul.

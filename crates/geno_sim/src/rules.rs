@@ -2,6 +2,7 @@
 
 use crate::cells::{Cell, Cells, SUGAR, VEIN};
 use crate::cut::{self, bound, reach};
+use crate::fate;
 use crate::hash::axis;
 use crate::params::{LENGTH_MARGIN, Params, YOUNG};
 use crate::shape::{
@@ -457,7 +458,9 @@ pub fn finish(me: &Cell, g: &Gathered, p: &Params) -> Cell {
     pin[3] = lit;
     // A cell stays young where auxin gathers (root tip), or where cytokinin gathers while auxin
     // is scarce (shoot tip); it matures elsewhere, and turns young again if they come back.
-    let calls = (ca / (p.youth_half + ca) + told + fed + me.bud).min(1.0);
+    // Only as far as it is still meristematic, though: a cell that has left the meristem is
+    // committed and no call brings it back (`fate::competence`).
+    let calls = (ca / (p.youth_half + ca) + told + fed + me.bud).min(1.0) * fate::competence(p, me.youth);
     // The flank of a shoot answers auxin in its own way: where the auxin of the skin peaks, its
     // cells switch on genes that make them proliferate (AINTEGUMENTA and PLETHORA, through
     // MONOPTEROS: Prasad et al. 2011, Pinon et al. 2013), as a switch, and only as far as they
@@ -1657,6 +1660,19 @@ mod tests {
         assert_eq!(made(0.0, 0.0), made(0.0, 1.0));
         assert_eq!(made(1.0, 0.0), 0.0);
         assert_eq!(made(1.0, 1.0), made(0.0, 1.0));
+    }
+
+    #[test]
+    fn a_committed_cell_is_not_called_young_again_as_far_as_commit_steep_says() {
+        let p = bare();
+        let next = |commit_steep: f32, youth: f32| {
+            let mut c = cell([0.0, p.surface + 20.0, 0.0], 1.0, [0.0, 0.0]);
+            (c.youth, c.h[3]) = (youth, 1.0e3);
+            finish(&c, &Gathered::default(), &Params { commit_steep, ..p }).youth
+        };
+        assert!(next(0.0, 0.05) > 0.05);
+        assert!(next(4.0, 0.05) < 0.05);
+        assert!(next(4.0, 0.9) > 0.9 - 1e-3);
     }
 
     #[test]

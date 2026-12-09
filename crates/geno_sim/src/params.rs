@@ -167,6 +167,12 @@ pub struct Params {
     /// How strongly the sugar a cell holds calls the relay through TOR, beside cytokinin
     /// (`sugar::calls`). 0: only cytokinin does. PROTOTYPE (2026-12-09), judge only.
     pub tor_relay: f32,
+    /// Youth at which a cell has lost half its competence to be called young (`fate::competence`).
+    /// PROTOTYPE (2026-12-09), judge only until adopted.
+    pub commit_half: f32,
+    /// How steep the commitment to mature is (`fate::competence`). 0: no commitment, youth is a
+    /// dial any cell can turn back up. PROTOTYPE (2026-12-09), judge only until adopted.
+    pub commit_steep: f32,
     /// Same as `diffusion`, for the relay.
     pub relay_diffusion: f32,
     /// Fraction of the relay lost per step.
@@ -366,6 +372,8 @@ impl Params {
             "growth_cost" => &mut self.growth_cost,
             "tor_young" => &mut self.tor_young,
             "tor_relay" => &mut self.tor_relay,
+            "commit_half" => &mut self.commit_half,
+            "commit_steep" => &mut self.commit_steep,
             "ck_diffusion" => &mut self.ck_diffusion,
             "ck_decay" => &mut self.ck_decay,
             "ck_half" => &mut self.ck_half,
@@ -483,6 +491,8 @@ impl Default for Params {
             growth_cost: 0.0,
             tor_young: 0.0,
             tor_relay: 0.0,
+            commit_half: 0.3,
+            commit_steep: 0.0,
             ck_diffusion: 0.05,
             ck_decay: 0.01,
             ck_half: 1.0,
