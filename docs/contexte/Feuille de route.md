@@ -96,6 +96,13 @@
     conduit posé ici.
   - Logement (A1) : un champ neuf par cellule, `sap` (quatre nombres : sucre, vaisseau, deux cases
     pour l'eau et la sève brute), qui règle la dette `shape::RESERVE`.
+  - Après les trois essais (A1) : le lot suivant donne à la plante des sources d'auxine
+    localisées (mesurer pourquoi la tige reste à moitié jeune, puis coder la cause manquante),
+    puis on revient au banc des vaisseaux.
+  - Règle générale du projet (Mickaël, 2026-12-09) : une règle tirée du réel qui ne tient pas
+    encore parce qu'un autre système manque n'est pas supprimée ; elle reste éteinte et suivie.
+    Seule une règle réfutée par la mesure est supprimée. Les règles des vaisseaux restent donc, à
+    rejouer sur le banc dès que les sources seront localisées.
   - Banc (« le plus réaliste », choix laissé à Claude) : une vraie plantule du juge figée à un pas
     donné (sa géométrie, ses hormones), croissance et division arrêtées, où seuls le transport, les
     pompes, les vaisseaux et le sucre tournent. Critères, quatre graines sur quatre : un brin de
@@ -2807,5 +2814,5 @@ Dans le réel les sources sont localisées (pointe, jeunes feuilles) et la tige 
 
 Blocage présenté à Mickaël : les vaisseaux attendent des sources d'auxine localisées (pointe et
 jeunes feuilles qui sortent, tige qui mûrit), c'est-à-dire en amont le chantier des feuilles,
-lui-même bloqué sur la peau. Les règles des vaisseaux restent éteintes dans le juge en attendant
-sa décision (les garder pour ce retour, ou les supprimer).
+lui-même bloqué sur la peau. Décision de Mickaël : les règles restent, éteintes, à rejouer ;
+lot suivant, des sources d'auxine localisées (« Décidé »).
