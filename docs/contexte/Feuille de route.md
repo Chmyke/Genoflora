@@ -106,6 +106,9 @@
   - Après les sources d'auxine (A1, 2026-12-09) : lot « photosynthèse et sucre ». Les cellules
     éclairées font du sucre, la croissance le consomme, et le sucre réveille la pointe avec la
     lumière (TOR). Cause en amont des deux blocages (vaisseaux, sources localisées).
+  - Après la photosynthèse (A1, 2026-12-09) : lot « engagement à mûrir ». Une cellule qui quitte
+    le méristème s'engage et perd sa compétence pour de bon (bascule sans retour), avec les règles
+    du sucre allumées (essai 3 du lot photosynthèse). Peut débloquer tige, sources et vaisseaux.
   - Banc (« le plus réaliste », choix laissé à Claude) : une vraie plantule du juge figée à un pas
     donné (sa géométrie, ses hormones), croissance et division arrêtées, où seuls le transport, les
     pompes, les vaisseaux et le sucre tournent. Critères, quatre graines sur quatre : un brin de
