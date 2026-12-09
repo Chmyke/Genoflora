@@ -1233,6 +1233,25 @@ mod tests {
         }
     }
 
+    // A cell holds two flat faces: a daughter born of a cell already cut twice drops one. Faces
+    // round off within some fifteen steps and a cell takes far longer to divide again, so few
+    // are ever dropped.
+    #[test]
+    fn few_flat_faces_are_dropped() -> Result<(), EngineError> {
+        let p = on_their_own(frugal());
+        let mut e = Reference::new(&p, &Cells::seed(&p, 1024, 1.0));
+        run(&mut e, 24_000, Some(p.divide_every));
+        let divisions = e.snapshot()?.count - 1;
+        eprintln!("flat faces dropped: {} in {divisions} divisions", e.faces_dropped);
+        assert!(divisions > 100, "{divisions}");
+        assert!(
+            e.faces_dropped * 20 <= divisions,
+            "{} in {divisions}",
+            e.faces_dropped
+        );
+        Ok(())
+    }
+
     fn germinate(p: &Params) -> Result<Cells, EngineError> {
         grow_seed(p, 1024, 24_000)
     }

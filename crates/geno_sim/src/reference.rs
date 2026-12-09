@@ -13,8 +13,9 @@ pub struct Reference {
     epoch: u32,
     /// Prototype: the walls between cells, when cells keep their neighbours (see `bonds`).
     glue: Option<Bonds>,
-    /// Flat faces still pressed by a neighbour that divisions dropped for want of a slot: the
-    /// cut shapes are only honest while this stays small.
+    /// Flat faces that still cut a dividing cell and that its daughters dropped for want of a
+    /// slot (a cell holds two): the cut shapes are only honest while this stays small
+    /// (`checks::tests::few_flat_faces_are_dropped`).
     pub faces_dropped: usize,
 }
 

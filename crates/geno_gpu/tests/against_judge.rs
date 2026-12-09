@@ -274,12 +274,38 @@ fn stretching_cells_match_the_judge_cell_by_cell_on_a_short_run() -> Result<(), 
             .snapshot()?
             .shapes()
             .iter()
-            // 1.01: a freshly divided cell used to be a flat half of its mother and counted as
-            // stretched; since the plate mitosis (2026-12-09) only lengthening counts, and 22 steps
-            // on the card lengthen a cell by a few hundredths.
+            // 1.01 since the plate mitosis (2026-12-09): a division now waits for its plate, so in
+            // 22 steps on the card fewer cells are freshly divided flat halves (which read as
+            // stretched) and lengthening adds only a few hundredths. The control below keeps the
+            // count without lengthening under the bar.
             .filter(|s| geno_sim::checks::length_over_width(s) > 1.01)
             .count();
         assert!(stretched > 20, "{adapter:?} only {stretched} stretched cells");
+        Ok(())
+    })
+}
+
+// The control of the test above: the same tissue with no lengthening. Daughters that round off are
+// flat (half as long across their old wall as along it) and read as stretched too; on so short a
+// run few cells cut, so the cells over the threshold above come from lengthening.
+#[test]
+fn without_lengthening_few_cells_read_as_stretched() -> Result<(), EngineError> {
+    on_each_adapter(|adapter| {
+        let p = Params {
+            elong: 0.0,
+            ..stretching()
+        };
+        let start = lattice(500, 4096, &p);
+        let mut gpu = GpuSim::new(&p, &start, adapter)?;
+        geno_sim::checks::run(&mut gpu, exact_steps(adapter), Some(p.divide_every));
+        let stretched = gpu
+            .snapshot()?
+            .shapes()
+            .iter()
+            .filter(|s| geno_sim::checks::length_over_width(s) > 1.01)
+            .count();
+        eprintln!("{adapter:?}: {stretched} cells read as stretched without lengthening");
+        assert!(stretched <= 20, "{adapter:?} {stretched} cells read as stretched");
         Ok(())
     })
 }
@@ -638,6 +664,69 @@ fn matches_the_judge_through_a_plate_and_a_cut() -> Result<(), EngineError> {
         assert!(gap.counts.0 > 4, "{adapter:?} no cut in 60 steps: {gap:?}");
         assert_eq!(gap.counts.0, gap.counts.1, "{adapter:?} {gap:?}");
         assert!(gap.position <= 1e-3 && gap.mass <= 1e-4, "{adapter:?} {gap:?}");
+        Ok(())
+    })
+}
+
+/// Cells already cut twice, each with its plate one round from the rim: the next cut makes
+/// daughters inherit a face and drop one. Room for `room` daughters beyond the cells.
+fn about_to_cut(p: &Params, room: usize) -> geno_sim::Cells {
+    use geno_sim::shape::{FACES, PLATE, PLATE_DIR, sphere};
+    let mut cells = lattice(4, 4 + room, p);
+    for i in 0..cells.count {
+        let mut s = sphere(p.r_div, [0.0, 0.0, 1.0]);
+        let tilt = 0.2 * i as f32;
+        let (c, sn) = (tilt.cos(), tilt.sin());
+        s[FACES[0]..FACES[0] + 4].copy_from_slice(&[c, sn, 0.0, 0.5 * p.r_div]);
+        s[FACES[1]..FACES[1] + 4].copy_from_slice(&[0.0, -sn, c, 0.6 * p.r_div]);
+        let dir = [0.6, 0.0, -0.8];
+        s[PLATE_DIR..PLATE_DIR + 3].copy_from_slice(&dir);
+        s[PLATE] = geno_sim::cut::rim(&s, &dir) - 0.5 * p.plate_speed;
+        cells.pr[i][3] = geno_sim::cut::radius_cut(&s);
+        cells.shape[i] = s;
+    }
+    cells
+}
+
+/// Largest difference between the shapes of two tissues, entry by entry (free faces skipped).
+fn shape_gap(a: &geno_sim::Cells, b: &geno_sim::Cells) -> f32 {
+    let mut worst = 0.0f32;
+    for (x, y) in a.shapes().iter().zip(b.shapes().iter()) {
+        for (u, v) in x.iter().zip(y.iter()) {
+            if u.abs() < 1e29 && v.abs() < 1e29 {
+                worst = worst.max((u - v).abs());
+            } else if (u.abs() < 1e29) != (v.abs() < 1e29) {
+                return f32::INFINITY;
+            }
+        }
+    }
+    worst
+}
+
+// A cut of a cut cell: each daughter keeps the new face and the first face of her mother that
+// still cuts her, the other is dropped; with no room left, the plate waits at the rim. The shaders
+// do both as the judge does, face by face.
+#[test]
+fn cut_cells_inherit_and_drop_faces_like_the_judge() -> Result<(), EngineError> {
+    on_each_adapter(|adapter| {
+        let p = Params::default();
+        for room in [64, 0] {
+            let start = about_to_cut(&p, room);
+            let mut gpu = GpuSim::new(&p, &start, adapter)?;
+            let mut judge = geno_sim::reference::Reference::new(&p, &start);
+            for _ in 0..2 {
+                gpu.step();
+                gpu.divide();
+                judge.step();
+                judge.divide();
+            }
+            let (g, j) = (gpu.snapshot()?, judge.snapshot()?);
+            assert_eq!(g.count, j.count, "{adapter:?} room {room}");
+            let expected = if room > 0 { 8 } else { 4 };
+            assert_eq!(j.count, expected, "{adapter:?} room {room}");
+            let gap = shape_gap(&g, &j);
+            assert!(gap < 1e-3, "{adapter:?} room {room}: shapes differ by {gap}");
+        }
         Ok(())
     })
 }
