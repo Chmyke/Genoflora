@@ -2707,3 +2707,22 @@ d'un vrai méristème est une couche de cellules aplaties, pressées côte à c�
 dedans contre une paroi externe tendue. Les deux causes restantes touchent le modèle de cellule
 ou le moteur (paroi externe continue qui porte la tension, ou parois partagées sur la carte) :
 soumis à Mickaël avant tout autre essai.
+
+Essai 2 (choix A1 de Mickaël, paroi externe tendue), sans règle neuve : la paroi externe qui ne
+tire qu'une fois étirée puis cède (`skin_hold`, `skin_reach`, `skin_firm=0.05`, `skin_yield=0.01`,
+supprimée au ménage, jugée le 2026-12-03 sur la largeur de la tige seulement), remesurée sur la
+peau dans une copie de travail à `dfa9c20^`, même comptage (cellules à paroi libre à moins de 30 du
+sommet), carte de 32768, pas 20000 :
+
+| Réglage | Graine 1 | Graine 2 |
+|---|---|---|
+| référence | 11691 cellules, 2,21 voisines de peau | 14260, 2,38 |
+| `skin_hold=10` | 1598 (étouffée), 2,97 | 10465, 2,38 |
+| `skin_hold=3 skin_reach=0.3` | 13893, 2,33 | 8730, 2,13 |
+| `skin_hold=10 skin_reach=0.3` | 8299, 2,14 | 6379, 2,28 |
+
+Non adopté : rien ne bouge, sauf dans la plante étouffée. Une paroi qui tire entre cellules de peau
+ne les remet pas côte à côte, parce qu'une cellule du dedans déjà glissée entre elles les tient
+écartées (sphères pressées, aucune ne cède sa place). Deux essais sur trois sont faits dans ce lot ;
+le troisième n'a pas de cause réelle prête qui ne touche pas au modèle de cellule (des cellules
+rondes ne pavent pas une surface). Blocage présenté à Mickaël.
