@@ -2816,3 +2816,19 @@ Blocage présenté à Mickaël : les vaisseaux attendent des sources d'auxine lo
 jeunes feuilles qui sortent, tige qui mûrit), c'est-à-dire en amont le chantier des feuilles,
 lui-même bloqué sur la peau. Décision de Mickaël : les règles restent, éteintes, à rejouer ;
 lot suivant, des sources d'auxine localisées (« Décidé »).
+
+### Sources d'auxine localisées : première mesure (2026-12-09)
+
+Sonde `report`, graine 1, pas 8000, carte de 8192, sans règle neuve. La tige mûrit bien en bas
+(part de cellules jeunes 0,01 à 0,10 du sol jusqu'aux deux tiers, 0,67 puis 1 au sommet), et la
+réserve de graine est épuisée partout (0,00) : ce n'est pas elle. Mais les cellules dites mûres
+gardent une jeunesse moyenne d'environ 0,3 (colonne `youth_other`, 0,25 à 0,33 sur les quatre
+graines), et une cellule fait de l'auxine en proportion de sa jeunesse (`young_production`) :
+chacune en fait le tiers de ce que fait une cellule de la pointe, et elles sont bien plus
+nombreuses. La tige entière est donc une source faible et diffuse. Ce qui la tient à 0,3 : la
+jeunesse est appelée par l'auxine qu'elle contient (`ca / (youth_half + ca)` dans `finish`), et
+l'auxine est faite par la jeunesse ; une boucle qui maintient toute la tige à mi-chemin. Dans le
+réel, la fabrication d'auxine (TAA1, YUCCA) est propre à la pointe et aux jeunes organes, et une
+cellule de tige mûre répond à l'auxine sans en fabriquer beaucoup. Cause à traiter en premier
+dans ce lot : ce qui distingue une cellule qui fabrique l'auxine d'une cellule qui n'y répond
+que (à lire dans les sources avant de coder).
