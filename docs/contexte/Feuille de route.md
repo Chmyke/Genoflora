@@ -154,6 +154,9 @@ Le reste de ce fichier est le journal des mesures : n'y chercher qu'une section 
   `ck_production`, la tenue de la peau (`skin_hold`, `skin_reach`, `skin_firm`, `skin_yield` et
   l'état `Cell::slack`), `pin_plate`, `pin_heeds`. Avec les réglages par défaut, le juge reste au
   bit près (chacun valait zéro).
+- Vaisseaux et sève (2026-12-09) : banc de la plantule figée, trois essais, aucun adopté ; le
+  flux d'auxine de la tige est diffus, il manque des sources localisées. Blocage présenté (fin du
+  journal).
 - Dette réglée (2026-12-09) : la réserve de graine, devenue le sucre, quitte la forme pour le champ
   `Cell::sap` (`cells::SUGAR`) ; sur la carte, quatrième vec4 du bloc `Life` (pas de tampon neuf).
   Même calcul qu'avant, juge inchangé ; `checks::Gap::sap` compare la sève cellule par cellule.
@@ -2758,6 +2761,51 @@ plutôt qu'un seizième tampon. Le sucre se partage à la division comme la rés
 même calcul qu'avant. Le comparateur juge contre carte lit la sève (`Gap::sap`, écart relatif
 cellule par cellule) et `cells_live_on_the_seed_reserve_like_on_the_judge` l'exige sous 1e-5.
 
-Suite : le banc de la plantule figée (une plante du juge à un pas donné, croissance et division
-arrêtées), sa mesure du brin de vaisseaux avec son test, puis l'essai 1 (identité de vaisseau née
-du flux d'auxine, sucre qui passe d'un vaisseau à l'autre).
+Suite, même jour : le banc et trois essais, aucun adopté.
+
+Banc (choix de Claude, « le plus réaliste ») : la plantule pousse sur la carte avec le génome par
+défaut (8000 pas, 1338 à 2286 cellules, carte de 8192, tige 20 à 30 × 15), puis elle est figée
+sur le juge (`bench::still_plant` : ni croissance, ni force, ni division, jeunesse et peau
+figées) et tourne avec le moteur `still::Still`. Le juge teste toutes les paires à chaque pas,
+trop lent pour des milliers de cellules ; figées, elles gardent leurs voisines, donc `Still` les
+liste une fois et appelle les mêmes fonctions (`interact`, `finish`). Test :
+`a_still_plant_steps_as_on_the_judge_bit_for_bit`, vaisseaux allumés. Mesures (`bench`, avec
+leurs tests) : `strand` (vaisseaux qui joignent le cinquième du haut au cinquième du bas ; tranche
+la plus large de la tige ; médiane de la racine), `sow_sugar` (sucre remis où était la graine,
+à moins de 3), `tips_sugar` et `sugar_level`. Sonde : `vessel_bench` (geno_gpu).
+
+Deux défauts du banc corrigés en route, après l'essai 1 : le seuil d'arrivée du sucre (0,01)
+était au-dessus du niveau qu'atteint toute la réserve étalée sur la plantule (0,006 à 0,011), il se
+lit maintenant à la moitié de ce niveau ; la largeur se lisait en médiane sur tige et racine
+mêlées, elle se lit sur la tige seule, à sa tranche la plus large, comme le critère le dit.
+
+Règles (`vessels.rs`, juge seul, éteintes, refusées par la carte) : identité de vaisseau qui suit
+le flux d'auxine (`vein_rate`, `vein_half`), un vaisseau porte plus de pompes (`vein_pumps`) et
+retient l'auxine (`vein_takes`), le sucre passe par les parois (`sugar_spread`) et vite entre
+deux vaisseaux (`sugar_flow`). Réglages des essais : `vein_rate=0.01 vein_half=1` (le flux mesuré
+dans la plante : médiane 0,02 à 0,05, 90 % 1,6 à 2,5), `vein_pumps=2`, sucre 0,005 et 0,1 ;
+6000 pas figés, quatre graines (1 à 4) :
+
+| Essai | Brin continu | Tige, tranche la plus large | Racine | Sucre aux deux pointes, contre les parois seules |
+|---|---|---|---|---|
+| 1 : identité qui ne redescend pas | 3 sur 4 | 0,69 / 0,48 / 0,05 / 0,24 | 0,21 à 0,87 | 2,0 à 2,8 fois plus tôt |
+| 2 : identité qui suit le flux dans les deux sens (Scarpella 2006) | 0 sur 4 | 0,05 à 0,50 | 0,03 à 0,70 | 1,6 à 1,9 |
+| 3 : 2, plus `vein_takes=2` (LAX2, Péret 2012) | 0 sur 4 | 0,05 à 0,37 | 0,03 à 0,62 | 1,6 à 2,0 |
+
+Critères : brin continu, tige sous 0,25, sucre cinq fois plus tôt. Aucun essai ne les tient.
+
+Ce que la mesure désigne (plante nue, aucune règle de vaisseau, flux d'auxine par tranche) :
+l'auxine descend bien la tige, de plus en plus vers le bas (0,2 à 6 par tranche), mais répartie sur
+toute sa section : aucune cellule de la tige ne porte un flux fort (0 à 4 % au-dessus de 1), seule
+la pointe de racine le concentre (racine faite à 60 à 100 % de vaisseaux, faute de la fontaine
+du réel, défaut connu). Une source diffuse ne se canalise pas : dans une tige pauvre en auxine,
+les pompes suivent la voisine la plus riche (Bayer 2009), donc une cellule qui draine s'appauvrit
+et perd ses voisines. Couper la fabrication de fond (`production=0`) ne change rien : la source
+diffuse vient probablement des cellules de la tige qui restent à moitié jeunes (jeunesse 0,25 à
+0,33 dans `report`) et font de l'auxine par `young_production` sur toute la longueur ; non vérifié.
+Dans le réel les sources sont localisées (pointe, jeunes feuilles) et la tige mûre en fait peu.
+
+Blocage présenté à Mickaël : les vaisseaux attendent des sources d'auxine localisées (pointe et
+jeunes feuilles qui sortent, tige qui mûrit), c'est-à-dire en amont le chantier des feuilles,
+lui-même bloqué sur la peau. Les règles des vaisseaux restent éteintes dans le juge en attendant
+sa décision (les garder pour ce retour, ou les supprimer).

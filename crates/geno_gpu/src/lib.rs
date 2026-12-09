@@ -110,10 +110,18 @@ pub struct Drawn<'a> {
 
 /// The first rule switched on in `p` that only the judge has, if any.
 fn judge_only(p: &Params) -> Option<&'static str> {
-    [("pin_steep", p.pin_steep), ("pin_sat", p.pin_sat)]
-        .into_iter()
-        .find(|&(_, v)| v != 0.0)
-        .map(|(name, _)| name)
+    [
+        ("pin_steep", p.pin_steep),
+        ("pin_sat", p.pin_sat),
+        ("vein_rate", p.vein_rate),
+        ("vein_pumps", p.vein_pumps),
+        ("vein_takes", p.vein_takes),
+        ("sugar_spread", p.sugar_spread),
+        ("sugar_flow", p.sugar_flow),
+    ]
+    .into_iter()
+    .find(|&(_, v)| v != 0.0)
+    .map(|(name, _)| name)
 }
 
 /// Uniform block of the shaders. Layout mirrors `Params` in `shaders/common.wgsl`.

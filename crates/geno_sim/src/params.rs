@@ -62,6 +62,25 @@ pub struct Params {
     pub pin_sat: f32,
     /// Auxin flow through a cell at which its pumps follow the flow half as much as they can.
     pub flux_half: f32,
+    /// Share of the way to the vessel identity the auxin flowing through it calls for that a cell
+    /// goes per step, never down (`vessels::becomes`). 0: no cell becomes a vessel.
+    /// PROTOTYPE (2026-12-09), judge only until adopted.
+    pub vein_rate: f32,
+    /// Auxin flow through a cell (a concentration per step) at which it is called half a vessel.
+    pub vein_half: f32,
+    /// How many more auxin pumps a cell of a vessel carries, minus one (`vessels::pumps`).
+    /// PROTOTYPE (2026-12-09), judge only until adopted.
+    pub vein_pumps: f32,
+    /// How many times more auxin a cell of a vessel holds than an ordinary neighbour once the
+    /// auxin that leaks between them has settled, minus one (`vessels::takes`).
+    /// PROTOTYPE (2026-12-09), judge only until adopted.
+    pub vein_takes: f32,
+    /// Share of the way to levelling their sugar that any two neighbours go per step, through the
+    /// pores of their walls (`vessels::sugar_passes`). PROTOTYPE (2026-12-09), judge only.
+    pub sugar_spread: f32,
+    /// The same, added between two cells of a vessel (pressure flow). PROTOTYPE (2026-12-09),
+    /// judge only until adopted.
+    pub sugar_flow: f32,
     /// How far the heavy grains settled on the lower side of a cell pull its pumps down (0: the
     /// cell does not sense gravity).
     pub gravisense: f32,
@@ -302,6 +321,12 @@ impl Params {
             "pin_fair" => &mut self.pin_fair,
             "pin_steep" => &mut self.pin_steep,
             "pin_sat" => &mut self.pin_sat,
+            "vein_rate" => &mut self.vein_rate,
+            "vein_half" => &mut self.vein_half,
+            "vein_pumps" => &mut self.vein_pumps,
+            "vein_takes" => &mut self.vein_takes,
+            "sugar_spread" => &mut self.sugar_spread,
+            "sugar_flow" => &mut self.sugar_flow,
             "flux_half" => &mut self.flux_half,
             "gravisense" => &mut self.gravisense,
             "grav_skin" => &mut self.grav_skin,
@@ -393,6 +418,12 @@ impl Default for Params {
             // Off: tried on the surface bench (docs/Banc de surface.md), judge only until adopted.
             pin_steep: 0.0,
             pin_sat: 0.0,
+            vein_rate: 0.0,
+            vein_half: 0.0,
+            vein_pumps: 0.0,
+            vein_takes: 0.0,
+            sugar_spread: 0.0,
+            sugar_flow: 0.0,
             flux_half: 0.01,
             gravisense: 0.3,
             grav_skin: 5.0,

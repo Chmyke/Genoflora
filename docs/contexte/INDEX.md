@@ -14,4 +14,5 @@
 | Juger la plante sans fenêtre : planche d'images (`geno_view --sheet`) et bilan chiffré (sonde `report`) | mode d'emploi dans la Feuille de route, « Outils pour juger seul » |
 | Voir une plante cellule par cellule (visionneuse) | `tools/viewer.py`, mode d'emploi dans la Feuille de route |
 | Banc de surface de la pointe : Smith 2006 lu, banc, critère, essais | `docs/Banc de surface.md` |
+| Banc des vaisseaux : plantule figée (`geno_sim::bench`, `still`), sonde `vessel_bench`, essais | Feuille de route, « Vaisseaux et sève » (fin du journal) |
 | Audit de réalisme : chaque décision du modèle face au réel, les cinq à corriger d'abord | `docs/Audit de réalisme.md` |

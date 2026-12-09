@@ -11,6 +11,9 @@ pub const RELAY: usize = 3;
 /// Index of sugar in a cell's sap: an amount, the seed reserve the cell body still holds until
 /// anything else makes or moves sugar.
 pub const SUGAR: usize = 0;
+/// Index of the vessel identity in a cell's sap: how far the cell has become part of a vessel,
+/// from 0 to 1 (`vessels::becomes`).
+pub const VEIN: usize = 1;
 
 use crate::shape::{Shape, sphere};
 
@@ -39,8 +42,8 @@ pub struct Cell {
     /// How far the cell has switched on the genes of a new organ, from 0 to 1: a skin cell does
     /// where its auxin peaks, and its daughters keep them on for a while (`rules::finish`).
     pub bud: f32,
-    /// What the cell holds besides its hormones, as amounts: sugar (`SUGAR`), then three slots
-    /// left for the vessels and the sap of the transport system (zero until a rule writes them).
+    /// What the cell holds for the transport system: sugar (`SUGAR`, an amount), how far it is
+    /// a vessel (`VEIN`), then two slots left for the raw sap (zero until a rule writes them).
     pub sap: [f32; 4],
 }
 

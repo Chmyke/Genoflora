@@ -1,6 +1,6 @@
 //! The local rules of a cell. Every rule is written here first, then mirrored in the GPU shaders.
 
-use crate::cells::{Cell, Cells, SUGAR};
+use crate::cells::{Cell, Cells, SUGAR, VEIN};
 use crate::cut::{self, bound, reach};
 use crate::hash::axis;
 use crate::params::{LENGTH_MARGIN, Params, YOUNG};
@@ -8,6 +8,7 @@ use crate::shape::{
     CENTRE, FACES, FREE, NO_PLATE, OUTFLOW, PLATE, PLATE_DIR, Shape, dir, grow_along, grow_even, with_dir,
 };
 use crate::soil;
+use crate::vessels;
 
 /// What a cell gathers from its neighbours during one step.
 #[derive(Clone, Copy, Debug, Default)]
@@ -52,6 +53,8 @@ pub struct Gathered {
     pub face_gap: [f32; 2],
     /// ...and whether such a face was found (1) or not (0).
     pub face_met: [f32; 2],
+    /// Sugar that passes in from the neighbours, minus what passes out to them, as an amount.
+    pub sugar: f32,
 }
 
 /// `v^T M v` for a symmetric matrix laid out as `Gathered::press`.
@@ -169,13 +172,19 @@ pub fn interact(me: &Cell, other: &Cell, p: &Params, g: &mut Gathered) {
     let mut gap = [0, 1, 2, 3].map(|k| (hj[k] / vj - hi[k] / vi) * level);
     // The skin takes auxin up from the walls (`skin_takes`): what leaks between two cells settles
     // with the skin cell holding that many times more.
-    if p.skin_takes > 0.0 {
-        let (ti, tj) = (1.0 + p.skin_takes * me.skin, 1.0 + p.skin_takes * other.skin);
+    // A cell of a vessel does too, as far as `vein_takes` says (`vessels::takes`).
+    if p.skin_takes > 0.0 || p.vein_takes > 0.0 {
+        let (ti, tj) = (
+            (1.0 + p.skin_takes * me.skin) * vessels::takes(p, me.sap[VEIN]),
+            (1.0 + p.skin_takes * other.skin) * vessels::takes(p, other.sap[VEIN]),
+        );
         gap[0] = (hj[0] / vj / tj - hi[0] / vi / ti) * level;
     }
     for (sum, part) in g.spread.iter_mut().zip(gap) {
         *sum += part;
     }
+    let (si, sj) = (me.sap[SUGAR], other.sap[SUGAR]);
+    g.sugar += vessels::sugar_passes(p, me.sap[VEIN], other.sap[VEIN]) * (sj / vj - si / vi) * level;
     // Active transport: each cell pumps auxin out on the side its pumps sit, in proportion to how
     // squarely the neighbour faces that side. `u` points from `other` to `me`. Both cells compute
     // exact opposites, so what one pumps out is exactly what the other receives. A cell cannot send
@@ -183,8 +192,13 @@ pub fn interact(me: &Cell, other: &Cell, p: &Params, g: &mut Gathered) {
     // would have sent more, it shares what it holds between them.
     let (qi, qj) = (&me.pin, &other.pin);
     // Under the skin, a cell carries pumps as far as it answers auxin (`carries`).
-    let mine = (-dot(qi, &u)).max(0.0) * carries(p, me.skin, hi[0] / vi * answering(p, hi[3] / vi));
-    let theirs = dot(qj, &u).max(0.0) * carries(p, other.skin, hj[0] / vj * answering(p, hj[3] / vj));
+    // A cell of a vessel carries more pumps (`vessels::pumps`).
+    let mine = (-dot(qi, &u)).max(0.0)
+        * carries(p, me.skin, hi[0] / vi * answering(p, hi[3] / vi))
+        * vessels::pumps(p, me.sap[VEIN]);
+    let theirs = dot(qj, &u).max(0.0)
+        * carries(p, other.skin, hj[0] / vj * answering(p, hj[3] / vj))
+        * vessels::pumps(p, other.sap[VEIN]);
     // What a cell takes in saturates with what it already holds (`takes_in`).
     let moved = hj[0] * theirs / shared(other, p) * takes_in(p, hi[0] / vi)
         - hi[0] * mine / shared(me, p) * takes_in(p, hj[0] / vj);
@@ -454,6 +468,10 @@ pub fn finish(me: &Cell, g: &Gathered, p: &Params) -> Cell {
     for (k, f) in felt.iter_mut().enumerate() {
         *f += p.stress_memory * (g.press[k] - *f) + p.stress_spread * g.shared[k];
     }
+    // Sugar levels out with the neighbours; the cell becomes a vessel where auxin flows through it.
+    let mut sap = me.sap;
+    sap[SUGAR] += g.sugar;
+    sap[VEIN] = vessels::becomes(p, me.sap[VEIN], dot(&g.flux, &g.flux).sqrt() / volume);
     let r = even * (1.0 + eps).powf(1.0 / 3.0);
     let mut at = [0, 1, 2].map(|k| pi[k] + held * g.disp[k]);
     if cut::is_cut(&shape) {
@@ -472,7 +490,7 @@ pub fn finish(me: &Cell, g: &Gathered, p: &Params) -> Cell {
         skin,
         felt,
         bud,
-        sap: me.sap,
+        sap,
     }
 }
 
