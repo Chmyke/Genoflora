@@ -102,7 +102,8 @@
   vert sur le banc : les pompes réparties de façon exponentielle (`pin_steep` 10, réservé au juge)
   tiennent des plages d'auxine régulières, sur huit graines. Trouvé aussi : la peau de la plante
   n'est pas une feuille (2,5 voisines de peau par cellule, contre environ 6 dans un épiderme).
-  Décision attendue de Mickaël sur la suite (dernière section du journal).
+  La peau de la plante n'est pas une feuille, et deux causes réelles essayées ne la changent pas :
+  notée en blocage ; lot suivant décidé, vaisseaux et sève (fin du journal).
 
 Le reste de ce fichier est le journal des mesures : n'y chercher qu'une section précise.
 
@@ -2726,3 +2727,7 @@ ne les remet pas côte à côte, parce qu'une cellule du dedans déjà glissée 
 écartées (sphères pressées, aucune ne cède sa place). Deux essais sur trois sont faits dans ce lot ;
 le troisième n'a pas de cause réelle prête qui ne touche pas au modèle de cellule (des cellules
 rondes ne pavent pas une surface). Blocage présenté à Mickaël.
+
+Décision de Mickaël (2026-12-09, A1) : la peau est notée en blocage, et le lot suivant ouvre
+vaisseaux et sève. La peau reviendra avec un modèle de cellule qui pave une surface (des sphères
+pressées ne le font pas). `pin_steep`, adopté sur le banc, attend cette peau pour être porté.
