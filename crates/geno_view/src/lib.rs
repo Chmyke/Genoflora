@@ -5,6 +5,7 @@
 //! The renderer draws into any texture, so the same code serves the window, the still captures
 //! and the tests.
 
+pub mod pace;
 pub mod png;
 
 use geno_gpu::{Drawn, GpuSim};

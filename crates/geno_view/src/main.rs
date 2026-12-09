@@ -7,12 +7,14 @@
 //!                                       same, and writes one picture of the plant cut open per
 //!                                       age (rows) and per colour (columns), to judge it at a glance
 //!
-//! Keys: space pauses, 1 to 8 choose what the colour shows, C cuts the plant open, up and down
-//! change the speed, F follows the plant again. Mouse: left drag turns, right drag moves up and
+//! Keys: space pauses, right arrow runs one step (and pauses), 1 to 8 choose what the colour
+//! shows, C cuts the plant open, up and down change the pace (down to one step every 64 pictures),
+//! F follows the plant again. Mouse: left drag turns, right drag moves up and
 //! down, wheel zooms.
 
 use geno_gpu::{Adapter, GpuSim};
 use geno_sim::{Cells, Engine, EngineError, Params};
+use geno_view::pace::Pace;
 use geno_view::{Camera, DEPTH, Look, Mode, Renderer, STILL, png, still, target};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -160,9 +162,7 @@ struct App {
     p: Params,
     look: Look,
     live: Option<Live>,
-    paused: bool,
-    /// Simulation steps per picture.
-    speed: u32,
+    pace: Pace,
     /// The camera keeps the whole plant in view until the user moves it.
     follow: bool,
     steps: u64,
@@ -221,11 +221,7 @@ impl App {
             self.look.mode.label(),
             self.cells,
             self.steps,
-            if self.paused {
-                "en pause".to_string()
-            } else {
-                format!("{} pas par image", self.speed)
-            },
+            self.pace.label(),
             if self.look.cut { " | coupe" } else { "" },
         )
     }
@@ -260,13 +256,12 @@ impl App {
         let Some(live) = self.live.as_mut() else {
             return Ok(());
         };
-        if !self.paused {
-            for _ in 0..self.speed {
-                live.sim.step();
-                live.sim.divide();
-            }
-            self.steps += u64::from(self.speed);
+        let steps = self.pace.steps_for_picture();
+        for _ in 0..steps {
+            live.sim.step();
+            live.sim.divide();
         }
+        self.steps += u64::from(steps);
         use wgpu::CurrentSurfaceTexture as T;
         let frame = match live.surface.get_current_texture() {
             T::Success(frame) | T::Suboptimal(frame) => frame,
@@ -286,11 +281,12 @@ impl App {
 
     fn key(&mut self, code: KeyCode) {
         match code {
-            KeyCode::Space => self.paused = !self.paused,
+            KeyCode::Space => self.pace.toggle_pause(),
+            KeyCode::ArrowRight => self.pace.step_once(),
             KeyCode::KeyC => self.look.cut = !self.look.cut,
             KeyCode::KeyF => self.follow = true,
-            KeyCode::ArrowUp => self.speed = (self.speed * 2).min(256),
-            KeyCode::ArrowDown => self.speed = (self.speed / 2).max(1),
+            KeyCode::ArrowUp => self.pace.faster(),
+            KeyCode::ArrowDown => self.pace.slower(),
             KeyCode::Digit1 | KeyCode::Numpad1 => self.look.mode = Mode::ALL[0],
             KeyCode::Digit2 | KeyCode::Numpad2 => self.look.mode = Mode::ALL[1],
             KeyCode::Digit3 | KeyCode::Numpad3 => self.look.mode = Mode::ALL[2],
@@ -412,8 +408,7 @@ fn main() -> Result<(), Failure> {
         p,
         look: Look::new(Camera::framing(6.0, 6.0)),
         live: None,
-        paused: false,
-        speed: 8,
+        pace: Pace::default(),
         follow: true,
         steps: 0,
         cells: 1,
