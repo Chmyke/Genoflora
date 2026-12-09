@@ -13,6 +13,9 @@ pub struct Reference {
     epoch: u32,
     /// Prototype: the walls between cells, when cells keep their neighbours (see `bonds`).
     glue: Option<Bonds>,
+    /// Flat faces still pressed by a neighbour that divisions dropped for want of a slot: the
+    /// cut shapes are only honest while this stays small.
+    pub faces_dropped: usize,
 }
 
 impl Reference {
@@ -23,6 +26,7 @@ impl Reference {
             next: cells.clone(),
             epoch: 0,
             glue: None,
+            faces_dropped: 0,
         }
     }
 
@@ -70,10 +74,10 @@ impl Engine for Reference {
     fn divide(&mut self) {
         if let Some(bonds) = &mut self.glue {
             let before = self.cur.clone();
-            divide(&mut self.cur, &self.p, self.epoch);
+            self.faces_dropped += divide(&mut self.cur, &self.p, self.epoch);
             bonds.inherit(&before, &self.cur);
         } else {
-            divide(&mut self.cur, &self.p, self.epoch);
+            self.faces_dropped += divide(&mut self.cur, &self.p, self.epoch);
         }
         self.epoch += 1;
     }

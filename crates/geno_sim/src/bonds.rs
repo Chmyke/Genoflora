@@ -10,7 +10,8 @@
 //! 1965). Measured 2026-11-26: bonds that pulled their cells back to contact crushed the tissue.
 
 use crate::cells::{Cell, Cells};
-use crate::shape::{dir, extent};
+use crate::cut::reach;
+use crate::shape::dir;
 
 /// Bonds a cell can hold. A cell packed among equals touches about fourteen.
 pub const SLOTS: usize = 24;
@@ -205,7 +206,8 @@ fn gap(a: &Cell, b: &Cell) -> (f32, f32, [f32; 3]) {
     let dv = [0, 1, 2].map(|k| a.pr[k] - b.pr[k]);
     let d = dv.iter().map(|v| v * v).sum::<f32>().sqrt().max(1e-6);
     let u = dv.map(|v| v / d);
-    let rs = extent(&a.shape, &u) + extent(&b.shape, &u);
+    let toward = u.map(|v| -v);
+    let rs = reach(&a.shape, &toward) + reach(&b.shape, &u);
     (d - rs, rs, u)
 }
 

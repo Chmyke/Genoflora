@@ -1,9 +1,13 @@
 //! The local rules of a cell. Every rule is written here first, then mirrored in the GPU shaders.
 
 use crate::cells::{Cell, Cells};
+use crate::cut::{self, bound, reach};
 use crate::hash::axis;
-use crate::params::{INV_CBRT2, LENGTH_MARGIN, Params, YOUNG};
-use crate::shape::{HALF, OUTFLOW, RESERVE, dir, extent, grow_along, grow_even, stretched, with_dir};
+use crate::params::{LENGTH_MARGIN, Params, YOUNG};
+use crate::shape::{
+    CENTRE, FACES, FREE, NO_PLATE, OUTFLOW, PLATE, PLATE_DIR, RESERVE, Shape, dir, grow_along, grow_even,
+    with_dir,
+};
 use crate::soil;
 
 /// What a cell gathers from its neighbours during one step.
@@ -49,6 +53,11 @@ pub struct Gathered {
     pub overstretch: f32,
     /// ...and how many such walls there are (each counts as far as both cells are skin).
     pub overstretched: f32,
+    /// For each flat face of the cell, the gap to the face of a neighbour that answers it (the
+    /// opposite normal), the nearest one: below zero the two walls are pressed together...
+    pub face_gap: [f32; 2],
+    /// ...and whether such a face was found (1) or not (0).
+    pub face_met: [f32; 2],
 }
 
 /// `v^T M v` for a symmetric matrix laid out as `Gathered::press`.
@@ -74,6 +83,40 @@ fn dot(a: &[f32], b: &[f32]) -> f32 {
     a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
 }
 
+/// The flat faces of `me` that `other` answers with a face of opposite normal: the wall they
+/// share, laid twice (each cell keeps its own copy of the plane). Keeps the nearest.
+fn meet_faces(me: &Cell, other: &Cell, g: &mut Gathered) {
+    for k in 0..2 {
+        let Some((n, w)) = cut::face(&me.shape, k) else {
+            continue;
+        };
+        for l in 0..2 {
+            let Some((m, v)) = cut::face(&other.shape, l) else {
+                continue;
+            };
+            if dot(&n, &m) >= -0.99 {
+                continue;
+            }
+            let mine = n[0] * me.pr[0] + n[1] * me.pr[1] + n[2] * me.pr[2] + w;
+            let theirs = n[0] * other.pr[0] + n[1] * other.pr[1] + n[2] * other.pr[2] - v;
+            let gap = theirs - mine;
+            // Only a wall that faces it, near and not off to the side: a face of the same
+            // direction further along a file of cells is not the same wall.
+            let dv = [0, 1, 2].map(|c| other.pr[c] - me.pr[c]);
+            let ahead = dot(&dv, &n);
+            let aside = dot(&dv, &dv) - ahead * ahead;
+            let wide = me.pr[3] + other.pr[3];
+            if gap.abs() > 0.25 * me.pr[3] || aside > wide * wide {
+                continue;
+            }
+            if g.face_met[k] == 0.0 || gap.abs() < g.face_gap[k].abs() {
+                g.face_gap[k] = gap;
+                g.face_met[k] = 1.0;
+            }
+        }
+    }
+}
+
 /// Contribution of neighbour `other` to cell `me` (gather form: each cell only writes itself).
 #[inline]
 pub fn interact(me: &Cell, other: &Cell, p: &Params, g: &mut Gathered) {
@@ -85,13 +128,18 @@ pub fn interact(me: &Cell, other: &Cell, p: &Params, g: &mut Gathered) {
     let both_skin = me.skin * other.skin;
     let hold_reach = p.reach * (1.0 + p.skin_reach * both_skin);
     // Cheap bound first: no cell reaches further than its half-length.
-    let far = hold_reach * (me.shape[HALF] + other.shape[HALF]);
+    let far = hold_reach * (bound(&me.shape) + bound(&other.shape));
     if d2 >= far * far || d2 <= 1e-12 {
         return;
     }
     let d = d2.sqrt();
     let u = dv.map(|v| v / d);
-    let (mine, theirs) = (extent(&me.shape, &u), extent(&other.shape, &u));
+    if cut::is_cut(&me.shape) && cut::is_cut(&other.shape) {
+        meet_faces(me, other, g);
+    }
+    // Each cell reaches toward the other: `u` points from `other` to `me`.
+    let toward = u.map(|v| -v);
+    let (mine, theirs) = (reach(&me.shape, &toward), reach(&other.shape, &u));
     let rs = mine + theirs;
     let held = hold_reach * rs;
     if d >= held {
@@ -365,7 +413,7 @@ pub fn finish(me: &Cell, g: &Gathered, p: &Params) -> Cell {
     let a = if len > 1e-6 { a.map(|v| v / len) } else { old };
     // Growth along that direction adds volume, like water taken up: some auxin helps, too much
     // holds it back, and it fades as the cell nears its longest.
-    let room = (1.0 - s[HALF] / (p.r_div * p.max_half_length)).max(0.0);
+    let room = (1.0 - crate::cut::longest(s) / (p.r_div * p.max_half_length)).max(0.0);
     // Light holds that growth back: in the dark a cell stretches faster.
     let dark = 1.0 + p.dark_stretch * (1.0 - lit);
     let eps = p.elong * (ca / (p.e_half + ca)) * (p.e_block / (p.e_block + ca)) * room * slowed * dark * soft;
@@ -408,13 +456,17 @@ pub fn finish(me: &Cell, g: &Gathered, p: &Params) -> Cell {
     // tension (Lockhart 1965), so the pull of a skin stays bounded and fades where nothing
     // stretches it any more.
     let slack = me.slack + p.skin_yield * g.overstretch / g.overstretched.max(1e-12);
+    let r = even * (1.0 + eps).powf(1.0 / 3.0);
+    let mut at = [0, 1, 2].map(|k| pi[k] + held * g.disp[k]);
+    if cut::is_cut(&shape) {
+        let (round, shift) = settle_faces(&shape, g, p, r);
+        shape = round;
+        for k in 0..3 {
+            at[k] += shift[k];
+        }
+    }
     Cell {
-        pr: [
-            pi[0] + held * g.disp[0],
-            pi[1] + held * g.disp[1],
-            pi[2] + held * g.disp[2],
-            even * (1.0 + eps).powf(1.0 / 3.0),
-        ],
+        pr: [at[0], at[1], at[2], r],
         shape,
         h: [auxin, cytokinin, restraint, relay],
         pin,
@@ -424,6 +476,31 @@ pub fn finish(me: &Cell, g: &Gathered, p: &Params) -> Cell {
         slack,
         bud,
     }
+}
+
+/// The flat faces of a cut cell after one step, for a cell of radius `r` (the radius of the
+/// sphere of its volume). A face that meets the face answering it meets it halfway (the two copies
+/// of the shared wall stay one plane); behind it, the cell rounds off (`cut::round_off`), so the
+/// face shrinks and is gone once the cell is round. The
+/// ellipsoid then gives back or takes the volume the faces moved, and a cell left with no face is
+/// centred on its ellipsoid again. Gives the shape and how far the position moves.
+fn settle_faces(s: &Shape, g: &Gathered, p: &Params, r: f32) -> (Shape, [f32; 3]) {
+    let mut out = *s;
+    for k in 0..2 {
+        let Some((_, w)) = cut::face(s, k) else {
+            continue;
+        };
+        if g.face_met[k] > 0.0 {
+            // A wall never passes the position of its cell.
+            out[FACES[k] + 3] = (w + 0.5 * g.face_gap[k]).max(0.05 * r);
+        }
+        // Pressed or not, the cell rounds off behind its face: an ellipsoid stands for a cell,
+        // and one kept from the mother would outlive the wall that cut it (measured 2026-12-09:
+        // faces held for good left cells as slivers of their grandmother's ellipsoid).
+        out = cut::round_off(&out, k, p.face_relax);
+    }
+    let out = cut::conserve(&out, 4.0 / 3.0 * std::f32::consts::PI * r * r * r);
+    cut::recentre(&out)
 }
 
 /// The pumps move toward a target made of two ways of placing them, both at work in every cell
@@ -480,70 +557,74 @@ pub fn pulls(g: &Gathered, p: &Params, auxin: f32) -> [[f32; 3]; 3] {
     ]
 }
 
-/// One division round, in index order. A cell divides when it reaches the dividing size or its
-/// longest half-length. The division direction is random, leaning toward the long axis as much as
-/// the cell is long; the cell is cut in two halves across it, which share volume and hormones.
-/// The daughter of the n-th dividing cell gets index `count + n`; nothing divides beyond the
-/// capacity.
-pub fn divide(cells: &mut Cells, p: &Params, epoch: u32) {
+/// One division round, in index order. A young cell that reaches the dividing size or its
+/// longest half-length engages: it settles the plane it will divide along (a random direction
+/// leaning toward its long axis, as much as the cell is long), and a plate starts at its centre
+/// (the preprophase band, then the phragmoplast). At every round the plate grows by
+/// `plate_speed`; once it reaches the wall the cell is cut in two halves, which share volume and
+/// hormones. Each daughter keeps the ellipsoid of its mother and a flat face where the plate was
+/// (`cut`), so the outline does not change at the cut.
+/// The daughter of the n-th cell cut in a round gets index `count + n`; nothing is cut beyond the
+/// capacity (the plate waits at the wall). Returns how many flat faces still pressed by a
+/// neighbour were lost for want of a slot.
+pub fn divide(cells: &mut Cells, p: &Params, epoch: u32) -> usize {
     let count = cells.count;
     let capacity = cells.capacity();
     let longest = p.r_div * p.max_half_length * LENGTH_MARGIN;
     let mut rank = 0;
+    let mut dropped = 0;
     for i in 0..count {
         let (m, s) = (cells.pr[i], cells.shape[i]);
-        if cells.youth[i] > YOUNG && (m[3] >= p.r_div || s[HALF] >= longest) {
-            let j = count + rank;
-            rank += 1;
-            if j >= capacity {
-                continue;
+        if s[PLATE] < 0.0 {
+            if cells.youth[i] > YOUNG && (m[3] >= p.r_div || cut::longest(&s) >= longest) {
+                let v = cut::long_axis(&s, &axis(p.seed, i as u32, epoch));
+                let inv = 1.0 / dot(&v, &v).max(1e-24).sqrt();
+                let shape = &mut cells.shape[i];
+                shape[PLATE] = 0.0;
+                shape[PLATE_DIR..PLATE_DIR + 3].copy_from_slice(&v.map(|c| c * inv));
             }
-            let v = stretched(&s, &axis(p.seed, i as u32, epoch));
-            let inv = 1.0 / dot(&v, &v).max(1e-24).sqrt();
-            let d = v.map(|c| c * inv);
-            let o = d.map(|c| c * (0.5 * extent(&s, &d)));
-            let mut shape = grow_along(&s, &d, -0.5);
-            shape[RESERVE] = 0.5 * s[RESERVE];
-            let r = m[3] * INV_CBRT2;
-            let h = cells.h[i].map(|v| v * 0.5);
-            // The new wall carries pumps on both its faces at first (Men et al. 2008): each
-            // daughter gets that share of its pumps on the side of its sister.
-            let pin = cells.pin[i];
-            let plate = |toward: f32| {
-                [0, 1, 2, 3].map(|k| {
-                    if k < 3 {
-                        (1.0 - p.pin_plate) * pin[k] + p.pin_plate * toward * d[k]
-                    } else {
-                        pin[k]
-                    }
-                })
-            };
-            let youth = cells.youth[i];
-            let skin = cells.skin[i];
-            let felt = cells.felt[i];
-            let slack = cells.slack[i];
-            let bud = cells.bud[i];
+            continue;
+        }
+        let d = [s[PLATE_DIR], s[PLATE_DIR + 1], s[PLATE_DIR + 2]];
+        let plate = s[PLATE] + p.plate_speed;
+        if plate < cut::rim(&s, &d) {
+            cells.shape[i][PLATE] = plate;
+            continue;
+        }
+        let j = count + rank;
+        rank += 1;
+        if j >= capacity {
+            cells.shape[i][PLATE] = plate;
+            continue;
+        }
+        let h = cells.h[i].map(|v| v * 0.5);
+        // The new wall carries pumps on both its faces at first (Men et al. 2008): each
+        // daughter gets that share of its pumps on the side of its sister.
+        let pin = cells.pin[i];
+        let plate = |toward: f32| {
+            [0, 1, 2, 3].map(|k| {
+                if k < 3 {
+                    (1.0 - p.pin_plate) * pin[k] + p.pin_plate * toward * d[k]
+                } else {
+                    pin[k]
+                }
+            })
+        };
+        let youth = cells.youth[i];
+        let skin = cells.skin[i];
+        let felt = cells.felt[i];
+        let slack = cells.slack[i];
+        let bud = cells.bud[i];
+        for (k, side) in [(i, -1.0), (j, 1.0)] {
+            let (pr, shape, lost) = half(&m, &s, &d, side);
+            dropped += lost;
             cells.set(
-                i,
+                k,
                 Cell {
-                    pr: [m[0] - o[0], m[1] - o[1], m[2] - o[2], r],
+                    pr,
                     shape,
                     h,
-                    pin: plate(1.0),
-                    youth,
-                    skin,
-                    felt,
-                    slack,
-                    bud,
-                },
-            );
-            cells.set(
-                j,
-                Cell {
-                    pr: [m[0] + o[0], m[1] + o[1], m[2] + o[2], r],
-                    shape,
-                    h,
-                    pin: plate(-1.0),
+                    pin: plate(-side),
                     youth,
                     skin,
                     felt,
@@ -554,13 +635,224 @@ pub fn divide(cells: &mut Cells, p: &Params, epoch: u32) {
         }
     }
     cells.count = (count + rank).min(capacity);
+    dropped
+}
+
+/// The half of cell (`m`, `s`) on the `side` (-1 or 1) of its plate of normal `d`, which passes
+/// through its position: its position (halfway from the plate to its far end), its shape (the
+/// ellipsoid of its mother, with the plate as a new flat face facing its sister, and the faces of
+/// its mother it still touches), and how many pressed faces it lost for want of a slot.
+fn half(m: &[f32; 4], s: &Shape, d: &[f32; 3], side: f32) -> ([f32; 4], Shape, usize) {
+    let toward = d.map(|v| side * v);
+    let far = 0.5 * cut::reach(s, &toward);
+    let delta = toward.map(|v| v * far);
+    let mut out = *s;
+    out[PLATE] = NO_PLATE;
+    out[RESERVE] = 0.5 * s[RESERVE];
+    for k in 0..3 {
+        out[CENTRE + k] -= delta[k];
+    }
+    // The faces of the mother, seen from the daughter, kept while they still cut its ellipsoid.
+    let mut faces = [None; 3];
+    faces[0] = Some((d.map(|v| -side * v), far));
+    let mut n_kept = 1;
+    for k in 0..2 {
+        if let Some((n, w)) = cut::face(s, k) {
+            let w = w - dot(&n, &delta);
+            if w < cut::reach_round(&out, &n) {
+                faces[n_kept] = Some((n, w));
+                n_kept += 1;
+            }
+        }
+    }
+    for (k, f) in FACES.iter().enumerate() {
+        let (n, w) = faces[k].unwrap_or(([0.0; 3], FREE));
+        out[*f..*f + 4].copy_from_slice(&[n[0], n[1], n[2], w]);
+    }
+    let lost = usize::from(faces[2].is_some());
+    let r = cut::radius_cut(&out);
+    ([m[0] + delta[0], m[1] + delta[1], m[2] + delta[2], r], out, lost)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::checks::bare;
-    use crate::shape::{radius, sphere};
+    use crate::params::INV_CBRT2;
+    use crate::shape::{extent, radius, sphere};
+
+    /// Division rounds until the plant has more cells (or 1000 rounds went by): a cell engages,
+    /// then its plate crosses it.
+    fn divide_now(cells: &mut Cells, p: &Params, epoch: u32) {
+        let before = cells.count;
+        for k in 0..1000 {
+            divide(cells, p, epoch + k);
+            if cells.count != before {
+                return;
+            }
+        }
+    }
+
+    fn plate_dir(s: &Shape) -> [f32; 3] {
+        [s[PLATE_DIR], s[PLATE_DIR + 1], s[PLATE_DIR + 2]]
+    }
+
+    /// Whether the point `x` lies in the cell at `pr` with shape `s` (`tol` of slack).
+    fn holds(pr: &[f32; 4], s: &Shape, x: &[f32; 3], tol: f32) -> bool {
+        let q = [0, 1, 2].map(|k| x[k] - pr[k] - s[CENTRE + k]);
+        let nq = [
+            s[0] * q[0] + s[3] * q[1] + s[4] * q[2],
+            s[3] * q[0] + s[1] * q[1] + s[5] * q[2],
+            s[4] * q[0] + s[5] * q[1] + s[2] * q[2],
+        ];
+        let inside = dot(&q, &nq) <= 1.0 + tol;
+        let rel = [0, 1, 2].map(|k| x[k] - pr[k]);
+        inside && (0..2).all(|k| cut::face(s, k).is_none_or(|(n, w)| dot(&n, &rel) <= w + tol))
+    }
+
+    /// The half of a unit ball on the `side` of x, at `x`, seen from its centre of mass.
+    fn half_ball(x: f32, side: f32) -> Cell {
+        let mut c = Cells::seed(&bare(), 1, 0.0).get(0);
+        c.pr = [x, 0.0, 0.0, INV_CBRT2];
+        c.shape = sphere(1.0, [0.0, 0.0, 1.0]);
+        c.shape[CENTRE] = 0.375 * side;
+        let f = FACES[0];
+        c.shape[f..f + 4].copy_from_slice(&[side, 0.0, 0.0, 0.375]);
+        c.youth = 0.0;
+        c
+    }
+
+    fn still() -> Params {
+        Params {
+            growth: 0.0,
+            elong: 0.0,
+            ..bare()
+        }
+    }
+
+    #[test]
+    fn sister_faces_stay_one_plane_until_they_round_off() {
+        use crate::Engine;
+        let p = still();
+        let mut cells = Cells::seed(&p, 2, 0.0);
+        cells.count = 2;
+        // Pressed: their faces overlap by 0.05.
+        cells.set(0, half_ball(0.0, 1.0));
+        cells.set(1, half_ball(0.7, -1.0));
+        let mut e = crate::reference::Reference::new(&p, &cells);
+        let mut steps = 0;
+        loop {
+            e.step();
+            steps += 1;
+            let c = e.snapshot().unwrap_or_else(|_| cells.clone());
+            let (a, b) = (c.get(0), c.get(1));
+            let (Some((na, wa)), Some((_, wb))) = (cut::face(&a.shape, 0), cut::face(&b.shape, 0)) else {
+                break;
+            };
+            let at = |x: &Cell| [x.pr[0], x.pr[1], x.pr[2]];
+            let gap = (dot(&na, &at(&b)) - wb) - (dot(&na, &at(&a)) + wa);
+            // The two copies of the wall meet at every step, then the cells move: they stay
+            // within what a cell moves in one step.
+            assert!(gap.abs() < 2e-2, "{gap}");
+            assert!(steps < 200, "the faces never rounded off");
+        }
+        // Gone after some steps, not at once.
+        assert!(steps > 5, "{steps}");
+    }
+
+    #[test]
+    fn a_free_face_rounds_off_without_a_jump_and_keeps_the_volume() {
+        let p = still();
+        let mut c = half_ball(0.0, 1.0);
+        let start = c.pr[3];
+        let mut last = cut::reach(&c.shape, &[1.0, 0.0, 0.0]);
+        let mut steps = 0;
+        while cut::is_cut(&c.shape) && steps < 2000 {
+            c = finish(&c, &Gathered::default(), &p);
+            steps += 1;
+            assert!((c.pr[3] - start).abs() < 1e-4, "radius moved to {}", c.pr[3]);
+            if cut::is_cut(&c.shape) {
+                assert!((cut::radius_cut(&c.shape) - c.pr[3]).abs() < 1e-4);
+                let now = cut::reach(&c.shape, &[1.0, 0.0, 0.0]);
+                assert!((now - last).abs() <= p.face_relax * 1.0 + 1e-6, "{last} -> {now}");
+                last = now;
+            }
+        }
+        assert!(!cut::is_cut(&c.shape), "still cut after {steps} steps");
+        // Round again: centred on its ellipsoid.
+        assert_eq!(c.shape[CENTRE..CENTRE + 3], [0.0; 3]);
+        assert!((radius(&c.shape) - start).abs() < 1e-3);
+    }
+
+    #[test]
+    fn a_ready_cell_engages_before_it_cuts() {
+        let p = bare();
+        let mut cells = Cells::seed(&p, 2, 1.0);
+        divide(&mut cells, &p, 0);
+        assert_eq!((cells.count, cells.shape[0][PLATE]), (1, 0.0));
+        let d = plate_dir(&cells.shape[0]);
+        assert!((dot(&d, &d) - 1.0).abs() < 1e-5);
+    }
+
+    #[test]
+    fn the_plate_crosses_the_cell_at_its_own_speed() {
+        let p = Params {
+            plate_speed: 0.125,
+            ..bare()
+        };
+        // Rounds from the engagement to the cut, for a round cell of radius `r`.
+        let rounds = |r: f32| {
+            let mut cells = Cells::seed(&p, 2, 1.0);
+            cells.shape[0] = sphere(r, [1.0, 0.0, 0.0]);
+            // Ready by its size, whatever its width.
+            cells.pr[0][3] = r.max(p.r_div);
+            divide(&mut cells, &p, 0);
+            assert_eq!(cells.shape[0][PLATE], 0.0);
+            let mut n = 0;
+            while cells.count == 1 && n < 100 {
+                n += 1;
+                divide(&mut cells, &p, n);
+            }
+            n
+        };
+        // Away from the exact multiples, where the rounding of the rim would decide.
+        assert_eq!(rounds(0.95), 8);
+        assert_eq!(rounds(1.95), 16);
+    }
+
+    #[test]
+    fn a_cut_keeps_the_silhouette_and_the_volume() {
+        let p = Params {
+            max_half_length: 1.8,
+            ..bare()
+        };
+        let mut cells = Cells::seed(&p, 2, 1.0);
+        cells.shape[0] = grow_along(&sphere(0.7, [0.0, 0.6, 0.8]), &[0.0, 0.6, 0.8], 1.6);
+        cells.pr[0][3] = radius(&cells.shape[0]);
+        let (m, s) = (cells.pr[0], cells.shape[0]);
+        divide_now(&mut cells, &p, 0);
+        assert_eq!(cells.count, 2);
+        for u in &cut::DIRS {
+            let edge = cut::reach(&s, u);
+            let at = |f: f32| [0, 1, 2].map(|k| m[k] + f * edge * u[k]);
+            let held = |x: &[f32; 3]| (0..2).any(|i| holds(&cells.pr[i], &cells.shape[i], x, 1e-4));
+            assert!(held(&at(0.999)), "inside lost along {u:?}");
+            assert!(!held(&at(1.001)), "outside gained along {u:?}");
+        }
+        let total = cut::volume(&cells.shape[0]) + cut::volume(&cells.shape[1]);
+        let whole = cut::volume(&s);
+        assert!((total - whole).abs() < 1e-5 * whole, "{total} {whole}");
+    }
+
+    #[test]
+    fn a_daughter_is_not_ready_when_born() {
+        let p = bare();
+        let mut cells = Cells::seed(&p, 2, 1.0);
+        divide_now(&mut cells, &p, 0);
+        assert_eq!(cells.count, 2);
+        divide(&mut cells, &p, 100);
+        assert!(cells.shape[..2].iter().all(|s| s[PLATE] < 0.0));
+    }
 
     fn cell(at: [f32; 3], r: f32, h: [f32; 2]) -> Cell {
         Cell {
@@ -574,6 +866,28 @@ mod tests {
             slack: 0.0,
             bud: 0.0,
         }
+    }
+
+    #[test]
+    fn two_halves_touch_along_their_faces() {
+        // Two halves of a unit ball, flat faces against each other, each seen from its centre of
+        // mass: the ellipsoids overlap deeply, the cells only touch.
+        let p = bare();
+        let half = |x: f32, side: f32| {
+            let mut c = cell([x, 0.0, 0.0], 1.0, [0.0; 2]);
+            c.shape[crate::shape::CENTRE] = 0.375 * side;
+            let f = crate::shape::FACES[0];
+            c.shape[f..f + 4].copy_from_slice(&[side, 0.0, 0.0, 0.375]);
+            c
+        };
+        let push = |gap: f32| {
+            let mut g = Gathered::default();
+            interact(&half(0.0, 1.0), &half(0.75 - gap, -1.0), &p, &mut g);
+            g.disp
+        };
+        assert!(push(0.0).iter().all(|v| v.abs() < 1e-6), "{:?}", push(0.0));
+        let pressed = push(0.05);
+        assert!(pressed[0] < 0.0 && pressed[1].abs() < 1e-6, "{pressed:?}");
     }
 
     #[test]
@@ -643,7 +957,7 @@ mod tests {
         // Daughters are what their mother was.
         let mut cells = Cells::seed(&p, 2, 1.0);
         cells.skin[0] = 0.7;
-        divide(&mut cells, &p, 0);
+        divide_now(&mut cells, &p, 0);
         assert_eq!((cells.count, cells.skin[0], cells.skin[1]), (2, 0.7, 0.7));
     }
 
@@ -745,7 +1059,7 @@ mod tests {
         assert_eq!(pair(&stiff, 2.3, 0.0).1, 0.0);
         let mut cells = Cells::seed(&p, 2, 1.0);
         cells.slack[0] = 0.07;
-        divide(&mut cells, &p, 0);
+        divide_now(&mut cells, &p, 0);
         assert_eq!((cells.count, cells.slack[0], cells.slack[1]), (2, 0.07, 0.07));
     }
 
@@ -814,7 +1128,7 @@ mod tests {
         // Daughters keep what their mother switched on.
         let mut cells = Cells::seed(&p, 2, 1.0);
         cells.bud[0] = 0.6;
-        divide(&mut cells, &p, 0);
+        divide_now(&mut cells, &p, 0);
         assert_eq!((cells.count, cells.bud[0], cells.bud[1]), (2, 0.6, 0.6));
     }
 
@@ -828,7 +1142,7 @@ mod tests {
         let split = |p: &Params| {
             let mut cells = Cells::seed(p, 2, 1.0);
             cells.pin[0] = q;
-            divide(&mut cells, p, 0);
+            divide_now(&mut cells, p, 0);
             assert_eq!(cells.count, 2);
             cells
         };
@@ -1426,7 +1740,7 @@ mod tests {
         };
         let mut cells = Cells::seed(&p, 4, 1.0);
         assert_eq!(cells.shape[0][RESERVE], 8.0);
-        divide(&mut cells, &p, 0);
+        divide_now(&mut cells, &p, 0);
         assert_eq!(cells.count, 2);
         assert_eq!((cells.shape[0][RESERVE], cells.shape[1][RESERVE]), (4.0, 4.0));
     }
@@ -1716,10 +2030,10 @@ mod tests {
         let mut cells = Cells::seed(&p, 2, 1.0);
         cells.youth[0] = 0.2;
         cells.pr[0][3] = p.r_div;
-        divide(&mut cells, &p, 0);
+        divide_now(&mut cells, &p, 0);
         assert_eq!(cells.count, 1);
         cells.youth[0] = 0.8;
-        divide(&mut cells, &p, 1);
+        divide_now(&mut cells, &p, 1);
         assert_eq!(cells.count, 2);
         assert_eq!(cells.youth[1], 0.8);
     }
@@ -1981,7 +2295,7 @@ mod tests {
         // Daughters feel what their mother felt.
         let mut cells = Cells::seed(&p, 2, 1.0);
         cells.felt[0] = felt;
-        divide(&mut cells, &p, 0);
+        divide_now(&mut cells, &p, 0);
         assert_eq!((cells.count, cells.felt[0], cells.felt[1]), (2, felt, felt));
     }
 
@@ -2067,15 +2381,20 @@ mod tests {
         let mut cells = Cells::seed(&p, 2, 1.0);
         cells.shape[0] = grow_along(&sphere(0.7, [0.0, 0.0, 1.0]), &[0.0, 0.0, 1.0], 1.6);
         cells.pr[0][3] = radius(&cells.shape[0]);
-        divide(&mut cells, &p, 0);
+        divide_now(&mut cells, &p, 0);
         assert_eq!(cells.count, 2);
         let gap = [0, 1, 2].map(|c| cells.pr[1][c] - cells.pr[0][c]);
         assert!(
             gap[2].abs() / dot(&gap, &gap).sqrt() > 0.9,
             "daughters along {gap:?}"
         );
-        assert!((cells.pr[0][3] - radius(&cells.shape[0])).abs() < 1e-5);
-        assert!((extent(&cells.shape[0], &[0.0, 0.0, 1.0]) - 0.91).abs() < 0.05);
+        assert!((cells.pr[0][3] - cut::radius_cut(&cells.shape[0])).abs() < 1e-5);
+        // Each daughter is half its mother: half as long as her, 1.82 for 0.91.
+        assert!(
+            (cut::longest(&cells.shape[0]) - 0.91).abs() < 0.1,
+            "{}",
+            cut::longest(&cells.shape[0])
+        );
     }
 
     #[test]
@@ -2110,14 +2429,19 @@ mod tests {
     }
 
     #[test]
-    fn a_full_cell_stops_dividing_at_capacity() {
+    fn a_full_plant_keeps_its_plates() {
         let p = bare();
         let mut cells = Cells::seed(&p, 2, 1.0);
-        divide(&mut cells, &p, 0);
+        divide_now(&mut cells, &p, 0);
         assert_eq!(cells.count, 2);
         cells.pr[0][3] = p.r_div;
-        let before = cells.clone();
-        divide(&mut cells, &p, 1);
-        assert_eq!(cells, before);
+        for epoch in 1..200 {
+            divide(&mut cells, &p, epoch);
+        }
+        // The plate reached the wall and waits there: no cut, nothing broken.
+        assert_eq!(cells.count, 2);
+        assert!(cells.shape[0][PLATE] >= cut::rim(&cells.shape[0], &plate_dir(&cells.shape[0])));
+        assert!(cells.pr.iter().flatten().all(|v| v.is_finite()));
+        assert!(cells.shape.iter().flatten().all(|v| v.is_finite()));
     }
 }

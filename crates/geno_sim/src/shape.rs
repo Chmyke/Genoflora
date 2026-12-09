@@ -5,14 +5,17 @@
 //! symmetric matrix `N` of the ellipsoid `x^T N x = 1` (centred on the cell), changed only by
 //! growth and division, plus the direction in which the wall lets the cell grow.
 //!
-//! Layout (12 floats, the GPU reads the same bytes as three vec4):
-//! `[n00, n11, n22, n01, n02, n12, dir x, dir y, dir z, half-length, reserve, 0]`.
-//! The half-length is cached: it is the distance from the centre to the farthest point.
+//! Layout (28 floats, the GPU reads the same bytes as seven vec4):
+//! `[n00, n11, n22, n01, n02, n12, dir x, dir y, dir z, half-length, reserve, outflow,`
+//! ` centre xyz, plate radius, plate normal xyz, 0, face 0 (normal xyz, offset), face 1]`.
+//! The half-length is cached: it is the distance from the centre of the ellipsoid to its farthest
+//! point. The centre of the ellipsoid lies at `CENTRE` from the cell position; it is zero for a
+//! whole cell, and moves off when a division leaves the cell a flat face (see `cut`).
 //! The reserve is not shape: it is the amount of seed reserve the cell body still holds, and it
 //! rides here because these floats already follow the cell through growth and division
 //! (PROTOTYPE, 2026-11-28: to be given a home of its own if the rule is kept).
 
-pub type Shape = [f32; 12];
+pub type Shape = [f32; 28];
 
 /// Index of the growth direction (3 floats) in a shape.
 pub const DIR: usize = 6;
@@ -25,6 +28,19 @@ pub const RESERVE: usize = 10;
 /// it to take no more than the cell holds (PITFALL: it rides here for the same reason as the
 /// reserve).
 pub const OUTFLOW: usize = 11;
+/// Index of the centre of the ellipsoid (3 floats), from the cell position.
+pub const CENTRE: usize = 12;
+/// Index of the radius of the plate a dividing cell is laying (`NO_PLATE` when it is not).
+pub const PLATE: usize = 15;
+/// The plate radius of a cell that is not dividing.
+pub const NO_PLATE: f32 = -1.0;
+/// Index of the normal of the plate (3 floats, unit).
+pub const PLATE_DIR: usize = 16;
+/// Index of the two flat faces: unit outward normal (3 floats), then the distance from the cell
+/// position to the plane of the face (`FREE` when there is no face).
+pub const FACES: [usize; 2] = [20, 24];
+/// The offset of a face slot that holds no face.
+pub const FREE: f32 = 1.0e30;
 
 fn dot(a: &[f32], b: &[f32]) -> f32 {
     a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
@@ -33,7 +49,12 @@ fn dot(a: &[f32], b: &[f32]) -> f32 {
 /// A sphere of radius `r` whose wall lets it grow along `dir` (unit vector).
 pub fn sphere(r: f32, dir: [f32; 3]) -> Shape {
     let n = 1.0 / (r * r);
-    [n, n, n, 0.0, 0.0, 0.0, dir[0], dir[1], dir[2], r, 0.0, 0.0]
+    let mut s = [0.0; 28];
+    s[..12].copy_from_slice(&[n, n, n, 0.0, 0.0, 0.0, dir[0], dir[1], dir[2], r, 0.0, 0.0]);
+    s[PLATE] = NO_PLATE;
+    s[FACES[0] + 3] = FREE;
+    s[FACES[1] + 3] = FREE;
+    s
 }
 
 pub fn dir(s: &Shape) -> [f32; 3] {
@@ -54,7 +75,8 @@ pub fn extent(s: &Shape, u: &[f32; 3]) -> f32 {
     1.0 / quad(s, u).sqrt()
 }
 
-fn det(s: &Shape) -> f32 {
+/// Determinant of `N`.
+pub fn det(s: &Shape) -> f32 {
     let [a, b, c, d, e, f] = [s[0], s[1], s[2], s[3], s[4], s[5]];
     a * (b * c - f * f) - d * (d * c - f * e) + e * (d * f - b * e)
 }
@@ -185,6 +207,15 @@ pub fn with_dir(s: &Shape, g: [f32; 3]) -> Shape {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_fresh_sphere_has_no_plate_and_no_face() {
+        let s = sphere(1.0, [1.0, 0.0, 0.0]);
+        assert_eq!(s[PLATE], NO_PLATE);
+        assert_eq!(s[FACES[0] + 3], FREE);
+        assert_eq!(s[FACES[1] + 3], FREE);
+        assert_eq!(s[CENTRE..CENTRE + 3], [0.0; 3]);
+    }
 
     #[test]
     fn a_sphere_has_the_same_extent_everywhere() {

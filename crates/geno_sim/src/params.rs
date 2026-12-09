@@ -241,6 +241,13 @@ pub struct Params {
     /// it again (`pin_rate`). One third is the share of that wall in the surface of half a
     /// sphere. 0: the daughters keep the polarity of their mother as it is.
     pub pin_plate: f32,
+    /// How far the plate of a dividing cell grows from its centre toward its wall at every
+    /// division round (a length). A cell is cut in two only once its plate reaches its wall, so a
+    /// wide cell takes longer to divide than a narrow one (see `docs/Mitose par plaque.md`).
+    pub plate_speed: f32,
+    /// Share of the way to its round shape that a flat face no longer pressed by a neighbour
+    /// relaxes at every step: the water inside rounds a wall that nothing holds flat.
+    pub face_relax: f32,
     /// How far a cell turns its pumps toward the neighbours that answer auxin rather than toward
     /// those that merely hold it, from 0 to 1: pumps point toward the cells where the auxin
     /// response is high, from one layer to the next too (Bhatia et al. 2016), and the relay holds
@@ -376,6 +383,8 @@ impl Params {
             "bud_steep" => &mut self.bud_steep,
             "pin_half" => &mut self.pin_half,
             "pin_plate" => &mut self.pin_plate,
+            "plate_speed" => &mut self.plate_speed,
+            "face_relax" => &mut self.face_relax,
             "pin_heeds" => &mut self.pin_heeds,
             "wall_soft" => &mut self.wall_soft,
             "skin_takes" => &mut self.skin_takes,
@@ -518,6 +527,10 @@ impl Default for Params {
             // organ grow out and none holds four seeds out of four (docs/contexte/Feuille de
             // route.md).
             pin_plate: 0.0,
+            // Set so that the plate is seen crossing a cell (about twenty rounds for a cell of
+            // the dividing size), to be revised on the measures of the whole plant.
+            plate_speed: 0.05,
+            face_relax: 0.05,
             pin_heeds: 0.0,
             wall_soft: 0.0,
             skin_takes: 0.0,
