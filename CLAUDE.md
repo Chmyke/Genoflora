@@ -11,7 +11,9 @@ Le socle est chargé par le fichier global. Lire `docs/contexte/INDEX.md`, puis 
 concerné, avant de proposer ou modifier ; tenue de la mémoire : `Méthode/noyau/11`.
 Modules de ce projet, à lire avant d'écrire du code : `Méthode/noyau/07`, `Méthode/modules/rust.md`.
 Vérification : `powershell -NoProfile -ExecutionPolicy Bypass -File check.ps1` (format, clippy sans
-avertissement, tests). Tout contrôle neuf s'y rattache. `cargo` se lance depuis PowerShell.
+avertissement, tous les tests, environ 28 minutes), en fin de lot ; pour itérer, `check.ps1 -Quick`
+(une minute et demie, sans les tests marqués `#[ignore = "long..."]`). Tout contrôle neuf s'y
+rattache ; un test qui fait pousser une plante entière se marque long. `cargo` se lance depuis PowerShell.
 
 ## Structure
 

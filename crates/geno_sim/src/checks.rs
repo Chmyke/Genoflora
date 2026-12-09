@@ -1215,6 +1215,7 @@ mod tests {
     // round off within some fifteen steps and a cell takes far longer to divide again, so few
     // are ever dropped.
     #[test]
+    #[ignore = "long: whole plant, run by the full check"]
     fn few_flat_faces_are_dropped() -> Result<(), EngineError> {
         let p = on_their_own(frugal());
         let mut e = Reference::new(&p, &Cells::seed(&p, 1024, 1.0));
@@ -1244,6 +1245,7 @@ mod tests {
     // pumps sit on, moves them toward richer neighbours, along the flow and a little down, and
     // grows when it holds enough auxin. The tests measure what comes out.
     #[test]
+    #[ignore = "long: whole plant, run by the full check"]
     fn a_seed_grows_a_column_that_goes_down_with_the_hormone_at_its_tip() -> Result<(), EngineError> {
         let p = on_their_own(frugal());
         let cells = germinate(&p)?;
@@ -1256,6 +1258,7 @@ mod tests {
     }
 
     #[test]
+    #[ignore = "long: whole plant, run by the full check"]
     fn the_column_follows_gravity_wherever_it_points() -> Result<(), EngineError> {
         let p = on_their_own(Params {
             gravity: [0.6, 0.0, 0.8],
@@ -1268,6 +1271,7 @@ mod tests {
     }
 
     #[test]
+    #[ignore = "long: whole plant, run by the full check"]
     fn without_pumps_the_seed_stays_a_ball() -> Result<(), EngineError> {
         let p = Params {
             polar: 0.0,
@@ -1287,6 +1291,7 @@ mod tests {
     // for a channel to run between. This test records that; it is expected to break the day a
     // source and a sink emerge.
     #[test]
+    #[ignore = "long: whole plant, run by the full check"]
     fn pumps_blind_to_gravity_make_no_column_yet() -> Result<(), EngineError> {
         let p = on_their_own(Params {
             gravisense: 0.0,
@@ -1300,6 +1305,7 @@ mod tests {
     // The soil holds the cells: the seed cell (it keeps index 0 through its divisions) is pushed
     // aside by the growing tissue far less than in the open air.
     #[test]
+    #[ignore = "long: whole plant, run by the full check"]
     fn the_soil_holds_the_seed_in_place() -> Result<(), EngineError> {
         let drift = |p: Params| -> Result<f32, EngineError> {
             let q = grow_seed(&p, 1024, 24_000)?.pr[0];
@@ -1320,6 +1326,7 @@ mod tests {
 
     // A hard soil pushes back on the tip of the root, which then reaches less deep.
     #[test]
+    #[ignore = "long: whole plant, run by the full check"]
     fn a_hard_soil_slows_the_root() -> Result<(), EngineError> {
         let depth = |hardness: f32| -> Result<f64, EngineError> {
             let p = Params {
@@ -1344,6 +1351,7 @@ mod tests {
     // seeds: a third to a half of the cells end above the surface (none without light). What
     // comes out is a mass, not a shoot: see docs/contexte/Feuille de route.md.
     #[test]
+    #[ignore = "long: whole plant, run by the full check"]
     fn light_made_auxin_lifts_part_of_the_plant_out_of_the_soil() -> Result<(), EngineError> {
         let p = Params {
             gravisense: 0.1,
@@ -1368,6 +1376,7 @@ mod tests {
     // auxin, does not grow, so nothing pushes up against the hold of the soil. This test records
     // that; it is expected to break the day a shoot emerges (light-made auxin off).
     #[test]
+    #[ignore = "long: whole plant, run by the full check"]
     fn nothing_comes_out_of_the_soil_yet() -> Result<(), EngineError> {
         let p = Params {
             light_production: 0.0,

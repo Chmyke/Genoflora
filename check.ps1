@@ -1,6 +1,12 @@
 # Single verification command of the project. Every check that must stay true is attached here.
-# Usage: powershell -NoProfile -ExecutionPolicy Bypass -File check.ps1
+# Usage: powershell -NoProfile -ExecutionPolicy Bypass -File check.ps1 [-Quick]
+#   (default) full check, at the end of a batch: every test, the long whole-plant runs included
+#             (about 28 minutes on the reference machine, measured 2026-12-09).
+#   -Quick    short check, to iterate: format, clippy, the judge without its long runs (tests
+#             marked #[ignore = "long..."]), one short run of the card against the judge and one
+#             picture of the view. It never replaces the full check before a commit of a batch.
 # Exit code: 0 when every step is green, 1 otherwise. Keep this file pure ASCII.
+param([switch]$Quick)
 $ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot
 
@@ -19,7 +25,13 @@ function Invoke-Step([string]$name, [scriptblock]$action) {
 
 Invoke-Step 'format' { cargo fmt --all -- --check }
 Invoke-Step 'clippy (workspace, no warning)' { cargo clippy --workspace --all-targets -- -D warnings }
-Invoke-Step 'tests (workspace)' { cargo test --workspace --quiet }
+if ($Quick) {
+    Invoke-Step 'judge (short tests)' { cargo test -p geno_sim --quiet }
+    Invoke-Step 'card against judge (one short run)' { cargo test -p geno_gpu --test against_judge --quiet -- --exact matches_the_judge_cell_by_cell_on_a_short_run }
+    Invoke-Step 'view (one picture)' { cargo test -p geno_view --test offscreen --quiet -- --exact a_division_does_not_change_the_silhouette }
+} else {
+    Invoke-Step 'tests (workspace, long ones included)' { cargo test --workspace --quiet -- --include-ignored }
+}
 
 Write-Host ""
 $failed = @($results | Where-Object { -not $_.Ok })
@@ -28,9 +40,11 @@ foreach ($r in $results) {
     if (-not $r.Ok) { $color = 'Red'; $mark = 'FAIL' }
     Write-Host ("{0} {1,-40} {2,7}s" -f $mark, $r.Name, $r.Seconds) -ForegroundColor $color
 }
+$kind = 'FULL'
+if ($Quick) { $kind = 'QUICK' }
 if ($failed.Count -gt 0) {
-    Write-Host "VERDICT: RED ($($failed.Count) step(s) failed)" -ForegroundColor Red
+    Write-Host "VERDICT ($kind): RED ($($failed.Count) step(s) failed)" -ForegroundColor Red
     exit 1
 }
-Write-Host 'VERDICT: GREEN' -ForegroundColor Green
+Write-Host "VERDICT ($kind): GREEN" -ForegroundColor Green
 exit 0

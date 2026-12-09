@@ -146,7 +146,10 @@ Le reste de ce fichier est le journal des mesures : n'y chercher qu'une section 
   garde les pompes de la peau dans le plan de la peau (dernière section du journal).
 - Piège d'outil : la sonde `report` se reconstruit à la main après un changement de référence
   (`cargo build --release -p geno_gpu --example report`), sinon elle mesure l'ancienne ; `check.ps1`
-  prend treize minutes. Toute retouche d'un shader change les derniers bits même règle éteinte, et
+  prend 28 minutes (mesuré le 2026-12-09), `check.ps1 -Quick` une minute et demie (le juge sans ses
+  neuf tests longs, marqués `#[ignore = "long..."]`, une course courte de la carte contre le juge,
+  une image de la vue) : le court pour itérer, le complet en fin de lot. Un test GPU coûte 9 à 11 s,
+  surtout la création des deux adaptateurs. Toute retouche d'un shader change les derniers bits même règle éteinte, et
   une graine seule varie alors de 12000 à 14000 cellules au pas 20000 : ne comparer que sur quatre
   graines.
 - Chantier suivant (avis de Mickaël, 2026-11-28 : ajouter des mécaniques plutôt que s'acharner
