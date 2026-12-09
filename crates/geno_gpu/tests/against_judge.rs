@@ -356,12 +356,15 @@ fn cells_live_on_the_seed_reserve_like_on_the_judge() -> Result<(), EngineError>
         };
         let mut start = lattice(500, 4096, &p);
         for i in 0..start.count {
-            start.shape[i][geno_sim::shape::RESERVE] = 0.01 * (i % 300) as f32;
+            start.sap[i][geno_sim::cells::SUGAR] = 0.01 * (i % 300) as f32;
         }
         let mut gpu = GpuSim::new(&p, &start, adapter)?;
         let gap = gap_to_judge(&mut gpu, &p, &start, exact_steps(adapter))?;
         assert_eq!(gap.counts.0, gap.counts.1, "{adapter:?} {gap:?}");
-        assert!(gap.position <= 1e-3 && gap.mass <= 1e-4, "{adapter:?} {gap:?}");
+        assert!(
+            gap.position <= 1e-3 && gap.mass <= 1e-4 && gap.sap <= 1e-5,
+            "{adapter:?} {gap:?}"
+        );
         Ok(())
     })
 }

@@ -226,6 +226,7 @@ mod tests {
             skin: 0.0,
             felt: [0.0; 6],
             bud: 0.0,
+            sap: [0.0; 4],
         }
     }
 

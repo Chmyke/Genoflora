@@ -990,6 +990,9 @@ pub struct Gap {
     pub bud: f64,
     /// Largest cell-to-cell gap in any entry of the pump polarity (short horizon only).
     pub pin: f64,
+    /// Largest cell-to-cell gap in any entry of the sap, relative to the largest amount the judge
+    /// holds in that entry (short horizon only).
+    pub sap: f64,
 }
 
 /// Same run (with divisions) on the judge and on `engine`, both started from `start`.
@@ -1033,8 +1036,20 @@ pub fn gap_to_judge(
         .flat_map(|i| (0..3).map(move |k| (i, k)))
         .map(|(i, k)| f64::from((want.pin[i][k] - got.pin[i][k]).abs()))
         .fold(0.0, f64::max);
+    let sap = (0..4)
+        .map(|k| {
+            let top = (0..both)
+                .map(|i| f64::from(want.sap[i][k].abs()))
+                .fold(0.0, f64::max);
+            (0..both)
+                .map(|i| f64::from((want.sap[i][k] - got.sap[i][k]).abs()))
+                .fold(0.0, f64::max)
+                / top.max(f64::MIN_POSITIVE)
+        })
+        .fold(0.0, f64::max);
     Ok(Gap {
         pin,
+        sap,
         skin,
         direction,
         felt,

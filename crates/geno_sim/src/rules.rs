@@ -1,12 +1,11 @@
 //! The local rules of a cell. Every rule is written here first, then mirrored in the GPU shaders.
 
-use crate::cells::{Cell, Cells};
+use crate::cells::{Cell, Cells, SUGAR};
 use crate::cut::{self, bound, reach};
 use crate::hash::axis;
 use crate::params::{LENGTH_MARGIN, Params, YOUNG};
 use crate::shape::{
-    CENTRE, FACES, FREE, NO_PLATE, OUTFLOW, PLATE, PLATE_DIR, RESERVE, Shape, dir, grow_along, grow_even,
-    with_dir,
+    CENTRE, FACES, FREE, NO_PLATE, OUTFLOW, PLATE, PLATE_DIR, Shape, dir, grow_along, grow_even, with_dir,
 };
 use crate::soil;
 
@@ -360,7 +359,7 @@ pub fn finish(me: &Cell, g: &Gathered, p: &Params) -> Cell {
     let ck_push = hears * (p.ck_block / (p.ck_block + ca * answering));
     // The seed reserve a cell still holds feeds its growth and keeps it young, whatever its
     // hormones say: an embryo lives on its food before any signal can tell its cells apart.
-    let cr = s[RESERVE] / volume;
+    let cr = me.sap[SUGAR] / volume;
     let fed = cr / (p.reserve_half + cr);
     // A cell that has switched on the genes of a new organ grows and stays young by them (below).
     let drive = ca / (p.half_sat + ca) + ck_push + fed + me.bud;
@@ -473,6 +472,7 @@ pub fn finish(me: &Cell, g: &Gathered, p: &Params) -> Cell {
         skin,
         felt,
         bud,
+        sap: me.sap,
     }
 }
 
@@ -601,6 +601,7 @@ pub fn divide(cells: &mut Cells, p: &Params, epoch: u32) -> usize {
         let skin = cells.skin[i];
         let felt = cells.felt[i];
         let bud = cells.bud[i];
+        let sap = cells.sap[i].map(|v| v * 0.5);
         for (k, side) in [(i, -1.0), (j, 1.0)] {
             let (pr, shape, lost) = half(&m, &s, &d, side);
             dropped += lost;
@@ -615,6 +616,7 @@ pub fn divide(cells: &mut Cells, p: &Params, epoch: u32) -> usize {
                     skin,
                     felt,
                     bud,
+                    sap,
                 },
             );
         }
@@ -633,7 +635,6 @@ fn half(m: &[f32; 4], s: &Shape, d: &[f32; 3], side: f32) -> ([f32; 4], Shape, u
     let delta = toward.map(|v| v * far);
     let mut out = *s;
     out[PLATE] = NO_PLATE;
-    out[RESERVE] = 0.5 * s[RESERVE];
     for k in 0..3 {
         out[CENTRE + k] -= delta[k];
     }
@@ -849,6 +850,7 @@ mod tests {
             skin: 0.0,
             felt: [0.0; 6],
             bud: 0.0,
+            sap: [0.0; 4],
         }
     }
 
@@ -1571,7 +1573,7 @@ mod tests {
         };
         let with = |reserve: f32| {
             let mut c = cell([0.0, p.surface - 20.0, 0.0], 0.8, [0.0, 0.0]);
-            c.shape[RESERVE] = reserve * 0.8_f32.powi(3);
+            c.sap[SUGAR] = reserve * 0.8_f32.powi(3);
             c.youth = 0.5;
             finish(&c, &Gathered::default(), &p)
         };
@@ -1584,7 +1586,7 @@ mod tests {
         assert!(fed.pr[3] > 0.8);
         assert!(with(1000.0).youth > 0.5 && with(1000.0).pr[3] > fed.pr[3]);
         // Growth neither makes nor uses up the reserve: only division shares it.
-        assert_eq!(fed.shape[RESERVE], p.reserve_half * 0.8_f32.powi(3));
+        assert_eq!(fed.sap[SUGAR], p.reserve_half * 0.8_f32.powi(3));
     }
 
     #[test]
@@ -1594,10 +1596,10 @@ mod tests {
             ..bare()
         };
         let mut cells = Cells::seed(&p, 4, 1.0);
-        assert_eq!(cells.shape[0][RESERVE], 8.0);
+        assert_eq!(cells.sap[0][SUGAR], 8.0);
         divide_now(&mut cells, &p, 0);
         assert_eq!(cells.count, 2);
-        assert_eq!((cells.shape[0][RESERVE], cells.shape[1][RESERVE]), (4.0, 4.0));
+        assert_eq!((cells.sap[0][SUGAR], cells.sap[1][SUGAR]), (4.0, 4.0));
     }
 
     #[test]

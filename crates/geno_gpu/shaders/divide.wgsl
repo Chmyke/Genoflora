@@ -85,7 +85,6 @@ fn half(m: vec4<f32>, s: Shape, d: vec3<f32>, side: f32) -> Half {
     let delta = toward * far;
     var out = s;
     out.d = vec4<f32>(s.d.xyz - delta, -1.0);
-    out.c.z = 0.5 * s.c.z;
     // The new face first, then the first face of the mother it still touches.
     out.f = vec4<f32>(-side * d, far);
     out.g = vec4<f32>(0.0, 0.0, 0.0, 1.0e30);
@@ -119,7 +118,10 @@ fn apply(@builtin(global_invocation_id) g: vec3<u32>) {
     hh[i] = h;
     hh[j] = h;
     pin[j] = pin[i];
-    life[j] = life[i];
+    var kept = life[i];
+    kept.d = kept.d * 0.5;
+    life[i] = kept;
+    life[j] = kept;
 }
 
 @compute @workgroup_size(1)

@@ -8,6 +8,9 @@ pub const CYTOKININ: usize = 1;
 pub const RESTRAINT: usize = 2;
 /// Index of the relay in a cell's hormones.
 pub const RELAY: usize = 3;
+/// Index of sugar in a cell's sap: an amount, the seed reserve the cell body still holds until
+/// anything else makes or moves sugar.
+pub const SUGAR: usize = 0;
 
 use crate::shape::{Shape, sphere};
 
@@ -36,6 +39,9 @@ pub struct Cell {
     /// How far the cell has switched on the genes of a new organ, from 0 to 1: a skin cell does
     /// where its auxin peaks, and its daughters keep them on for a while (`rules::finish`).
     pub bud: f32,
+    /// What the cell holds besides its hormones, as amounts: sugar (`SUGAR`), then three slots
+    /// left for the vessels and the sap of the transport system (zero until a rule writes them).
+    pub sap: [f32; 4],
 }
 
 /// A cell's index is its stable identifier (cells never die yet). Vectors are `capacity` long;
@@ -51,6 +57,7 @@ pub struct Cells {
     pub skin: Vec<f32>,
     pub felt: Vec<[f32; 6]>,
     pub bud: Vec<f32>,
+    pub sap: Vec<[f32; 4]>,
 }
 
 impl Cells {
@@ -66,6 +73,7 @@ impl Cells {
             skin: vec![0.0; capacity],
             felt: vec![[0.0; 6]; capacity],
             bud: vec![0.0; capacity],
+            sap: vec![[0.0; 4]; capacity],
         }
     }
 
@@ -95,8 +103,9 @@ impl Cells {
         let drawn = crate::hash::axis(p.seed, 0, u32::MAX);
         let a = [0, 1, 2].map(|k| (1.0 - p.seed_axis) * drawn[k] + p.seed_axis * g[k]);
         let len = a.iter().map(|v| v * v).sum::<f32>().sqrt().max(1e-12);
-        let mut shape = sphere(p.r_div, a.map(|v| v / len));
-        shape[crate::shape::RESERVE] = p.seed_reserve * p.r_div * p.r_div * p.r_div;
+        let shape = sphere(p.r_div, a.map(|v| v / len));
+        let mut sap = [0.0; 4];
+        sap[SUGAR] = p.seed_reserve * p.r_div * p.r_div * p.r_div;
         cells.set(
             0,
             Cell {
@@ -113,6 +122,7 @@ impl Cells {
                 skin: 0.0,
                 felt: [0.0; 6],
                 bud: 0.0,
+                sap,
             },
         );
         cells
@@ -132,6 +142,7 @@ impl Cells {
             skin: self.skin[i],
             felt: self.felt[i],
             bud: self.bud[i],
+            sap: self.sap[i],
         }
     }
 
@@ -144,6 +155,7 @@ impl Cells {
         self.skin[i] = cell.skin;
         self.felt[i] = cell.felt;
         self.bud[i] = cell.bud;
+        self.sap[i] = cell.sap;
     }
 
     /// The living cells: positions with radius.

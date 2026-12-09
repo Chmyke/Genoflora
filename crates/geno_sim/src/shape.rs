@@ -6,14 +6,11 @@
 //! growth and division, plus the direction in which the wall lets the cell grow.
 //!
 //! Layout (28 floats, the GPU reads the same bytes as seven vec4):
-//! `[n00, n11, n22, n01, n02, n12, dir x, dir y, dir z, half-length, reserve, outflow,`
+//! `[n00, n11, n22, n01, n02, n12, dir x, dir y, dir z, half-length, 0, outflow,`
 //! ` centre xyz, plate radius, plate normal xyz, 0, face 0 (normal xyz, offset), face 1]`.
 //! The half-length is cached: it is the distance from the centre of the ellipsoid to its farthest
 //! point. The centre of the ellipsoid lies at `CENTRE` from the cell position; it is zero for a
 //! whole cell, and moves off when a division leaves the cell a flat face (see `cut`).
-//! The reserve is not shape: it is the amount of seed reserve the cell body still holds, and it
-//! rides here because these floats already follow the cell through growth and division
-//! (PROTOTYPE, 2026-11-28: to be given a home of its own if the rule is kept).
 
 pub type Shape = [f32; 28];
 
@@ -21,12 +18,10 @@ pub type Shape = [f32; 28];
 pub const DIR: usize = 6;
 /// Index of the cached half-length in a shape.
 pub const HALF: usize = 9;
-/// Index of the seed reserve the cell holds (an amount, shared at division).
-pub const RESERVE: usize = 10;
 /// Index of how much auxin the cell sent out at the last step, per unit of what it holds and of
 /// `polar` (the sum over its neighbours of how squarely its pumps face each). Its neighbours read
-/// it to take no more than the cell holds (PITFALL: it rides here for the same reason as the
-/// reserve).
+/// it to take no more than the cell holds (PITFALL: it is not shape, it rides here because these
+/// floats already follow the cell through growth and division).
 pub const OUTFLOW: usize = 11;
 /// Index of the centre of the ellipsoid (3 floats), from the cell position.
 pub const CENTRE: usize = 12;

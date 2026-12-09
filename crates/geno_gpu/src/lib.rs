@@ -88,8 +88,9 @@ pub struct GpuSim {
 /// Size of the uniform block: 88 four-byte fields.
 const PARAMS_BYTES: usize = 352;
 /// Numbers kept side by side for one cell: its youth, how far it is skin, the stress it feels,
-/// how far its outer wall has yielded, how far it has switched on a new organ, two unused (`Life` in `shaders/common.wgsl`).
-const LIFE_FLOATS: usize = 12;
+/// one unused, how far it has switched on a new organ, two unused, then its sap (`Life` in
+/// `shaders/common.wgsl`).
+const LIFE_FLOATS: usize = 16;
 const YOUTH_BYTES: usize = 4 * LIFE_FLOATS;
 /// Bytes of one cell's hormones.
 const HORMONE_BYTES: usize = 16;
@@ -641,6 +642,7 @@ impl GpuSim {
             (cells.youth[i], cells.skin[i]) = (life[0], life[1]);
             cells.felt[i].copy_from_slice(&life[2..8]);
             cells.bud[i] = life[9];
+            cells.sap[i].copy_from_slice(&life[12..16]);
         }
         Ok(cells)
     }
@@ -661,6 +663,7 @@ impl GpuSim {
             .map(|i| {
                 let f = cells.felt[i];
                 let (youth, skin) = (cells.youth[i], cells.skin[i]);
+                let sap = cells.sap[i];
                 [
                     youth,
                     skin,
@@ -674,6 +677,10 @@ impl GpuSim {
                     cells.bud[i],
                     0.0,
                     0.0,
+                    sap[0],
+                    sap[1],
+                    sap[2],
+                    sap[3],
                 ]
             })
             .collect();

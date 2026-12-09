@@ -88,6 +88,21 @@
     viennent après. Raison : le transport à longue distance est la cause manquante la plus en amont
     (cytokinine qui ne fait que diffuser le 2026-11-25, sucre réclamé partout par l'audit).
 
+- Lot « vaisseaux et sève » (2026-12-09, tranché par Mickaël sur questions) :
+  - Causes de ce lot (A1) : une cellule devient vaisseau à mesure du flux d'auxine qui la traverse
+    (Sachs, Mitchison), et un vaisseau transporte mieux ; la réserve de graine devient du sucre,
+    qui passe vite d'un vaisseau à l'autre, du plus riche au plus pauvre (Münch). La sève brute
+    (eau aspirée par l'évaporation, cytokinine faite dans le sol) vient au lot suivant, sur le
+    conduit posé ici.
+  - Logement (A1) : un champ neuf par cellule, `sap` (quatre nombres : sucre, vaisseau, deux cases
+    pour l'eau et la sève brute), qui règle la dette `shape::RESERVE`.
+  - Banc (« le plus réaliste », choix laissé à Claude) : une vraie plantule du juge figée à un pas
+    donné (sa géométrie, ses hormones), croissance et division arrêtées, où seuls le transport, les
+    pompes, les vaisseaux et le sucre tournent. Critères, quatre graines sur quatre : un brin de
+    vaisseaux continu de la pointe de tige à la pointe de racine, plus étroit qu'un quart de la
+    section de la tige, absent du témoin sans la règle ; le sucre parti de la réserve atteint les
+    deux pointes au moins cinq fois plus tôt que par la diffusion seule. Trois essais au plus.
+
 ## Ouvert
 
 - Forme des cellules : comment elles s'étirent. Pistes : ellipsoïdes qui s'allongent selon un
@@ -139,7 +154,9 @@ Le reste de ce fichier est le journal des mesures : n'y chercher qu'une section 
   `ck_production`, la tenue de la peau (`skin_hold`, `skin_reach`, `skin_firm`, `skin_yield` et
   l'état `Cell::slack`), `pin_plate`, `pin_heeds`. Avec les réglages par défaut, le juge reste au
   bit près (chacun valait zéro).
-- Dette : la réserve de graine loge dans une case libre de la forme (`shape::RESERVE`).
+- Dette réglée (2026-12-09) : la réserve de graine, devenue le sucre, quitte la forme pour le champ
+  `Cell::sap` (`cells::SUGAR`) ; sur la carte, quatrième vec4 du bloc `Life` (pas de tampon neuf).
+  Même calcul qu'avant, juge inchangé ; `checks::Gap::sap` compare la sève cellule par cellule.
 - Chantier clos (2026-12-03) : la direction d'allongement par les contraintes. Détail : dernières
   sections du journal.
 - Chantier en cours (2026-12-03) : la réponse du flanc (`bud_rate`, éteint). Depuis le soir du
@@ -2731,3 +2748,16 @@ rondes ne pavent pas une surface). Blocage présenté à Mickaël.
 Décision de Mickaël (2026-12-09, A1) : la peau est notée en blocage, et le lot suivant ouvre
 vaisseaux et sève. La peau reviendra avec un modèle de cellule qui pave une surface (des sphères
 pressées ne le font pas). `pin_steep`, adopté sur le banc, attend cette peau pour être porté.
+
+### Vaisseaux et sève : ouverture du lot, la réserve devient le sucre (2026-12-09)
+
+Décisions de Mickaël : « Décidé », lot « vaisseaux et sève ». Premier pas, sans règle neuve : la
+réserve de graine loge dans un champ à elle, `Cell::sap` (sucre, puis trois cases pour le vaisseau
+et la sève brute), au lieu d'une case de la forme. Sur la carte, `Life` gagne un quatrième vec4
+plutôt qu'un seizième tampon. Le sucre se partage à la division comme la réserve ; le juge fait le
+même calcul qu'avant. Le comparateur juge contre carte lit la sève (`Gap::sap`, écart relatif
+cellule par cellule) et `cells_live_on_the_seed_reserve_like_on_the_judge` l'exige sous 1e-5.
+
+Suite : le banc de la plantule figée (une plante du juge à un pas donné, croissance et division
+arrêtées), sa mesure du brin de vaisseaux avec son test, puis l'essai 1 (identité de vaisseau née
+du flux d'auxine, sucre qui passe d'un vaisseau à l'autre).

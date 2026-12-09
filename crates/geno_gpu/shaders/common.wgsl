@@ -27,14 +27,14 @@ struct Tagged { h: vec4<f32>, id: u32 }
 
 @group(0) @binding(0) var<uniform> P: Params;
 
-// What a cell keeps besides its hormones and its pumps (48 bytes): a = (youth, how far it is skin,
+// What a cell keeps besides its hormones and its pumps (64 bytes): a = (youth, how far it is skin,
 // stress felt xx, yy), b = (stress felt zz, xy, xz, yz), c = (-, how far it has switched on a new
-// organ, -, -). Mirrors Cell::felt and Cell::bud.
-struct Life { a: vec4<f32>, b: vec4<f32>, c: vec4<f32> }
+// organ, -, -), d = its sap (sugar, -, -, -). Mirrors Cell::felt, Cell::bud and Cell::sap.
+struct Life { a: vec4<f32>, b: vec4<f32>, c: vec4<f32>, d: vec4<f32> }
 
 // Cell shape, mirrors geno_sim::shape (same 112 bytes): the ellipsoid x^T N x = 1 and the growth
-// direction. a = (n00, n11, n22, n01), b = (n02, n12, dir x, dir y), c = (dir z, half-length, seed
-// reserve, outflow), d = (centre xyz, plate radius), e = (plate normal, -), f and g = the two flat
+// direction. a = (n00, n11, n22, n01), b = (n02, n12, dir x, dir y), c = (dir z, half-length, -,
+// outflow), d = (centre xyz, plate radius), e = (plate normal, -), f and g = the two flat
 // faces (outward normal, offset from the cell position).
 struct Shape { a: vec4<f32>, b: vec4<f32>, c: vec4<f32>, d: vec4<f32>, e: vec4<f32>, f: vec4<f32>, g: vec4<f32> }
 

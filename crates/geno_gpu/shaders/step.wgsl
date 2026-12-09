@@ -183,7 +183,7 @@ fn step(@builtin(global_invocation_id) g: vec3<u32>) {
     let answering = 1.0 - P.relay_dulls * told;
     let ck_push = hears * (P.ck_block / (P.ck_block + ca * answering));
     // The seed reserve feeds growth and keeps young (mirrors finish).
-    let cr = si.c.z / vi;
+    let cr = mine.d.x / vi;
     let fed = cr / (P.reserve_half + cr);
     let drive = ca / (P.half_sat + ca) + ck_push + fed + mine.c.y;
     // Soil: solid friction on the move, and push-back on walls pressing on it (mirrors finish).
@@ -288,5 +288,6 @@ fn step(@builtin(global_invocation_id) g: vec3<u32>) {
             ski + P.skin_rate * (becoming - ski),
             now_d.x, now_d.y),
         vec4<f32>(now_d.z, now_o),
-        vec4<f32>(0.0, bud, 0.0, 0.0));
+        vec4<f32>(0.0, bud, 0.0, 0.0),
+        mine.d);
 }

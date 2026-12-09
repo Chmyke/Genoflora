@@ -511,7 +511,7 @@ fn print_young_skin(cells: &Cells, place: &str, inside: impl Fn(&[f32; 4]) -> bo
             mean(&|i| cells.h[i][1] / volume(i)),
             mean(&|i| cells.h[i][3] / volume(i)),
             mean(&|i| cells.h[i][2] / volume(i)),
-            mean(&|i| cells.shape[i][geno_sim::shape::RESERVE] / volume(i)),
+            mean(&|i| cells.sap[i][geno_sim::cells::SUGAR] / volume(i)),
         );
     }
 }
