@@ -120,6 +120,10 @@
     cellules et remonte dans la tige). Avant lui (A1) : la lecture du banc est corrigée, la
     largeur se lit sur la tige au-dessus de son pied (un cinquième de la hauteur au-dessus de la
     graine, comme au bout du haut), la racine se lit avec son bout (`bench::strand`).
+  - Après la fontaine de la racine (A1, 2026-12-10) : lot « cotylédons ». La racine meurt de faim
+    entre la fin de la réserve et la photosynthèse, parce que seule une cellule mûre fait du sucre ;
+    une plantule réelle en sort par ses cotylédons, qui verdissent dès la lumière. Même banc
+    (plantule sur le juge, quatre graines), racine vivante ajoutée au critère, trois essais au plus.
   - Banc (« le plus réaliste », choix laissé à Claude) : une vraie plantule du juge figée à un pas
     donné (sa géométrie, ses hormones), croissance et division arrêtées, où seuls le transport, les
     pompes, les vaisseaux et le sucre tournent. Critères, quatre graines sur quatre : un brin de
