@@ -138,6 +138,9 @@
   - Après la fontaine reprise (A1, 2026-12-10) : lot « portage de la plantule de banc sur la
     carte ». Les règles de la plantule de banc sont recopiées dans les shaders et comparées au
     juge ; elles restent éteintes dans le génome par défaut.
+  - Après la racine qui s'affaiblit (A1, 2026-12-11) : `pin_leaves` sort de la plantule de banc
+    (il reste dans le code, éteint : bloqué n'est pas réfuté). Il fait perdre son chemin à la
+    racine d'une plante qui grandit, faute de coiffe qui la garde vers le bas.
   - Banc (« le plus réaliste », choix laissé à Claude) : une vraie plantule du juge figée à un pas
     donné (sa géométrie, ses hormones), croissance et division arrêtées, où seuls le transport, les
     pompes, les vaisseaux et le sucre tournent. Critères, quatre graines sur quatre : un brin de
@@ -198,7 +201,10 @@ Le reste de ce fichier est le journal des mesures : n'y chercher qu'une section 
   bit près (chacun valait zéro).
 - Racine qui s'affaiblit (2026-12-11) : cause mesurée, `pin_leaves` (adopté le 2026-12-10 sur
   8000 pas) fait perdre son chemin à la racine sur deux graines sur quatre dès le pas 16000 ;
-  sans lui, la racine vit au pas 24000 sur les quatre. Décision soumise à Mickaël.
+  sans lui, la racine vit au pas 24000 sur les quatre. Retiré de la plantule de banc (A1).
+  Plantule de banc, à ce jour : `photo=0.004 growth_cost=0.12 sugar_spread=0.01 tor_young=1
+  relay_young=1 tor_relay=1 commit_half=0.3 commit_steep=4 restraint_dual=1 plastid_young=0.2
+  identity_rate=0.01 identity_self=0.2`, sur la carte.
 - Plantule de banc sur la carte (2026-12-10) : ses règles tournent sur la carte, comparées au
   juge (`the_bench_seedling_lives_like_on_the_judge`), 7 s par graine au lieu de 4 min ; mêmes
   chiffres que le juge au pas 8000. Elle tient jusqu'à 25000 cellules (pointe vivante, tige mûre,
@@ -210,7 +216,8 @@ Le reste de ce fichier est le journal des mesures : n'y chercher qu'une section 
   bout ; la boucle reste haute de quatre cellules (critère non tenu). Adopté par Mickaël dans la
   plantule de banc (« Décidé »). Plantule de banc, à ce jour : `photo=0.004 growth_cost=0.12
   sugar_spread=0.01 tor_young=1 relay_young=1 tor_relay=1 commit_half=0.3 commit_steep=4
-  restraint_dual=1 plastid_young=0.2 identity_rate=0.01 identity_self=0.2 pin_leaves=1`.
+  restraint_dual=1 plastid_young=0.2 identity_rate=0.01 identity_self=0.2 pin_leaves=1`
+  (retiré le 2026-12-11, voir plus haut).
 - Identité de méristème (2026-12-10) : essai 2 (`identity_rate=0.01 identity_self=0.2`,
   `fate::identity`, champ `Cell::meristem`) : racine vivante, tige mûre, sommet et hauteur sur
   quatre graines, la pointe fait 0,28 à 0,41 de l'auxine ; brin de vaisseaux continu, sucre 2,2 à
@@ -3430,3 +3437,6 @@ cellules à statolithes renvoient l'auxine vers le flanc du dessous (PIN3 et PIN
 modèle ne fait que par la gravité sentie au pro rata de l'auxine (`statolith_half`). Décision
 présentée à Mickaël : retirer `pin_leaves` de la plantule de banc, ou le garder et chercher ce
 qui garde la racine vers le bas.
+
+Décision de Mickaël (A1) : `pin_leaves` sort de la plantule de banc, éteint dans le code. Le lot
+suivant n'est pas choisi ; la racine reste courte (30 à 40 pour une tige de 120).
