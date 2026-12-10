@@ -85,11 +85,11 @@ pub struct GpuSim {
     scan_div: Scan,
 }
 
-/// Size of the uniform block: 88 four-byte fields.
-const PARAMS_BYTES: usize = 352;
+/// Size of the uniform block: 100 four-byte fields.
+const PARAMS_BYTES: usize = 400;
 /// Numbers kept side by side for one cell: its youth, how far it is skin, the stress it feels,
-/// one unused, how far it has switched on a new organ, two unused, then its sap (`Life` in
-/// `shaders/common.wgsl`).
+/// its meristem identity, how far it has switched on a new organ, two unused, then its sap
+/// (`Life` in `shaders/common.wgsl`).
 const LIFE_FLOATS: usize = 16;
 const YOUTH_BYTES: usize = 4 * LIFE_FLOATS;
 /// Bytes of one cell's hormones.
@@ -103,8 +103,7 @@ pub struct Drawn<'a> {
     pub shape: &'a Buffer,
     pub hormones: &'a Buffer,
     pub pin: &'a Buffer,
-    /// Twelve floats per cell: its youth, how far it is skin, the six of the stress it feels, how
-    /// far its outer wall has yielded, how far it has switched on a new organ, two unused.
+    /// Sixteen floats per cell (`Life` in `shaders/common.wgsl`).
     pub youth: &'a Buffer,
 }
 
@@ -113,23 +112,12 @@ fn judge_only(p: &Params) -> Option<&'static str> {
     [
         ("pin_steep", p.pin_steep),
         ("pin_sat", p.pin_sat),
-        ("pin_leaves", p.pin_leaves),
         ("ck_skin", p.ck_skin),
-        ("relay_young", p.relay_young),
-        ("photo", p.photo),
-        ("plastid_young", p.plastid_young),
-        ("growth_cost", p.growth_cost),
-        ("tor_young", p.tor_young),
         ("starve_holds", p.starve_holds),
-        ("tor_relay", p.tor_relay),
-        ("commit_steep", p.commit_steep),
-        ("identity_rate", p.identity_rate),
         ("restraint_inner", p.restraint_inner),
-        ("restraint_dual", p.restraint_dual),
         ("vein_rate", p.vein_rate),
         ("vein_pumps", p.vein_pumps),
         ("vein_takes", p.vein_takes),
-        ("sugar_spread", p.sugar_spread),
         ("sugar_flow", p.sugar_flow),
     ]
     .into_iter()
@@ -220,7 +208,19 @@ fn params_bytes(p: &Params, grid: &Grid, capacity: usize) -> Vec<u8> {
         f(p.skin_takes),
         f(p.plate_speed),
         f(p.face_relax),
-        f(0.0),
+        f(p.photo),
+        f(p.plastid_young),
+        f(p.growth_cost),
+        f(p.tor_young),
+        f(p.tor_relay),
+        f(p.relay_young),
+        f(p.commit_half),
+        f(p.commit_steep),
+        f(p.identity_rate),
+        f(p.identity_self),
+        f(p.restraint_dual),
+        f(p.sugar_spread),
+        f(p.pin_leaves),
         f(0.0),
     ]
     .concat()
@@ -662,6 +662,7 @@ impl GpuSim {
         for (i, life) in lives.iter().enumerate() {
             (cells.youth[i], cells.skin[i]) = (life[0], life[1]);
             cells.felt[i].copy_from_slice(&life[2..8]);
+            cells.meristem[i] = life[8];
             cells.bud[i] = life[9];
             cells.sap[i].copy_from_slice(&life[12..16]);
         }
@@ -694,7 +695,7 @@ impl GpuSim {
                     f[3],
                     f[4],
                     f[5],
-                    0.0,
+                    cells.meristem[i],
                     cells.bud[i],
                     0.0,
                     0.0,

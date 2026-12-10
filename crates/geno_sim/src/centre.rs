@@ -9,7 +9,8 @@
 //! (Perales et al. 2016), so the organising centre, where WUS is richest, makes none, and the
 //! cells around it, where WUS fades, make the most. The restraint is then made at the edge of the
 //! relay, where it has to stop, rather than over it.
-//! PROTOTYPE (2026-12-09), judge only until adopted, off in the default genome.
+//! PROTOTYPE (2026-12-09), off in the default genome; on the card too since 2026-12-10, except
+//! `restraint_inner`, which stays on the judge.
 
 use crate::params::Params;
 

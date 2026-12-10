@@ -9,7 +9,8 @@
 //! the dark does once its seed reserve is spent. Sugar wakes the meristem through TOR, but only
 //! cells that are still meristematic: it does not turn a mature cell young again (Xiong et al.
 //! 2013; Pfeiffer et al. 2016: light is needed too, at the shoot).
-//! PROTOTYPE (2026-12-09), judge only until adopted, off in the default genome.
+//! PROTOTYPE (2026-12-09), off in the default genome; on the card too since 2026-12-10, except
+//! `starve_holds` (`pace`), which stays on the judge.
 
 use crate::params::Params;
 

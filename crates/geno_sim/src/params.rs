@@ -66,7 +66,7 @@ pub struct Params {
     /// flows through it, from 0 to 1 (`Gathered::leaving`): a pump is put on a wall as far as auxin
     /// goes out through that wall (Mitchison 1980, Stoma et al. 2008), so the wall auxin comes in
     /// through draws none to the far side. At 0 a cell fed from above pumps down even into a dead
-    /// end. PROTOTYPE (2026-12-10), judge only until adopted.
+    /// end. PROTOTYPE (2026-12-10), judge and card, off by default.
     pub pin_leaves: f32,
     /// Share of the way to the vessel identity the auxin flowing through it calls for that a cell
     /// goes per step, never down (`vessels::becomes`). 0: no cell becomes a vessel.
@@ -82,7 +82,7 @@ pub struct Params {
     /// PROTOTYPE (2026-12-09), judge only until adopted.
     pub vein_takes: f32,
     /// Share of the way to levelling their sugar that any two neighbours go per step, through the
-    /// pores of their walls (`vessels::sugar_passes`). PROTOTYPE (2026-12-09), judge only.
+    /// pores of their walls (`vessels::sugar_passes`). PROTOTYPE (2026-12-09), judge and card.
     pub sugar_spread: f32,
     /// The same, added between two cells of a vessel (pressure flow). PROTOTYPE (2026-12-09),
     /// judge only until adopted.
@@ -159,16 +159,17 @@ pub struct Params {
     pub relay_made: f32,
     /// How far making the relay needs the cell to be young, from 0 (any cell that hears
     /// cytokinin makes it) to 1 (in proportion to its youth): a cell that has matured has lost
-    /// the competence of the meristem (Gordon et al. 2009). PROTOTYPE (2026-12-09), judge only.
+    /// the competence of the meristem (Gordon et al. 2009). PROTOTYPE (2026-12-09), judge and card.
     pub relay_young: f32,
     /// Sugar a mature cell makes per step, per unit of its volume, in full light (`sugar::made`).
-    /// PROTOTYPE (2026-12-09), judge only until adopted.
+    /// PROTOTYPE (2026-12-09), judge and card, off by default.
     pub photo: f32,
     /// Share of the sugar a mature cell makes that a fully young cell makes in the same light
-    /// (`sugar::made`): its plastids. 0: a young cell makes none. PROTOTYPE (2026-12-10), judge only.
+    /// (`sugar::made`): its plastids. 0: a young cell makes none. PROTOTYPE (2026-12-10), judge
+    /// and card.
     pub plastid_young: f32,
     /// Sugar a cell spends per unit of volume it grows (`sugar::afford`). 0: growth is free.
-    /// PROTOTYPE (2026-12-09), judge only until adopted.
+    /// PROTOTYPE (2026-12-09), judge and card, off by default.
     pub growth_cost: f32,
     /// How far the sugar a cell holds keeps it young only in proportion to how young it is
     /// (`sugar::wakes`): 0, any cell; 1, only a meristematic one. PROTOTYPE (2026-12-09).
@@ -178,17 +179,17 @@ pub struct Params {
     /// all neither matures nor turns young. PROTOTYPE (2026-12-10), judge only until adopted.
     pub starve_holds: f32,
     /// How strongly the sugar a cell holds calls the relay through TOR, beside cytokinin
-    /// (`sugar::calls`). 0: only cytokinin does. PROTOTYPE (2026-12-09), judge only.
+    /// (`sugar::calls`). 0: only cytokinin does. PROTOTYPE (2026-12-09), judge and card.
     pub tor_relay: f32,
     /// Youth at which a cell has lost half its competence to be called young (`fate::competence`).
-    /// PROTOTYPE (2026-12-09), judge only until adopted.
+    /// PROTOTYPE (2026-12-09), judge and card, off by default.
     pub commit_half: f32,
     /// How steep the commitment to mature is (`fate::competence`). 0: no commitment, youth is a
-    /// dial any cell can turn back up. PROTOTYPE (2026-12-09), judge only until adopted.
+    /// dial any cell can turn back up. PROTOTYPE (2026-12-09), judge and card, off by default.
     pub commit_steep: f32,
     /// Share of the way to the meristem identity its signals call for that a cell goes per step
     /// (`fate::identity`). 0: no identity apart from youth, commitment is read on youth itself
-    /// (`fate::competence`). PROTOTYPE (2026-12-10), judge only until adopted.
+    /// (`fate::competence`). PROTOTYPE (2026-12-10), judge and card, off by default.
     pub identity_rate: f32,
     /// How far the meristem identity of a cell calls itself, beside the signals that call it
     /// (`fate::identity`). PROTOTYPE (2026-12-10).
@@ -199,7 +200,7 @@ pub struct Params {
     pub restraint_inner: f32,
     /// How far a dose of relay near the full switches the restraint off rather than on (WUS reads
     /// CLV3 as a threshold, Perales et al. 2016; `centre::makes_restraint`). 0: the more relay,
-    /// the more restraint. PROTOTYPE (2026-12-09), judge only until adopted.
+    /// the more restraint. PROTOTYPE (2026-12-09), judge and card, off by default.
     pub restraint_dual: f32,
     /// Same as `diffusion`, for the relay.
     pub relay_diffusion: f32,

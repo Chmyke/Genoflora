@@ -19,7 +19,10 @@ struct Params {
     skin_half: f32, skin_steep: f32, stress_align: f32, stress_memory: f32,
     stress_spread: f32, bud_rate: f32, bud_half: f32, bud_steep: f32,
     pin_half: f32, relay_dulls: f32, wall_soft: f32, skin_takes: f32,
-    plate_speed: f32, face_relax: f32, pad_p0: f32, pad_p1: f32,
+    plate_speed: f32, face_relax: f32, photo: f32, plastid_young: f32,
+    growth_cost: f32, tor_young: f32, tor_relay: f32, relay_young: f32,
+    commit_half: f32, commit_steep: f32, identity_rate: f32, identity_self: f32,
+    restraint_dual: f32, sugar_spread: f32, pin_leaves: f32, pad_p0: f32,
 }
 struct State { count: u32, epoch: u32, pad0: u32, pad1: u32 }
 // h = hormone amounts (auxin, cytokinin, restraint signal, relay). 32 bytes with its padding.
@@ -28,8 +31,9 @@ struct Tagged { h: vec4<f32>, id: u32 }
 @group(0) @binding(0) var<uniform> P: Params;
 
 // What a cell keeps besides its hormones and its pumps (64 bytes): a = (youth, how far it is skin,
-// stress felt xx, yy), b = (stress felt zz, xy, xz, yz), c = (-, how far it has switched on a new
-// organ, -, -), d = its sap (sugar, -, -, -). Mirrors Cell::felt, Cell::bud and Cell::sap.
+// stress felt xx, yy), b = (stress felt zz, xy, xz, yz), c = (meristem identity, how far it has
+// switched on a new organ, -, -), d = its sap (sugar, vessel, -, -). Mirrors Cell::felt,
+// Cell::meristem, Cell::bud and Cell::sap.
 struct Life { a: vec4<f32>, b: vec4<f32>, c: vec4<f32>, d: vec4<f32> }
 
 // Cell shape, mirrors geno_sim::shape (same 112 bytes): the ellipsoid x^T N x = 1 and the growth

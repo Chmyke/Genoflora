@@ -53,6 +53,10 @@ fn step(@builtin(global_invocation_id) g: vec3<u32>) {
     var pumped = 0.0;
     var facing = 0.0;
     var flux = vec3<f32>(0.0);
+    // The part of that flow that leaves the cell (mirrors Gathered::leaving).
+    var leaves = vec3<f32>(0.0);
+    // Sugar passed in from the neighbours, minus what passes out (mirrors Gathered::sugar).
+    var sugar_in = 0.0;
     var richer = vec3<f32>(0.0);
     var richness = 0.0;
     var around = vec3<f32>(0.0);
@@ -132,6 +136,9 @@ fn step(@builtin(global_invocation_id) g: vec3<u32>) {
                         gap.x = (t.h.x / vj / (1.0 + P.skin_takes * theirs.a.y) - hi.x / vi / (1.0 + P.skin_takes * ski)) * level;
                     }
                     spread += gap;
+                    // Sugar levels out through the walls (mirrors vessels::sugar_passes, without
+                    // the vessels, which stay on the judge).
+                    sugar_in += P.sugar_spread * (theirs.d.x / vj - mine.d.x / vi) * level;
                     let qj = pin[t.id].xyz;
                     // A cell cannot send more than it holds (mirrors rules::interact).
                     // Under the skin it carries pumps as far as it answers auxin (mirrors rules::carries).
@@ -157,6 +164,7 @@ fn step(@builtin(global_invocation_id) g: vec3<u32>) {
                     richness += cj;
                     let sent = P.diffusion * gap.x + P.polar * moved;
                     flux += sent * u;
+                    leaves += min(sent, 0.0) * u;
                 }
             }
         }
@@ -182,9 +190,15 @@ fn step(@builtin(global_invocation_id) g: vec3<u32>) {
     let told = cw / (P.relay_half + cw);
     let answering = 1.0 - P.relay_dulls * told;
     let ck_push = hears * (P.ck_block / (P.ck_block + ca * answering));
-    // The seed reserve feeds growth and keeps young (mirrors finish).
+    // The seed reserve, then sugar, feeds growth and keeps young (mirrors finish).
     let cr = mine.d.x / vi;
-    let fed = cr / (P.reserve_half + cr);
+    let fill = cr / (P.reserve_half + cr);
+    // Sugar wakes only a meristematic cell: its identity when it has one apart from youth
+    // (mirrors sugar::wakes).
+    let on = P.identity_rate > 0.0;
+    var meristematic = mine.a.x;
+    if (on) { meristematic = mine.c.x; }
+    let fed = fill * (1.0 - P.tor_young + P.tor_young * meristematic);
     let drive = ca / (P.half_sat + ca) + ck_push + fed + mine.c.y;
     // Soil: solid friction on the move, and push-back on walls pressing on it (mirrors finish).
     let soil = soil_share(pi.xyz);
@@ -197,8 +211,15 @@ fn step(@builtin(global_invocation_id) g: vec3<u32>) {
     }
     // Relay made where cytokinin calls, restraint signal made by the skin that holds relay.
     let reading = ck_push * (P.restraint_half / (P.restraint_half + hi.z / vi));
-    let relay = hi.w + P.relay_diffusion * spread.w + P.relay_made * reading * vi - P.relay_decay * hi.w;
-    let restraint = hi.z + P.restraint_diffusion * spread.z + P.restraint_made * told * skin * vi - P.restraint_decay * hi.z;
+    // Only a meristematic cell switches the relay on, and sugar calls it too through TOR (mirrors
+    // finish and sugar::calls).
+    let competent = 1.0 - P.relay_young + P.relay_young * mine.a.x;
+    var induced = reading;
+    if (P.tor_relay > 0.0) { induced = min(reading + P.tor_relay * fill, 1.0); }
+    let relay = hi.w + P.relay_diffusion * spread.w + P.relay_made * induced * competent * vi - P.relay_decay * hi.w;
+    // Less restraint where the relay is richest (mirrors centre::makes_restraint).
+    let restraint = hi.z + P.restraint_diffusion * spread.z
+        + P.restraint_made * told * (1.0 - P.restraint_dual * told) * skin * vi - P.restraint_decay * hi.z;
     hh_out[i] = vec4<f32>(auxin, cytokinin, restraint, relay);
     let held = max(1.0 - P.soil_grip * soil * exposed / max(sqrt(dot(disp, disp)), 1e-12), 0.0);
     let free = max(1.0 - P.squeeze_hold * squeeze / pi.w, 0.0);
@@ -207,7 +228,7 @@ fn step(@builtin(global_invocation_id) g: vec3<u32>) {
     let peak = pow(max(ca, 0.0), P.bud_steep);
     let switched = peak / (pow(P.bud_half, P.bud_steep) + peak);
     let soft = 1.0 + P.wall_soft * (1.0 - ski) * switched * hears * answering;
-    let even = max(min(pi.w + P.growth * min(drive, 1.0) * slowed * soft, P.r_div), pi.w);
+    var even = max(min(pi.w + P.growth * min(drive, 1.0) * slowed * soft, P.r_div), pi.w);
     let old = sh_dir(si);
     // Away from the way the cell feels stretched the most, and within the skin as far as the cell
     // is skin (mirrors finish).
@@ -223,7 +244,16 @@ fn step(@builtin(global_invocation_id) g: vec3<u32>) {
     if (len_a > 1e-6) { a = a1 / len_a; }
     let room = max(1.0 - longest(si) / (P.r_div * P.max_half_length), 0.0);
     // Light holds the lengthening back (mirrors finish).
-    let eps = P.elong * (ca / (P.e_half + ca)) * (P.e_block / (P.e_block + ca)) * room * slowed * (1.0 + P.dark_stretch * (1.0 - lit)) * soft;
+    var eps = P.elong * (ca / (P.e_half + ca)) * (P.e_block / (P.e_block + ca)) * room * slowed * (1.0 + P.dark_stretch * (1.0 - lit)) * soft;
+    // Growth is paid in sugar: only as far as the cell can pay (mirrors sugar::afford).
+    if (P.growth_cost > 0.0) {
+        let wanted = even * even * even * (1.0 + eps) - vi;
+        let cost = P.growth_cost * wanted;
+        var paid = 1.0;
+        if (cost > mine.d.x) { paid = max(mine.d.x / cost, 0.0); }
+        even = pi.w + (even - pi.w) * paid;
+        eps *= paid;
+    }
     var grown = with_dir(grow_along(grow_even(si, even / pi.w), a, eps), a);
     grown.c.w = facing;
     let r = even * pow(1.0 + eps, 1.0 / 3.0);
@@ -252,7 +282,10 @@ fn step(@builtin(global_invocation_id) g: vec3<u32>) {
     // Pumps: toward richer neighbours, along the flow, down (mirrors rules::polarise).
     let follow = ca / (P.pin_switch + ca);
     let uphill = (1.0 - follow) / max(richness, 1e-12);
-    let along = follow / (P.flux_half + sqrt(dot(flux, flux)));
+    // All the flow through the cell, or only what leaves it, as far as `pin_leaves` says.
+    var flow = flux;
+    if (P.pin_leaves > 0.0) { flow = flux + P.pin_leaves * (leaves - flux); }
+    let along = follow / (P.flux_half + sqrt(dot(flow, flow)));
     // Read fairly, even neighbours pull the pumps nowhere; the skin holds no heavy grains.
     let fair = P.pin_fair * richness / max(neighbours, 1.0);
     // Heavy grains form where auxin peaks (mirrors rules::polarise).
@@ -261,7 +294,7 @@ fn step(@builtin(global_invocation_id) g: vec3<u32>) {
         grains = ca / (P.statolith_half + ca);
     }
     let down = P.gravisense * grains * max(1.0 - P.grav_skin * skin, 0.0);
-    let goal = uphill * (richer + fair * around) + along * flux + down * vec3<f32>(P.gx, P.gy, P.gz);
+    let goal = uphill * (richer + fair * around) + along * flow + down * vec3<f32>(P.gx, P.gy, P.gz);
     // Pumps that hold their place only leave their side as far as they are pulled.
     let leaving = 1.0 - P.pin_hold + P.pin_hold * sqrt(dot(goal, goal));
     let n = qi + P.pin_rate * (goal - leaving * qi);
@@ -271,7 +304,23 @@ fn step(@builtin(global_invocation_id) g: vec3<u32>) {
     // w keeps the light received, for display only.
     pin_out[i] = vec4<f32>(n * keep, lit);
     // Youth: toward what the auxin calls for (mirrors finish).
-    let calls = min(ca / (P.youth_half + ca) + told + fed + mine.c.y, 1.0);
+    // Only as far as the cell is meristematic: by its identity apart from youth, or, without one,
+    // by its youth itself (mirrors finish, fate::competence and fate::identity).
+    var held_in = 1.0;
+    if (on) {
+        held_in = mine.c.x;
+    } else if (P.commit_steep > 0.0) {
+        let yc = pow(max(mine.a.x, 0.0), P.commit_steep);
+        held_in = yc / (pow(P.commit_half, P.commit_steep) + yc);
+    }
+    let calls = min(ca / (P.youth_half + ca) + told + fed + mine.c.y, 1.0) * held_in;
+    let drive_id = min(min(ca / (P.youth_half + ca) + told + mine.c.y, 1.0) + P.identity_self * mine.c.x, 1.0);
+    var target_id = drive_id;
+    if (P.commit_steep > 0.0) {
+        let dc = pow(max(drive_id, 0.0), P.commit_steep);
+        target_id = dc / (pow(P.commit_half, P.commit_steep) + dc);
+    }
+    let meristem = mine.c.x + P.identity_rate * (target_id - mine.c.x);
     // A young skin cell switches on a new organ where its auxin peaks (mirrors finish).
     // Only as far as the cell hears cytokinin, and held down by the relay (see `rules::finish`).
     let bud = mine.c.y + P.bud_rate * (ski * mine.a.x * switched * hears * answering - mine.c.y);
@@ -282,12 +331,16 @@ fn step(@builtin(global_invocation_id) g: vec3<u32>) {
     // finish).
     let now_d = felt_d + (P.stress_memory * (press_d - felt_d) + P.stress_spread * shared_d);
     let now_o = felt_o + (P.stress_memory * (press_o - felt_o) + P.stress_spread * shared_o);
+    // Sugar levels out with the neighbours, a lit cell makes it, growth spends it (mirrors finish
+    // and sugar::made).
+    var sugar = mine.d.x + (sugar_in + P.photo * lit * max(1.0 - (1.0 - P.plastid_young) * mine.a.x, 0.0) * vi);
+    if (P.growth_cost > 0.0) { sugar = max(sugar - P.growth_cost * (r * r * r - vi), 0.0); }
     life_out[i] = Life(
         vec4<f32>(
             mine.a.x + P.youth_rate * (calls - mine.a.x),
             ski + P.skin_rate * (becoming - ski),
             now_d.x, now_d.y),
         vec4<f32>(now_d.z, now_o),
-        vec4<f32>(0.0, bud, 0.0, 0.0),
-        mine.d);
+        vec4<f32>(meristem, bud, 0.0, 0.0),
+        vec4<f32>(sugar, mine.d.yzw));
 }

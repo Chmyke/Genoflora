@@ -135,6 +135,9 @@
     plantule de banc (les pompes suivent ce qui sort de la cellule), bien que la boucle reste
     haute de quatre cellules. Toujours sur le juge : le génome par défaut et la carte ne changent
     pas tant que la plantule de banc n'est pas portée en bloc.
+  - Après la fontaine reprise (A1, 2026-12-10) : lot « portage de la plantule de banc sur la
+    carte ». Les règles de la plantule de banc sont recopiées dans les shaders et comparées au
+    juge ; elles restent éteintes dans le génome par défaut.
   - Banc (« le plus réaliste », choix laissé à Claude) : une vraie plantule du juge figée à un pas
     donné (sa géométrie, ses hormones), croissance et division arrêtées, où seuls le transport, les
     pompes, les vaisseaux et le sucre tournent. Critères, quatre graines sur quatre : un brin de
@@ -193,6 +196,11 @@ Le reste de ce fichier est le journal des mesures : n'y chercher qu'une section 
   `ck_production`, la tenue de la peau (`skin_hold`, `skin_reach`, `skin_firm`, `skin_yield` et
   l'état `Cell::slack`), `pin_plate`, `pin_heeds`. Avec les réglages par défaut, le juge reste au
   bit près (chacun valait zéro).
+- Plantule de banc sur la carte (2026-12-10) : ses règles tournent sur la carte, comparées au
+  juge (`the_bench_seedling_lives_like_on_the_judge`), 7 s par graine au lieu de 4 min ; mêmes
+  chiffres que le juge au pas 8000. Elle tient jusqu'à 25000 cellules (pointe vivante, tige mûre,
+  120 de haut), mais la racine s'affaiblit en grandissant (bout à 0,07 à 0,34 de jeunesse). Les
+  sondes de la carte n'ont plus besoin de `judge=1` pour cette plantule.
 - Fontaine de la racine, reprise (2026-12-10) : deux essais sur trois ; essai 1 (`pin_leaves=1`,
   les pompes suivent ce qui sort de la cellule) : le bout de la racine tourne, l'anneau d'auxine
   du bord disparaît, la racine n'est plus faite que de 14 à 46 % de vaisseaux au-dessus de son
@@ -3339,3 +3347,47 @@ l'adopter demande de la porter sur la carte avec le reste de la plantule de banc
 
 Décision de Mickaël (« oui, adopte ») : `pin_leaves=1` entre dans la plantule de banc pour le lot
 suivant (« Décidé »). Le lot suivant n'est pas encore choisi.
+
+### La plantule de banc sur la carte : mêmes chiffres que le juge, trente fois plus vite (2026-12-10)
+
+Décision de Mickaël (A1) : porter sur la carte les règles de la plantule de banc, au lieu d'un
+lot de plus sur le juge. Recopiées dans `step.wgsl`, comparées au juge cellule par cellule :
+sucre fait par les cellules éclairées, jeunes comprises (`photo`, `plastid_young`), payé par la
+croissance (`growth_cost`), passé par les parois (`sugar_spread`) ; sucre qui ne réveille qu'une
+cellule de méristème et appelle le relais (`tor_young`, `tor_relay`) ; relais fait par les seules
+cellules jeunes (`relay_young`) ; retenue faite au bord du relais (`restraint_dual`) ;
+engagement lu sur la jeunesse (`commit_steep`, `commit_half`) ou identité de méristème à part
+(`identity_rate`, `identity_self`) ; pompes qui suivent ce qui sort (`pin_leaves`). L'identité
+loge dans une case libre du bloc `Life` (`c.x`) : pas de tampon neuf. Le bloc des paramètres
+passe de 88 à 100 nombres.
+
+Restent sur le juge seul, faute d'adoption : les vaisseaux (`vein_rate`, `vein_pumps`,
+`vein_takes`, `sugar_flow` : le banc des vaisseaux tourne de toute façon sur le juge, `still`),
+`starve_holds`, `restraint_inner`, `pin_steep`, `pin_sat`, `ck_skin`.
+
+Contrôle (`the_bench_seedling_lives_like_on_the_judge`, rattaché au contrôle complet) : un tissu
+de 500 cellules dont sucre, jeunesse et identité vont de rien à plein, sur les deux façons de lire
+l'engagement ; écarts de 1e-7 à 1e-6 sur les deux adaptateurs (position, sucre, jeunesse,
+identité, pompes). Cinq erreurs glissées exprès dans le shader, une par règle (`pin_leaves`,
+identité, sucre des parois, retenue, engagement), le font toutes échouer.
+
+La plantule sur la carte (sonde `sources`, sans `judge=1`), quatre graines, au pas 8000 :
+
+| | Cellules | Part de la pointe | Tige | Sommet | Hauteur | Temps par graine |
+|---|---|---|---|---|---|---|
+| juge | 2641 à 3731 | 0,34 à 0,42 | 0,05 à 0,09 | 0,79 à 0,80 | 33 à 35 | 4 min |
+| carte | 2668 à 3683 | 0,35 à 0,42 | 0,04 à 0,09 | 0,78 à 0,79 | 33,5 à 33,9 | 7 s |
+
+Ce que la carte montre enfin (carte de 32768, quatre graines) : la plantule tient en grandissant.
+
+| Pas | Cellules | Part de la pointe | Tige | Sommet | Hauteur | Jeunesse au bout de la racine |
+|---|---|---|---|---|---|---|
+| 16000 | 9200 à 10480 | 0,16 à 0,18 | 0,05 à 0,07 | 0,79 à 0,80 | 76 à 77 | 0,14 à 0,67 |
+| 24000 | 20693 à 25439 | 0,06 à 0,07 | 0,07 à 0,09 | 0,80 à 0,81 | 120 à 121 | 0,07 à 0,34 |
+
+La pointe de tige reste vivante et la tige mûre jusqu'à 25000 cellules et 120 de haut. La part
+de la pointe dans l'auxine fond avec la taille (le fond fait par des milliers de cellules mûres,
+déjà désigné comme une question de critère). Ce qui s'affaiblit, mesuré : la racine. Elle ne
+fait que 23 à 35 de profondeur pour 120 de tige, et son bout n'a plus que 0,07 à 0,34 de
+jeunesse au pas 24000, avec une auxine de 0,1 à 0,4 (dix fois moins qu'au pas 8000) : le
+maximum d'auxine du bout se perd quand la plante grandit. Cause non mesurée.

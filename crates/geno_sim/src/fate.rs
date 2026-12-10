@@ -13,7 +13,7 @@
 //! Here the switch reads youth itself: a cell is called young only as far as it is still
 //! meristematic, a steep function of its youth (`competence`). Above the half, the cell holds; below
 //! it, what calls it young no longer reaches it and it matures all the way.
-//! PROTOTYPE (2026-12-09), judge only until adopted, off in the default genome.
+//! PROTOTYPE (2026-12-09), off in the default genome; on the card too since 2026-12-10.
 
 use crate::params::Params;
 

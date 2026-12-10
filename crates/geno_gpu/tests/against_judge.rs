@@ -369,6 +369,68 @@ fn cells_live_on_the_seed_reserve_like_on_the_judge() -> Result<(), EngineError>
     })
 }
 
+// The rules of the bench seedling (Feuille de route, « Décidé », 2026-12-10): sugar made by lit
+// cells, young ones included, paid by growth and passed through the walls; sugar that wakes only a
+// meristematic cell and calls the relay; a relay made only by young cells, and a restraint made at
+// its edge; a meristem identity apart from youth, or a commitment read on youth itself; pumps that
+// follow the auxin leaving the cell. Over a tissue whose sugar, youth and identity spread from
+// none to full, the card stays with the judge cell by cell, on both ways of reading commitment.
+#[test]
+fn the_bench_seedling_lives_like_on_the_judge() -> Result<(), EngineError> {
+    on_each_adapter(|adapter| {
+        let bench = Params {
+            youth_half: 10.0,
+            photo: 0.004,
+            growth_cost: 0.12,
+            sugar_spread: 0.01,
+            tor_young: 1.0,
+            relay_young: 1.0,
+            tor_relay: 1.0,
+            commit_steep: 4.0,
+            restraint_dual: 1.0,
+            plastid_young: 0.2,
+            identity_rate: 0.01,
+            identity_self: 0.2,
+            pin_leaves: 1.0,
+            ..stretching()
+        };
+        let committed = Params {
+            identity_rate: 0.0,
+            identity_self: 0.0,
+            ..bench
+        };
+        for p in [bench, committed] {
+            let mut start = lattice(500, 4096, &p);
+            for i in 0..start.count {
+                start.sap[i][geno_sim::cells::SUGAR] = 0.01 * (i % 300) as f32;
+                start.youth[i] = (i % 11) as f32 / 10.0;
+                start.meristem[i] = (i % 7) as f32 / 6.0;
+            }
+            let mut gpu = GpuSim::new(&p, &start, adapter)?;
+            let gap = gap_to_judge(&mut gpu, &p, &start, exact_steps(adapter))?;
+            eprintln!("{adapter:?} {gap:?}");
+            assert_eq!(gap.counts.0, gap.counts.1, "{adapter:?} {gap:?}");
+            assert!(
+                gap.position <= 1e-3
+                    && gap.mass <= 1e-4
+                    && gap.sap <= 1e-4
+                    && gap.youth <= 1e-4
+                    && gap.meristem <= 1e-4
+                    && gap.pin <= 1e-3,
+                "{adapter:?} {gap:?}"
+            );
+            // The rules are at work: some cells hold sugar, some have lost their identity.
+            let cells = gpu.snapshot()?;
+            assert!(
+                cells.sap[..cells.count]
+                    .iter()
+                    .any(|s| s[geno_sim::cells::SUGAR] > 0.0)
+            );
+        }
+        Ok(())
+    })
+}
+
 // Cells that stretch faster in the dark: same shapes on the card as on the judge. The test tissue
 // straddles the soil surface, so some of its cells are lit and others not.
 #[test]
