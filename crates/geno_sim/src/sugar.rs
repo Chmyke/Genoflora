@@ -13,10 +13,20 @@
 
 use crate::params::Params;
 
-/// Sugar a cell of `volume` makes in one step, receiving `lit` light, as young as `youth`.
+/// Sugar a cell of `volume` makes in one step, receiving `lit` light, as young as `youth`: as far
+/// as it is mature, and a fully young cell `plastid_young` of what a mature one makes.
+///
+/// A meristem is not free of chloroplasts: the outer layer and the core of a shoot tip hold
+/// plastids with thylakoids, only the layer between holds none (Charuvi et al. 2012), and a
+/// seedling greens its young organs as soon as light reaches them. Measured 2026-12-10 (probe
+/// `root`, `sources`): with sugar made only by mature cells, nothing feeds a seedling between
+/// the end of its seed reserve and its first mature green cells, and its root starves to death
+/// once cells commit (`fate`); holding a starved cell where it is (`pace`) saves the root but
+/// freezes the whole plant young, since without sugar nothing matures and without mature cells
+/// no sugar is made.
 #[inline]
 pub fn made(p: &Params, lit: f32, youth: f32, volume: f32) -> f32 {
-    p.photo * lit * (1.0 - youth).max(0.0) * volume
+    p.photo * lit * (1.0 - (1.0 - p.plastid_young) * youth).max(0.0) * volume
 }
 
 /// Share of the growth it wants (`grown`, a volume, in radii cubed) that a cell holding `sugar`
@@ -78,6 +88,19 @@ mod tests {
         assert_eq!(made(&p, 0.0, 0.0, 2.0), 0.0);
         assert_eq!(made(&p, 1.0, 1.0, 2.0), 0.0);
         assert_eq!(made(&Params::default(), 1.0, 0.0, 2.0), 0.0);
+    }
+
+    #[test]
+    fn a_young_lit_cell_makes_as_much_sugar_as_its_plastids_let_it() {
+        let p = Params {
+            photo: 0.1,
+            plastid_young: 0.25,
+            ..Params::default()
+        };
+        assert!((made(&p, 1.0, 1.0, 2.0) - 0.05).abs() < 1e-6);
+        assert!((made(&p, 1.0, 0.0, 2.0) - 0.2).abs() < 1e-6);
+        assert!((made(&p, 1.0, 0.5, 2.0) - 0.125).abs() < 1e-6);
+        assert_eq!(made(&p, 0.0, 1.0, 2.0), 0.0);
     }
 
     #[test]

@@ -182,6 +182,10 @@ Le reste de ce fichier est le journal des mesures : n'y chercher qu'une section 
   `ck_production`, la tenue de la peau (`skin_hold`, `skin_reach`, `skin_firm`, `skin_yield` et
   l'état `Cell::slack`), `pin_plate`, `pin_heeds`. Avec les réglages par défaut, le juge reste au
   bit près (chacun valait zéro).
+- Cotylédons (2026-12-10) : trois essais, aucun adopté ; du sucre fait par les cellules jeunes
+  (`plastid_young`) et la tenue de la cellule affamée gardent la racine sur trois graines sur
+  quatre, avec la plus grande pousse aérienne du banc. Il manque une identité de méristème
+  distincte de la jeunesse (champ neuf). Blocage présenté (fin du journal).
 - Fontaine de la racine (2026-12-10) : trois essais, aucun adopté ; la racine de la plantule de
   référence meurt de faim entre la fin de la réserve et la photosynthèse, et l'engagement rend sa
   chute définitive (`sugar::pace`, `starve_holds`). Il manque une source de sucre précoce
@@ -3161,3 +3165,37 @@ première feuille mûre (cotylédons qui font du sucre dès la germination, ou r
 envoyée vers les deux pointes). La fontaine de la racine n'a pas été mesurée : sur une racine
 morte, elle n'a pas de sens. `starve_holds` reste éteint, à rejouer avec cette source
 (« bloqué n'est pas réfuté »). Blocage présenté à Mickaël.
+
+### Cotylédons : du sucre fait par les cellules jeunes, la racine vit sur trois graines sur quatre (2026-12-10)
+
+Décisions de Mickaël (A1, A1) : lot « cotylédons », traduit par des plastes chez les cellules
+jeunes plutôt que par un organe d'embryon. Règle (`sugar::made`, juge seul, éteinte, refusée par
+la carte, avec son test) : une cellule entièrement jeune fait `plastid_young` du sucre d'une
+cellule mûre sous la même lumière (le méristème a des thylakoïdes en L1 et L3, Charuvi 2012).
+Éteinte, mêmes bits.
+
+Banc : plantule sur le juge (sondes `sources` et `root`, 8000 pas, quatre graines), génome de
+l'essai 3 de la frontière du centre. Critère fixé d'avance : celui du lot des sources (pointe à
+la moitié de l'auxine, tige à 0,1 au plus, sommet à 0,6 au moins, 70 % de la hauteur), plus une
+racine vivante (jeunesse moyenne d'au moins 0,3, le seuil d'engagement, à 1 au-dessus de son
+bout).
+
+| Essai | Racine vivante (jeunesse au bout) | Part de la pointe | Tige | Sommet | Hauteur |
+|---|---|---|---|---|---|
+| départ | 0 sur 4 | 0,40 à 0,50 | 0,01 à 0,04 | 0,71 à 0,73 | 27 à 31 |
+| 1 : `plastid_young=0.2` | 0 sur 4 (0 à 0,22) | 0,38 à 0,49 | 0,01 à 0,04 | 0,77 à 0,80 | 32 à 35 |
+| 2 : 1, plus `starve_holds=0.5` | **3 sur 4** (0,18 / 0,33 / 0,58 / 0,60) | 0,36 à 0,42 | 0,03 à 0,07 | 0,78 à 0,81 | 33 à 35 |
+| 3 : 2, plus les vaisseaux pendant la pousse | 2 sur 4 (0 / 0,75 / 0 / 0,41) | 0,40 à 0,45 | 0,03 à 0,09 | 0,78 à 0,79 | 33 à 34 |
+
+Aucun n'est adopté (racine et part de la pointe). Ce qui a changé : le sucre précoce lève
+l'impasse de l'essai 1 du lot précédent (plus de plante figée jeune) et donne la plus grande
+pousse aérienne du projet sur ce banc, régulière d'une graine à l'autre (sommet 0,77 à 0,81,
+hauteur 32 à 35) ; avec la tenue de la cellule affamée, la racine survit sur trois graines.
+Ce qui reste : la survie de la racine se joue sur un seuil, graine par graine (0 ou 0,75 dans
+l'essai 3), et le phloème pendant la pousse n'aide pas. Cause désignée, non vérifiée : dans le
+modèle l'engagement se lit sur la jeunesse elle-même, si bien que toute baisse de jeunesse, même
+d'une cellule affamée qui ne fait que s'arrêter, la rapproche du point sans retour. Dans le réel
+l'identité du méristème (PLETHORA dans la racine, entretenue par le maximum d'auxine) est un état
+distinct de l'activité de division : une racine arrêtée par la faim garde son identité. Coder
+cette identité demande un champ neuf par cellule (format de la carte) : décision pour Mickaël.
+`plastid_young` et `starve_holds` restent éteints (« bloqué n'est pas réfuté »).

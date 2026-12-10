@@ -116,6 +116,7 @@ fn judge_only(p: &Params) -> Option<&'static str> {
         ("ck_skin", p.ck_skin),
         ("relay_young", p.relay_young),
         ("photo", p.photo),
+        ("plastid_young", p.plastid_young),
         ("growth_cost", p.growth_cost),
         ("tor_young", p.tor_young),
         ("starve_holds", p.starve_holds),

@@ -158,6 +158,9 @@ pub struct Params {
     /// Sugar a mature cell makes per step, per unit of its volume, in full light (`sugar::made`).
     /// PROTOTYPE (2026-12-09), judge only until adopted.
     pub photo: f32,
+    /// Share of the sugar a mature cell makes that a fully young cell makes in the same light
+    /// (`sugar::made`): its plastids. 0: a young cell makes none. PROTOTYPE (2026-12-10), judge only.
+    pub plastid_young: f32,
     /// Sugar a cell spends per unit of volume it grows (`sugar::afford`). 0: growth is free.
     /// PROTOTYPE (2026-12-09), judge only until adopted.
     pub growth_cost: f32,
@@ -381,6 +384,7 @@ impl Params {
             "ck_skin" => &mut self.ck_skin,
             "relay_young" => &mut self.relay_young,
             "photo" => &mut self.photo,
+            "plastid_young" => &mut self.plastid_young,
             "growth_cost" => &mut self.growth_cost,
             "tor_young" => &mut self.tor_young,
             "starve_holds" => &mut self.starve_holds,
@@ -503,6 +507,7 @@ impl Default for Params {
             ck_skin: 0.0,
             relay_young: 0.0,
             photo: 0.0,
+            plastid_young: 0.0,
             growth_cost: 0.0,
             tor_young: 0.0,
             starve_holds: 0.0,
