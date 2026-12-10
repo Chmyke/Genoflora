@@ -380,7 +380,8 @@ pub fn finish(me: &Cell, g: &Gathered, p: &Params) -> Cell {
     // The seed reserve a cell still holds feeds its growth and keeps it young, whatever its
     // hormones say: an embryo lives on its food before any signal can tell its cells apart.
     let cr = me.sap[SUGAR] / volume;
-    let fed = sugar::wakes(p, cr / (p.reserve_half + cr), me.youth);
+    let fill = cr / (p.reserve_half + cr);
+    let fed = sugar::wakes(p, fill, me.youth);
     // A cell that has switched on the genes of a new organ grows and stays young by them (below).
     let drive = ca / (p.half_sat + ca) + ck_push + fed + me.bud;
     // The soil holds the cell and pushes back on it, but only through the walls that press on soil
@@ -474,7 +475,8 @@ pub fn finish(me: &Cell, g: &Gathered, p: &Params) -> Cell {
     // makes no organ. So the answer lives in a ring around the centre of a tip, wherever the auxin is put
     // (Reinhardt et al. 2003), and nowhere in a root, which holds neither light nor cytokinin.
     let bud = me.bud + p.bud_rate * (me.skin * me.youth * switched * answers - me.bud);
-    let youth = me.youth + p.youth_rate * (calls - me.youth);
+    // A cell starved of sugar holds its youth where it is (`sugar::pace`).
+    let youth = me.youth + p.youth_rate * sugar::pace(p, fill) * (calls - me.youth);
     // A cell becomes skin where part of its walls faces no other cell, and stops being so once
     // buried: slowly, so that it is an identity it keeps, not a reading that changes with every
     // neighbour.

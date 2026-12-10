@@ -38,6 +38,20 @@ pub fn wakes(p: &Params, fed: f32, youth: f32) -> f32 {
     fed * (1.0 - p.tor_young + p.tor_young * youth)
 }
 
+/// Share of the way its hormones call it that the youth of a cell moves in one step, from the
+/// share `fill` of TOR its sugar fills (0 to 1): all of it when fed, less as far as `starve_holds`
+/// says when starved. A meristem whose sugar runs out does not differentiate: it stops dividing
+/// and waits, its cells still meristematic, and sugar wakes it within hours (the root meristem of
+/// a seedling whose seed reserve is spent, Xiong et al. 2013). Maturing takes growth and new
+/// walls, which a starved cell cannot pay for. Measured 2026-12-10 (probe `sources`, seed 1):
+/// between the end of the seed reserve and enough photosynthesis, the root tip holds no sugar
+/// (0.00 to 0.01 at step 4000); its youth falls from 1 to 0.03 to 0.14, under the threshold of
+/// commitment (`fate::competence`), and the root never comes back.
+#[inline]
+pub fn pace(p: &Params, fill: f32) -> f32 {
+    1.0 - p.starve_holds * (1.0 - fill)
+}
+
 /// How strongly the relay is called in a cell that reads cytokinin as `reading` (0 to 1) and
 /// holds sugar enough to fill `fed` of TOR (0 to 1): light through cytokinin and sugar through
 /// TOR each switch WUS on alone (Pfeiffer et al. 2016), as far as `tor_relay` says; at most 1.
@@ -87,6 +101,27 @@ mod tests {
         assert_eq!(calls(&p, 0.0, 0.4), 0.4);
         assert_eq!(calls(&p, 0.8, 0.4), 1.0);
         assert_eq!(calls(&Params::default(), 0.3, 0.9), 0.3);
+    }
+
+    #[test]
+    fn a_starved_cell_holds_its_youth_and_a_fed_one_follows_its_hormones() {
+        let p = Params {
+            starve_holds: 1.0,
+            ..Params::default()
+        };
+        assert_eq!(pace(&p, 0.0), 0.0);
+        assert_eq!(pace(&p, 1.0), 1.0);
+        assert_eq!(
+            pace(
+                &Params {
+                    starve_holds: 0.5,
+                    ..p
+                },
+                0.0
+            ),
+            0.5
+        );
+        assert_eq!(pace(&Params::default(), 0.0), 1.0);
     }
 
     #[test]

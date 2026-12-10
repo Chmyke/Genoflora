@@ -178,6 +178,10 @@ Le reste de ce fichier est le journal des mesures : n'y chercher qu'une section 
   `ck_production`, la tenue de la peau (`skin_hold`, `skin_reach`, `skin_firm`, `skin_yield` et
   l'état `Cell::slack`), `pin_plate`, `pin_heeds`. Avec les réglages par défaut, le juge reste au
   bit près (chacun valait zéro).
+- Fontaine de la racine (2026-12-10) : trois essais, aucun adopté ; la racine de la plantule de
+  référence meurt de faim entre la fin de la réserve et la photosynthèse, et l'engagement rend sa
+  chute définitive (`sugar::pace`, `starve_holds`). Il manque une source de sucre précoce
+  (cotylédons). Blocage présenté (fin du journal).
 - Canalisation de la tige (2026-12-10) : trois essais, aucun adopté ; premier brin de vaisseaux
   continu sur quatre graines, par l'échelle (`vein_half=0.3`), la raideur ne sert pas. Largeur
   lue au pied de la tige, où remonte la racine sans fontaine ; sucre 2,3 à 2,9 fois plus tôt.
@@ -3107,3 +3111,49 @@ retirer son bout), et le lot suivant (la fontaine de la racine, ou le sucre qui 
 Décisions de Mickaël (A1, A1) : lot suivant, la fontaine de la racine ; la lecture du banc est
 corrigée d'abord (« Décidé »). Faite le même jour, avec son test
 (`a_file_of_vessels_joins_the_ends_of_a_column_and_takes_a_ninth_of_it`).
+
+### Fontaine de la racine : la racine meurt de faim d'abord, trois essais, aucun adopté (2026-12-10)
+
+Décision de Mickaël (A1) : la fontaine de la racine. Mesure d'abord, sonde `root` sur le juge
+(8000 pas, la plantule de l'essai 3 de la frontière du centre) : la racine n'a pas de fontaine à
+réparer, elle est morte. Son bout n'a plus aucune cellule jeune (jeunesse 0,00 sur trois graines
+sur quatre), elle ne fait que 10 à 11 de profondeur. Ce qui la tue (deux graines, jeunesse au bout
+de la racine) :
+
+| Génome | Jeunesse au bout | Profondeur |
+|---|---|---|
+| par défaut | 0,39 à 0,59 | 14 à 15 |
+| sucre (essai 3 du lot photosynthèse) | 0,46 à 0,75 | 14 |
+| sucre et engagement | 0,00 | 10 |
+| engagement sans coût de croissance | 0,43 à 0,93 | 20 (plante de 7600 cellules) |
+| sucre, engagement, vaisseaux allumés pendant la pousse | 0,00 (quatre graines) | 10 à 13 |
+
+Dans le temps (sonde `sources`, graine 1) : au pas 2000 la racine vit de la réserve (sucre 0,43,
+jeunesse 1) ; au pas 4000 la réserve est épuisée et la photosynthèse commence à peine, la racine
+ne tient plus de sucre (0,00 à 0,01), sa jeunesse tombe à 0,03 à 0,14 avec l'engagement (0,30 à
+0,43 sans, et elle revient ensuite). La racine traverse une disette, et l'engagement rend la chute
+définitive. Dans le réel, un méristème de racine dont la réserve est épuisée s'arrête sans se
+différencier, et le glucose le réveille en quelques heures par TOR (Xiong 2013).
+
+Règle (`sugar::pace`, juge seul, éteinte, refusée par la carte, avec son test) : une cellule
+affamée de sucre tient sa jeunesse où elle est, autant que `starve_holds` le dit (mûrir demande de
+grandir et de faire des parois, qu'elle ne peut pas payer). Éteinte, mêmes bits.
+
+| Essai | Racine vivante | Part de la pointe | Tige | Sommet | Hauteur |
+|---|---|---|---|---|---|
+| départ (frontière, essai 3) | 1 sur 4 | 0,40 à 0,50 | 0,01 à 0,04 | 0,71 à 0,73 | 27 à 31 |
+| 1 : `starve_holds=1` | 4 sur 4 (0,96 à 0,99) | 0,26 à 0,30 | **0,96** | 0,96 | 14 |
+| 2 : `starve_holds=0.5` | 1 sur 4 | 0,33 à 0,47 | 0,02 à 0,06 | 0,74 à 0,76 | 29 à 31 |
+| 3 : 2, plus les vaisseaux pendant la pousse (`vein_rate=0.01 vein_half=0.3 vein_pumps=2 sugar_flow=0.1`) | 1 à 2 sur 4 | 0,35 à 0,46 | 0,08 à 0,21 | 0,74 à 0,89 | 26 à 31 |
+
+Aucun n'est adopté. Ce que les trois désignent. Essai 1 : la racine est sauvée, mais toute la
+plante reste jeune, parce que seule une cellule mûre fait du sucre (`sugar::made`) : sans sucre
+rien ne mûrit, sans cellule mûre pas de sucre. Une plantule réelle sort de cette impasse par ses
+cotylédons, feuilles de l'embryon qui verdissent dès la lumière ; le modèle n'en a pas, toute sa
+surface verte doit d'abord mûrir. Essais 2 et 3 : une tenue partielle garde la pousse aérienne,
+mais la racine passe encore sous le seuil pendant la disette, même avec le phloème. Cause
+désignée, non vérifiée : la plantule n'a pas de source de sucre entre la fin de la réserve et la
+première feuille mûre (cotylédons qui font du sucre dès la germination, ou réserve gardée et
+envoyée vers les deux pointes). La fontaine de la racine n'a pas été mesurée : sur une racine
+morte, elle n'a pas de sens. `starve_holds` reste éteint, à rejouer avec cette source
+(« bloqué n'est pas réfuté »). Blocage présenté à Mickaël.

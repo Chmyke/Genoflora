@@ -118,6 +118,7 @@ fn judge_only(p: &Params) -> Option<&'static str> {
         ("photo", p.photo),
         ("growth_cost", p.growth_cost),
         ("tor_young", p.tor_young),
+        ("starve_holds", p.starve_holds),
         ("tor_relay", p.tor_relay),
         ("commit_steep", p.commit_steep),
         ("restraint_inner", p.restraint_inner),
