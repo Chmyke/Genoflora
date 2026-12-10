@@ -131,6 +131,10 @@
     une racine qui vit (plantule de l'essai 2 de l'identité, sur le juge). La racine est faite à
     86 à 100 % de vaisseaux ; mesurer d'abord sa circulation (sonde `root`), trois essais au plus.
     L'adoption dans le génome par défaut et le portage sur la carte viennent après.
+  - Après la fontaine reprise (« oui, adopte », 2026-12-10) : `pin_leaves=1` entre dans la
+    plantule de banc (les pompes suivent ce qui sort de la cellule), bien que la boucle reste
+    haute de quatre cellules. Toujours sur le juge : le génome par défaut et la carte ne changent
+    pas tant que la plantule de banc n'est pas portée en bloc.
   - Banc (« le plus réaliste », choix laissé à Claude) : une vraie plantule du juge figée à un pas
     donné (sa géométrie, ses hormones), croissance et division arrêtées, où seuls le transport, les
     pompes, les vaisseaux et le sucre tournent. Critères, quatre graines sur quatre : un brin de
@@ -192,7 +196,10 @@ Le reste de ce fichier est le journal des mesures : n'y chercher qu'une section 
 - Fontaine de la racine, reprise (2026-12-10) : deux essais sur trois ; essai 1 (`pin_leaves=1`,
   les pompes suivent ce qui sort de la cellule) : le bout de la racine tourne, l'anneau d'auxine
   du bord disparaît, la racine n'est plus faite que de 14 à 46 % de vaisseaux au-dessus de son
-  bout ; la boucle reste haute de quatre cellules (critère non tenu). Adoption soumise à Mickaël.
+  bout ; la boucle reste haute de quatre cellules (critère non tenu). Adopté par Mickaël dans la
+  plantule de banc (« Décidé »). Plantule de banc, à ce jour : `photo=0.004 growth_cost=0.12
+  sugar_spread=0.01 tor_young=1 relay_young=1 tor_relay=1 commit_half=0.3 commit_steep=4
+  restraint_dual=1 plastid_young=0.2 identity_rate=0.01 identity_self=0.2 pin_leaves=1`.
 - Identité de méristème (2026-12-10) : essai 2 (`identity_rate=0.01 identity_self=0.2`,
   `fate::identity`, champ `Cell::meristem`) : racine vivante, tige mûre, sommet et hauteur sur
   quatre graines, la pointe fait 0,28 à 0,41 de l'auxine ; brin de vaisseaux continu, sucre 2,2 à
@@ -3329,3 +3336,6 @@ la largeur sur deux à trois graines, le sucre non.
 Rien n'est adopté dans le génome par défaut. Décision présentée à Mickaël : `pin_leaves` corrige
 une lecture (la règle publiée, à la place de la nôtre) et tient tout ce que tenait la plantule ;
 l'adopter demande de la porter sur la carte avec le reste de la plantule de banc.
+
+Décision de Mickaël (« oui, adopte ») : `pin_leaves=1` entre dans la plantule de banc pour le lot
+suivant (« Décidé »). Le lot suivant n'est pas encore choisi.
