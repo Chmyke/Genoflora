@@ -17,6 +17,33 @@
 
 use crate::params::Params;
 
+/// New meristem identity of a cell that holds `meristem` (0 to 1) and that the signals of the
+/// meristem call as `called` (0 to 1: auxin, relay, a new organ; not sugar): toward a steep
+/// function of what calls it plus what it calls itself (`identity_self`), half at `commit_half`,
+/// as steep as `commit_steep` (in proportion when it is zero), at `identity_rate` per step.
+///
+/// The switch of `competence` read youth itself, so anything that slowed a cell down pushed it
+/// toward commitment: measured 2026-12-10 (lots « fontaine de la racine », « cotylédons »), a
+/// root whose sugar runs out between the seed reserve and photosynthesis falls under the half
+/// and never comes back, on most seeds, while in the real plant a starved root meristem only
+/// stops and keeps its identity, and sugar wakes it within hours (Xiong et al. 2013). Identity
+/// and activity are apart in the real plant: the stem cell niche of a root is held by the
+/// PLETHORA genes, which follow the auxin maximum slowly and keep the cells meristematic
+/// (Aida et al. 2004, Galinha et al. 2007), whatever their division does. Calling itself, the
+/// identity holds under signals too weak to set it up (memory), and falls for good once they
+/// stay too weak.
+#[inline]
+pub fn identity(p: &Params, meristem: f32, called: f32) -> f32 {
+    let drive = (called + p.identity_self * meristem).min(1.0);
+    let target = if p.commit_steep > 0.0 {
+        let d = drive.max(0.0).powf(p.commit_steep);
+        d / (p.commit_half.powf(p.commit_steep) + d)
+    } else {
+        drive
+    };
+    meristem + p.identity_rate * (target - meristem)
+}
+
 /// How far a cell as young as `youth` can still be called young, from 0 to 1: 1 while the switch
 /// is off, else a steep function of youth, half at `commit_half`, as steep as `commit_steep`.
 #[inline]
@@ -32,6 +59,34 @@ pub fn competence(p: &Params, youth: f32) -> f32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn identity_holds_under_weak_signals_and_falls_for_good_without_them() {
+        let p = Params {
+            commit_half: 0.3,
+            commit_steep: 4.0,
+            identity_rate: 0.1,
+            identity_self: 0.4,
+            ..Params::default()
+        };
+        let settle = |mut m: f32, called: f32| {
+            for _ in 0..2000 {
+                m = identity(&p, m, called);
+            }
+            m
+        };
+        // A weak call keeps a meristematic cell so, but does not make a mature one meristematic.
+        assert!(settle(1.0, 0.1) > 0.5, "{}", settle(1.0, 0.1));
+        assert!(settle(0.0, 0.1) < 0.1, "{}", settle(0.0, 0.1));
+        // No call at all: it falls, and stays fallen when a weak call comes back.
+        let fallen = settle(1.0, 0.0);
+        assert!(fallen < 0.01, "{fallen}");
+        assert!(settle(fallen, 0.1) < 0.1);
+        // A strong call sets it up.
+        assert!(settle(0.0, 0.6) > 0.9);
+        // Off: nothing moves.
+        assert_eq!(identity(&Params::default(), 0.4, 1.0), 0.4);
+    }
 
     #[test]
     fn off_every_cell_stays_fully_competent() {

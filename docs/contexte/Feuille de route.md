@@ -124,6 +124,9 @@
     entre la fin de la réserve et la photosynthèse, parce que seule une cellule mûre fait du sucre ;
     une plantule réelle en sort par ses cotylédons, qui verdissent dès la lumière. Même banc
     (plantule sur le juge, quatre graines), racine vivante ajoutée au critère, trois essais au plus.
+  - Après les cotylédons (décision déléguée à Claude, 2026-12-10, « le plus pérenne et le plus
+    réaliste ») : une identité de méristème par cellule, distincte de la jeunesse, sur le juge
+    d'abord (champ `Cell::meristem`, la carte ne le porte qu'à l'adoption).
   - Banc (« le plus réaliste », choix laissé à Claude) : une vraie plantule du juge figée à un pas
     donné (sa géométrie, ses hormones), croissance et division arrêtées, où seuls le transport, les
     pompes, les vaisseaux et le sucre tournent. Critères, quatre graines sur quatre : un brin de
@@ -182,6 +185,10 @@ Le reste de ce fichier est le journal des mesures : n'y chercher qu'une section 
   `ck_production`, la tenue de la peau (`skin_hold`, `skin_reach`, `skin_firm`, `skin_yield` et
   l'état `Cell::slack`), `pin_plate`, `pin_heeds`. Avec les réglages par défaut, le juge reste au
   bit près (chacun valait zéro).
+- Identité de méristème (2026-12-10) : essai 2 (`identity_rate=0.01 identity_self=0.2`,
+  `fate::identity`, champ `Cell::meristem`) : racine vivante, tige mûre, sommet et hauteur sur
+  quatre graines, la pointe fait 0,28 à 0,41 de l'auxine ; brin de vaisseaux continu, sucre 2,2 à
+  3,1 fois plus tôt. Adoption soumise à Mickaël.
 - Cotylédons (2026-12-10) : trois essais, aucun adopté ; du sucre fait par les cellules jeunes
   (`plastid_young`) et la tenue de la cellule affamée gardent la racine sur trois graines sur
   quatre, avec la plus grande pousse aérienne du banc. Il manque une identité de méristème
@@ -3199,3 +3206,48 @@ l'identité du méristème (PLETHORA dans la racine, entretenue par le maximum d
 distinct de l'activité de division : une racine arrêtée par la faim garde son identité. Coder
 cette identité demande un champ neuf par cellule (format de la carte) : décision pour Mickaël.
 `plastid_young` et `starve_holds` restent éteints (« bloqué n'est pas réfuté »).
+
+### Identité de méristème : la racine vit sur quatre graines, tout tient sauf la part de la pointe (2026-12-10)
+
+Décision déléguée par Mickaël (« fais ce qu'il y a de mieux, le plus pérenne et le plus
+réaliste ») : une identité de méristème distincte de la jeunesse, sur le juge d'abord. Choix de
+Claude, pour le réalisme : dans le réel l'identité (STM et KNOX dans la tige, PLETHORA dans la
+racine) et l'activité de division sont deux états distincts ; une racine affamée s'arrête et
+garde son identité (Xiong 2013). Pour la durée : la cause est corrigée dans le modèle au lieu
+d'un seuil de plus.
+
+Règle (`fate::identity`, juge seul, éteinte, refusée par la carte, avec son test) : champ neuf
+`Cell::meristem` (1 dans la graine, transmis aux filles ; la carte ne le porte pas encore). Il
+va vers une fonction raide (moitié `commit_half`, raideur `commit_steep`) de ce qui l'appelle
+(auxine, relais, organe neuf ; pas le sucre) plus ce qu'il s'appelle lui-même (`identity_self`),
+à `identity_rate` par pas : un interrupteur à mémoire, tenu par un appel trop faible pour
+l'allumer, perdu pour de bon quand l'appel reste trop faible. Allumée, la jeunesse devient
+l'activité : appelée comme avant (sucre compris), mais à proportion de l'identité, au lieu de la
+compétence lue sur la jeunesse (`fate::competence`) ; le sucre ne réveille que les cellules qui
+ont l'identité (`sugar::wakes`). Éteinte, mêmes bits (carte contre juge).
+
+Banc et critère : ceux du lot des cotylédons (plantule sur le juge, sondes `sources` et `root`,
+8000 pas, quatre graines), génome de son essai 1 (`plastid_young=0.2`, sans `starve_holds`),
+`identity_rate=0.01` (le pas de la jeunesse).
+
+| Essai | Racine vivante (jeunesse au bout) | Part de la pointe | Tige | Sommet | Hauteur |
+|---|---|---|---|---|---|
+| départ (cotylédons, essai 2) | 3 sur 4 | 0,36 à 0,42 | 0,03 à 0,07 | 0,78 à 0,81 | 33 à 35 |
+| 1 : `identity_self=0.4` | **4 sur 4** (0,56 à 0,62) | 0,22 à 0,31 | 0,08 à 0,13 | 0,79 à 0,80 | 33 à 35 |
+| 2 : `identity_self=0.2` | **4 sur 4** (0,53 à 0,60) | 0,28 à 0,41 | **0,04 à 0,07** | **0,78 à 0,79** | **32 à 35** |
+
+Essai 1 : une mémoire trop indulgente garde jeune une zone de 8 à 12 rayons sous le sommet
+(jeunesse 0,31 puis 0,17, appelée par un relais de 0,23 puis 0,12). Essai 2 : le centre est net
+(jeunes 1,00, 0,72, puis 0,01), la racine vit sur les quatre graines (13 à 15 de profondeur, sans
+la tenue de la cellule affamée), et tout le critère tient sauf la part de la pointe (0,28 à 0,41
+pour 0,5). Le reste de l'auxine vient de la fabrication de fond de 3000 cellules mûres (le
+dixième d'une jeune chacune), déjà désigné comme une question de critère plus que de cause (Ljung
+2001 : tout tissu en fait un peu). Pas adopté au sens du critère ; décision présentée à Mickaël.
+Le troisième essai n'a pas été utilisé.
+
+Banc des vaisseaux rejoué sur la plantule de l'essai 2 (`vein_rate=0.01 vein_half=0.3
+vein_pumps=2 sugar_spread=0.005 sugar_flow=0.1`, 6000 pas figés, lecture corrigée) : brin continu
+sur quatre graines, tige 0,23 / 0,15 / 0,21 / 0,32 (sous le quart sur trois), sucre aux deux
+pointes 2,2 / 2,5 / 3,1 / 2,6 fois plus tôt que par les parois seules (le mieux à ce jour, pour
+cinq demandés). La racine, vivante, est faite à 86 à 100 % de vaisseaux : la fontaine de la
+racine manque bien, et se mesure enfin sur une racine qui vit.

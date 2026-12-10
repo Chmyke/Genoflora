@@ -45,6 +45,10 @@ pub struct Cell {
     /// What the cell holds for the transport system: sugar (`SUGAR`, an amount), how far it is
     /// a vessel (`VEIN`), then two slots left for the raw sap (zero until a rule writes them).
     pub sap: [f32; 4],
+    /// How far the cell is meristematic, from 0 to 1: an identity, apart from how active
+    /// (`youth`) it is, that it keeps and hands to its daughters (`fate::identity`). Read only
+    /// when `Params::identity_rate` is above zero.
+    pub meristem: f32,
 }
 
 /// A cell's index is its stable identifier (cells never die yet). Vectors are `capacity` long;
@@ -61,6 +65,7 @@ pub struct Cells {
     pub felt: Vec<[f32; 6]>,
     pub bud: Vec<f32>,
     pub sap: Vec<[f32; 4]>,
+    pub meristem: Vec<f32>,
 }
 
 impl Cells {
@@ -77,6 +82,7 @@ impl Cells {
             felt: vec![[0.0; 6]; capacity],
             bud: vec![0.0; capacity],
             sap: vec![[0.0; 4]; capacity],
+            meristem: vec![1.0; capacity],
         }
     }
 
@@ -126,6 +132,7 @@ impl Cells {
                 felt: [0.0; 6],
                 bud: 0.0,
                 sap,
+                meristem: 1.0,
             },
         );
         cells
@@ -146,6 +153,7 @@ impl Cells {
             felt: self.felt[i],
             bud: self.bud[i],
             sap: self.sap[i],
+            meristem: self.meristem[i],
         }
     }
 
@@ -159,6 +167,7 @@ impl Cells {
         self.felt[i] = cell.felt;
         self.bud[i] = cell.bud;
         self.sap[i] = cell.sap;
+        self.meristem[i] = cell.meristem;
     }
 
     /// The living cells: positions with radius.

@@ -180,6 +180,13 @@ pub struct Params {
     /// How steep the commitment to mature is (`fate::competence`). 0: no commitment, youth is a
     /// dial any cell can turn back up. PROTOTYPE (2026-12-09), judge only until adopted.
     pub commit_steep: f32,
+    /// Share of the way to the meristem identity its signals call for that a cell goes per step
+    /// (`fate::identity`). 0: no identity apart from youth, commitment is read on youth itself
+    /// (`fate::competence`). PROTOTYPE (2026-12-10), judge only until adopted.
+    pub identity_rate: f32,
+    /// How far the meristem identity of a cell calls itself, beside the signals that call it
+    /// (`fate::identity`). PROTOTYPE (2026-12-10).
+    pub identity_self: f32,
     /// How far the cells under the skin make the restraint too, told by the relay, as the stem
     /// cells of all three layers make CLV3 (`centre::makes_restraint`). 0: the skin alone.
     /// PROTOTYPE (2026-12-09), judge only until adopted.
@@ -391,6 +398,8 @@ impl Params {
             "tor_relay" => &mut self.tor_relay,
             "commit_half" => &mut self.commit_half,
             "commit_steep" => &mut self.commit_steep,
+            "identity_rate" => &mut self.identity_rate,
+            "identity_self" => &mut self.identity_self,
             "restraint_inner" => &mut self.restraint_inner,
             "restraint_dual" => &mut self.restraint_dual,
             "ck_diffusion" => &mut self.ck_diffusion,
@@ -514,6 +523,8 @@ impl Default for Params {
             tor_relay: 0.0,
             commit_half: 0.3,
             commit_steep: 0.0,
+            identity_rate: 0.0,
+            identity_self: 0.0,
             restraint_inner: 0.0,
             restraint_dual: 0.0,
             ck_diffusion: 0.05,

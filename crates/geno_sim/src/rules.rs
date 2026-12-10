@@ -381,7 +381,9 @@ pub fn finish(me: &Cell, g: &Gathered, p: &Params) -> Cell {
     // hormones say: an embryo lives on its food before any signal can tell its cells apart.
     let cr = me.sap[SUGAR] / volume;
     let fill = cr / (p.reserve_half + cr);
-    let fed = sugar::wakes(p, fill, me.youth);
+    // Sugar wakes only a meristematic cell: its identity when it has one apart from youth.
+    let on = p.identity_rate > 0.0;
+    let fed = sugar::wakes(p, fill, if on { me.meristem } else { me.youth });
     // A cell that has switched on the genes of a new organ grows and stays young by them (below).
     let drive = ca / (p.half_sat + ca) + ck_push + fed + me.bud;
     // The soil holds the cell and pushes back on it, but only through the walls that press on soil
@@ -463,7 +465,19 @@ pub fn finish(me: &Cell, g: &Gathered, p: &Params) -> Cell {
     // is scarce (shoot tip); it matures elsewhere, and turns young again if they come back.
     // Only as far as it is still meristematic, though: a cell that has left the meristem is
     // committed and no call brings it back (`fate::competence`).
-    let calls = (ca / (p.youth_half + ca) + told + fed + me.bud).min(1.0) * fate::competence(p, me.youth);
+    // With an identity apart from youth (`fate::identity`), youth is how active the cell is: it is
+    // called as before, sugar included, but only as far as the cell is meristematic, and the
+    // identity is called by the signals of the meristem alone, not by sugar, which only wakes it.
+    let calls = if on {
+        (ca / (p.youth_half + ca) + told + fed + me.bud).min(1.0) * me.meristem
+    } else {
+        (ca / (p.youth_half + ca) + told + fed + me.bud).min(1.0) * fate::competence(p, me.youth)
+    };
+    let meristem = fate::identity(
+        p,
+        me.meristem,
+        (ca / (p.youth_half + ca) + told + me.bud).min(1.0),
+    );
     // The flank of a shoot answers auxin in its own way: where the auxin of the skin peaks, its
     // cells switch on genes that make them proliferate (AINTEGUMENTA and PLETHORA, through
     // MONOPTEROS: Prasad et al. 2011, Pinon et al. 2013), as a switch, and only as far as they
@@ -520,6 +534,7 @@ pub fn finish(me: &Cell, g: &Gathered, p: &Params) -> Cell {
         felt,
         bud,
         sap,
+        meristem,
     }
 }
 
@@ -649,6 +664,7 @@ pub fn divide(cells: &mut Cells, p: &Params, epoch: u32) -> usize {
         let felt = cells.felt[i];
         let bud = cells.bud[i];
         let sap = cells.sap[i].map(|v| v * 0.5);
+        let meristem = cells.meristem[i];
         for (k, side) in [(i, -1.0), (j, 1.0)] {
             let (pr, shape, lost) = half(&m, &s, &d, side);
             dropped += lost;
@@ -664,6 +680,7 @@ pub fn divide(cells: &mut Cells, p: &Params, epoch: u32) -> usize {
                     felt,
                     bud,
                     sap,
+                    meristem,
                 },
             );
         }
@@ -897,6 +914,7 @@ mod tests {
             skin: 0.0,
             felt: [0.0; 6],
             bud: 0.0,
+            meristem: 1.0,
             sap: [0.0; 4],
         }
     }
