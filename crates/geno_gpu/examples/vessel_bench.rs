@@ -7,6 +7,10 @@
 //! 2. every `every` steps, the vessels (`bench::strand`): how many, whether they join the two ends
 //!    of the plant, their largest share of a slice across the stem, their median share of a
 //!    slice across the root;
+//!    By slice, before and after the bench (`flow_profile`): the flow down, the share of cells
+//!    with a strong flow, the mean auxin, how far the pumps follow the flow rather than the
+//!    richer neighbour, and whether the neighbours of the cells that drain most pump toward them
+//!    (`toward`);
 //! 3. then sugar put back where the seed was (`bench::sow_sugar`), and the step at which both tips
 //!    hold some (`bench::tips_sugar`), with the vessels and, as the witness, through the walls
 //!    alone (`sugar_flow` 0), from the same vessels.
@@ -85,6 +89,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             println!("  step {s}: {vessels} vessels, joins {joins}, stem {stem:.3}, root {root:.3}");
         }
         let veined = sim.snapshot()?;
+        println!("  held still {still} steps:");
+        flow_profile(&veined, &held, &crate::flows(&veined, &held));
         let (fast, after) = arrival(&veined, &held, horizon)?;
         profile(&after, &held);
         let (walls, _) = arrival(
@@ -152,28 +158,77 @@ fn flow_profile(c: &Cells, p: &Params, flows: &[(f32, [f32; 3])]) {
     let (lo, hi) = (0..c.count)
         .map(height)
         .fold((f32::MAX, f32::MIN), |(l, h), v| (l.min(v), h.max(v)));
-    println!("  auxin flow by slice from the top, height cells down strong:");
+    println!("  auxin flow by slice from the top, height cells down strong auxin follow toward:");
     let slice = PROFILE_SLICE * p.r_div;
     let mut top = hi;
     while top > lo {
         let inside: Vec<usize> = (0..c.count)
             .filter(|&i| height(i) <= top && height(i) > top - slice)
             .collect();
+        let n = inside.len().max(1) as f32;
         let down: f32 = inside
             .iter()
             .map(|&i| (0..3).map(|k| flows[i].1[k] * p.gravity[k]).sum::<f32>() * c.pr[i][3].powi(3))
             .sum::<f32>()
             / slice;
-        let strong = inside.iter().filter(|&&i| flows[i].0 > 1.0).count() as f32 / inside.len().max(1) as f32;
+        let strong = inside.iter().filter(|&&i| flows[i].0 > 1.0).count() as f32 / n;
+        let auxin = inside
+            .iter()
+            .map(|&i| c.h[i][0] / c.pr[i][3].powi(3))
+            .sum::<f32>()
+            / n;
+        let follow = inside
+            .iter()
+            .map(|&i| {
+                let a = c.h[i][0] / c.pr[i][3].powi(3);
+                a / (p.pin_switch + a)
+            })
+            .sum::<f32>()
+            / n;
         println!(
-            "    {:6.1} {:5} {:8.3} {:.2}",
+            "    {:6.1} {:5} {:8.3} {:.2} {:.4} {:.3} {:+.3}",
             top - 0.5 * slice,
             inside.len(),
             down,
-            strong
+            strong,
+            auxin,
+            follow,
+            toward(c, p, &inside, flows)
         );
         top -= slice;
     }
+}
+
+/// How the neighbours of the cells that carry the most flow in a slice (its top quarter) turn
+/// their pumps across gravity: the mean, over each such cell and each neighbour touching it, of
+/// the neighbour's polarity across gravity along the way to the cell. Above zero, the neighbours
+/// pump toward the cells that drain (canalisation feeds them); below, away from them.
+fn toward(c: &Cells, p: &Params, inside: &[usize], flows: &[(f32, [f32; 3])]) -> f32 {
+    let mut ranked: Vec<usize> = inside.to_vec();
+    ranked.sort_unstable_by(|&a, &b| flows[b].0.total_cmp(&flows[a].0));
+    let across = |v: [f32; 3]| {
+        let along: f32 = (0..3).map(|k| v[k] * p.gravity[k]).sum();
+        [0, 1, 2].map(|k| v[k] - along * p.gravity[k])
+    };
+    let (mut sum, mut count) = (0.0, 0u32);
+    for &i in &ranked[..ranked.len().div_ceil(4)] {
+        for j in (0..c.count).filter(|&j| j != i) {
+            let d = [0, 1, 2].map(|k| c.pr[i][k] - c.pr[j][k]);
+            let dist = (d[0] * d[0] + d[1] * d[1] + d[2] * d[2]).sqrt();
+            if dist >= c.pr[i][3] + c.pr[j][3] || dist == 0.0 {
+                continue;
+            }
+            let way = across(d);
+            let len = (way[0] * way[0] + way[1] * way[1] + way[2] * way[2]).sqrt();
+            if len < 1e-6 {
+                continue;
+            }
+            let q = across([c.pin[j][0], c.pin[j][1], c.pin[j][2]]);
+            sum += (0..3).map(|k| q[k] * way[k]).sum::<f32>() / len;
+            count += 1;
+        }
+    }
+    sum / count.max(1) as f32
 }
 
 /// Thickness of a slice of the profile, in dividing radii.

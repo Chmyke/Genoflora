@@ -112,6 +112,9 @@
   - Après l'engagement à mûrir (A1, 2026-12-09) : lot « frontière du centre ». Ce qui fait du
     relais un domaine net au centre de la pointe plutôt qu'un dégradé (boucle WUS et CLV3), sur le
     même banc (plantule sur le juge, sucre et engagement de l'essai 1 allumés), trois essais au plus.
+  - Après la frontière du centre (« fais la suite », 2026-12-10) : lot « canalisation de la
+    tige », sur le banc des vaisseaux, la plantule poussée avec l'essai 3 de la frontière du
+    centre ; trois essais au plus.
   - Banc (« le plus réaliste », choix laissé à Claude) : une vraie plantule du juge figée à un pas
     donné (sa géométrie, ses hormones), croissance et division arrêtées, où seuls le transport, les
     pompes, les vaisseaux et le sucre tournent. Critères, quatre graines sur quatre : un brin de
@@ -170,6 +173,9 @@ Le reste de ce fichier est le journal des mesures : n'y chercher qu'une section 
   `ck_production`, la tenue de la peau (`skin_hold`, `skin_reach`, `skin_firm`, `skin_yield` et
   l'état `Cell::slack`), `pin_plate`, `pin_heeds`. Avec les réglages par défaut, le juge reste au
   bit près (chacun valait zéro).
+- Canalisation de la tige (2026-12-10) : trois essais, aucun adopté ; premier brin de vaisseaux
+  continu sur quatre graines, par l'échelle (`vein_half=0.3`), la raideur ne sert pas. Largeur
+  lue au pied de la tige, où remonte la racine sans fontaine ; sucre 2,3 à 2,9 fois plus tôt.
 - Frontière du centre (2026-12-09) : essai 3 (`restraint_dual=1`, `centre.rs`) tient tige, sommet et
   hauteur sur quatre graines, la pointe fait 0,40 à 0,50 de l'auxine ; adoption soumise à Mickaël.
 - Engagement à mûrir (2026-12-09) : trois essais, aucun adopté ; la tige mûrit enfin (`fate.rs`),
@@ -3040,3 +3046,55 @@ sur sa section (cellules à flux fort : 0 à 8 % par tranche de tige, 64 à 98 %
 Des sources localisées ne suffisent donc pas à canaliser : la cause suivante est dans la tige
 elle-même (ce qui fait qu'une cellule qui draine gagne ses voisines au lieu de les perdre), non
 mesurée ici. Règles des vaisseaux gardées éteintes.
+
+### Canalisation de la tige : trois essais, un brin continu sur quatre graines (2026-12-10)
+
+Décision de Mickaël (« fais la suite », 2026-12-10, sur la question d'adopter l'essai 3 de la
+frontière du centre). Choix de Claude : l'essai 3 n'entre pas dans le génome par défaut (il
+faudrait le porter sur la carte, et la part de la pointe ne tient pas le critère) ; il sert de
+plantule de banc. Lot ouvert : la cause désignée au lot précédent, ce qui fait qu'une cellule de
+tige qui draine l'auxine gagne ses voisines. Banc : `vessel_bench`, plantule poussée sur le juge
+avec l'essai 3 (`judge=1`, sucre, engagement, `restraint_dual=1`), réglages de vaisseaux de
+l'essai 2 du lot des vaisseaux (`vein_rate=0.01 vein_pumps=2 sugar_spread=0.005
+sugar_flow=0.1`), 6000 pas figés, quatre graines.
+
+Mesure d'abord (la sonde lit maintenant, par tranche, l'auxine, le mode des pompes et, pour le
+quart des cellules au plus fort flux, si leurs voisines tournent leurs pompes vers elles :
+colonne `toward`). Deux hypothèses tombent :
+- « Une tige pauvre en auxine tourne ses pompes vers la voisine riche, donc loin de celle qui
+  draine » : fausse. Dans toute la tige, les voisines pompent vers les cellules qui drainent
+  (+0,10 à +0,35), avec ou sans vaisseaux ; seule la racine est à zéro.
+- « La tige est faite de vaisseaux sur une large section » : fausse aussi. La tige haute (au-dessus de 8 rayons)
+  n'a que 0 à 19 % de vaisseaux par tranche, épars, sans brin. La tranche « la plus large » du critère (0,18 à 0,61) est juste
+  au-dessus de la graine, là où remonte le tissu de la racine, faite à 64 à 100 % de vaisseaux
+  (défaut connu, faute de fontaine). Et la mesure `strand.root` (0 partout) est un artefact : la
+  racine est si courte que la fenêtre de lecture, qui retire un cinquième de la hauteur à chaque
+  bout, tombe presque à vide.
+
+Ce que dit la théorie (recherche, sources secondaires, l'article de Mitchison non lu) : une
+réponse linéaire du transport au flux ne canalise jamais, il faut une réponse plus que
+proportionnelle (quadratique chez Mitchison). Règle essayée (juge seul, éteinte) : l'identité de
+vaisseau appelée en Hill de raideur `vein_steep` (cascade MONOPTEROS, ATHB8 qui s'entretient,
+Donner 2009).
+
+| Essai | Brin continu | Tige haute (part de vaisseaux par tranche) | Tranche la plus large | Sucre aux deux pointes, contre les parois seules |
+|---|---|---|---|---|
+| départ (`vein_half=1`) | 0 sur 4 | 0 à 0,19 | 0,18 à 0,61 | 1,7 à 2,0 fois plus tôt |
+| 1 : `vein_steep=2` | 0 sur 4 | 0 à 0,11 | 0,21 à 0,63 | 1,3 à 1,5 |
+| 2 : `vein_steep=4` | 0 sur 4 | 0 à 0,10 | 0,19 à 0,69 | 1,2 à 1,4 |
+| 3 : `vein_steep=2 vein_half=0.3` | **4 sur 4** | 0,04 à 0,34 | 0,46 à 0,77 | 1,9 à 2,3 |
+| témoin de 3, sans raideur (`vein_half=0.3`) | **4 sur 4** | 0,04 à 0,32 | 0,43 à 0,77 | 2,3 à 2,9 |
+
+Critère (brin continu, tige sous 0,25, sucre cinq fois plus tôt) : le brin est tenu pour la
+première fois, sur les quatre graines ; ni la largeur ni le sucre. Ce qui fait le brin est
+l'échelle : `vein_half=1` avait été lu sur le flux de l'ancienne plantule, alors que celui de
+cette tige est dix fois plus faible (médiane 0,01 à 0,03, 90 % autour de 1). La raideur ne
+change rien, ou ralentit le sucre : sans effet mesuré, `vein_steep` est retiré (git le garde).
+Rien n'est adopté.
+
+Ce qui reste, mesuré : la largeur est lue à la base de la tige, où le tissu de la racine remonte
+plein de vaisseaux ; la cause est la racine sans fontaine (toutes ses cellules portent un flux
+fort vers le bas), pas la tige. Le sucre arrive 2,3 à 2,9 fois plus tôt par le brin : la vitesse de
+passage d'un vaisseau à l'autre (`sugar_flow`) n'a pas été mesurée contre le réel. Deux questions
+pour Mickaël : la fenêtre de lecture du banc (largeur lue sur la tige haute, racine lue sans
+retirer son bout), et le lot suivant (la fontaine de la racine, ou le sucre qui circule).
