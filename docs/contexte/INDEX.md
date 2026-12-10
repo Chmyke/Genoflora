@@ -21,6 +21,7 @@
 | Canalisation de la tige : où drainent les cellules, ce qui fait le brin (sonde `vessel_bench`, colonne `toward`), essais | Feuille de route, « Canalisation de la tige » (fin du journal) |
 | Fontaine de la racine : la racine meurt de faim pendant la disette (`sugar::pace`, sonde `root` sur le juge), essais | Feuille de route, « Fontaine de la racine » (fin du journal) |
 | Cotylédons : du sucre fait par les cellules jeunes (`sugar::made`, `plastid_young`), la racine qui survit, essais | Feuille de route, « Cotylédons » (fin du journal) |
+| Racine qui s'affaiblit en grandissant : `pin_leaves` lui fait perdre son chemin (sondes `sources`, `report` sur la carte) | Feuille de route, « La racine qui s'affaiblit en grandissant » (fin du journal) |
 | Plantule de banc portée sur la carte : règles recopiées, test carte contre juge, la plantule à 25000 cellules | Feuille de route, « La plantule de banc sur la carte » (fin du journal) |
 | Fontaine reprise sur une racine qui vit : ce qui tire les pompes couche par couche (sonde `root`), pompes qui suivent ce qui sort (`pin_leaves`, `Gathered::leaving`), essais | Feuille de route, « Fontaine de la racine, sur une racine qui vit » (fin du journal) |
 | Identité de méristème distincte de la jeunesse (`geno_sim::fate::identity`, `Cell::meristem`), essais | Feuille de route, « Identité de méristème » (fin du journal) |

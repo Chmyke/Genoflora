@@ -196,6 +196,9 @@ Le reste de ce fichier est le journal des mesures : n'y chercher qu'une section 
   `ck_production`, la tenue de la peau (`skin_hold`, `skin_reach`, `skin_firm`, `skin_yield` et
   l'état `Cell::slack`), `pin_plate`, `pin_heeds`. Avec les réglages par défaut, le juge reste au
   bit près (chacun valait zéro).
+- Racine qui s'affaiblit (2026-12-11) : cause mesurée, `pin_leaves` (adopté le 2026-12-10 sur
+  8000 pas) fait perdre son chemin à la racine sur deux graines sur quatre dès le pas 16000 ;
+  sans lui, la racine vit au pas 24000 sur les quatre. Décision soumise à Mickaël.
 - Plantule de banc sur la carte (2026-12-10) : ses règles tournent sur la carte, comparées au
   juge (`the_bench_seedling_lives_like_on_the_judge`), 7 s par graine au lieu de 4 min ; mêmes
   chiffres que le juge au pas 8000. Elle tient jusqu'à 25000 cellules (pointe vivante, tige mûre,
@@ -3391,3 +3394,39 @@ déjà désigné comme une question de critère). Ce qui s'affaiblit, mesuré : 
 fait que 23 à 35 de profondeur pour 120 de tige, et son bout n'a plus que 0,07 à 0,34 de
 jeunesse au pas 24000, avec une auxine de 0,1 à 0,4 (dix fois moins qu'au pas 8000) : le
 maximum d'auxine du bout se perd quand la plante grandit. Cause non mesurée.
+
+### La racine qui s'affaiblit en grandissant : c'est `pin_leaves`, elle perd son chemin (2026-12-11)
+
+Décision de Mickaël (« ok go ») : le lot proposé, la racine qui s'affaiblit quand la plantule
+de banc grandit, mesurée d'abord sur la carte (carte de 32768, quatre graines).
+
+Dans le temps (sonde `sources`, graine 1) : le bout de la racine vit au pas 8000 et 12000
+(jeunesse 0,56 et 0,47), il meurt entre 12000 et 16000 (0,14). Le sucre y est le plus bas de la
+plante (0,01 contre 0,04 à 0,07 dans la tige), mais il l'était déjà quand le bout vivait. Le
+bilan d'auxine (sonde `report`, pas 14000) montre autre chose : l'auxine n'arrive plus au bout
+(dose 1,3, puis 0,1 et 0,0 dans les deux bandes au-dessus), elle s'entasse et brûle plus haut
+(dose 4,4, 12 à 16 au-dessus du bout). Et le maximum d'auxine de la racine n'est plus à son
+bout : à 7 de profondeur et 12 de côté, la racine partie à l'horizontale (cap 104 à 110° de la
+verticale).
+
+Sans `pin_leaves`, la même plantule, mêmes graines (sonde `report`) :
+
+| | Racine vivante (part jeune au bout) | Cap du bout | Maximum d'auxine | Profondeur |
+|---|---|---|---|---|
+| avec `pin_leaves`, pas 16000 | 2 sur 4 (0 / 0,54 / 0 / 0,42) | 94, 12, 90, 13° | sur le flanc, à 11 et 12 de profondeur, sur deux graines | 22 à 28 |
+| sans, pas 16000 | 4 sur 4 (0,33 / 0,51 / 0,60 / 0,60) | 18 à 46° | au bout | 21 à 28 |
+| sans, pas 24000 | 4 sur 4 (0,47 à 0,58) | 13 à 37° | au bout | 30 à 40 |
+
+La cause mesurée est donc la règle ajoutée au lot précédent : sur une plante qui grandit, les
+pompes qui suivent ce qui sort laissent le bout de la racine tourner ses pompes de côté, le
+maximum d'auxine glisse sur le flanc, la racine part à l'horizontale et son bout meurt, sur deux
+graines sur quatre. Sur le juge, au pas 8000 (l'essai qui l'a fait adopter), la racine était
+encore trop jeune pour le montrer. Sans elle, la racine vit au pas 24000 sur les quatre graines,
+mais elle reste courte (30 à 40 pour une tige de 120).
+
+Pas de nouvelle règle dans ce lot : la mesure ne désigne pas une cause manquante, elle désigne
+une règle adoptée trop tôt. Dans le réel, c'est la coiffe qui garde la racine vers le bas : ses
+cellules à statolithes renvoient l'auxine vers le flanc du dessous (PIN3 et PIN7), ce que le
+modèle ne fait que par la gravité sentie au pro rata de l'auxine (`statolith_half`). Décision
+présentée à Mickaël : retirer `pin_leaves` de la plantule de banc, ou le garder et chercher ce
+qui garde la racine vers le bas.
