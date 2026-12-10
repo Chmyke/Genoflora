@@ -127,6 +127,10 @@
   - Après les cotylédons (décision déléguée à Claude, 2026-12-10, « le plus pérenne et le plus
     réaliste ») : une identité de méristème par cellule, distincte de la jeunesse, sur le juge
     d'abord (champ `Cell::meristem`, la carte ne le porte qu'à l'adoption).
+  - Après l'identité de méristème (A1, 2026-12-10) : lot « fontaine de la racine », repris sur
+    une racine qui vit (plantule de l'essai 2 de l'identité, sur le juge). La racine est faite à
+    86 à 100 % de vaisseaux ; mesurer d'abord sa circulation (sonde `root`), trois essais au plus.
+    L'adoption dans le génome par défaut et le portage sur la carte viennent après.
   - Banc (« le plus réaliste », choix laissé à Claude) : une vraie plantule du juge figée à un pas
     donné (sa géométrie, ses hormones), croissance et division arrêtées, où seuls le transport, les
     pompes, les vaisseaux et le sucre tournent. Critères, quatre graines sur quatre : un brin de
