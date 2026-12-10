@@ -115,6 +115,11 @@
   - Après la frontière du centre (« fais la suite », 2026-12-10) : lot « canalisation de la
     tige », sur le banc des vaisseaux, la plantule poussée avec l'essai 3 de la frontière du
     centre ; trois essais au plus.
+  - Après la canalisation de la tige (A1, 2026-12-10) : lot « fontaine de la racine », cause en
+    amont de la largeur du brin (la racine sans fontaine porte un flux fort dans toutes ses
+    cellules et remonte dans la tige). Avant lui (A1) : la lecture du banc est corrigée, la
+    largeur se lit sur la tige au-dessus de son pied (un cinquième de la hauteur au-dessus de la
+    graine, comme au bout du haut), la racine se lit avec son bout (`bench::strand`).
   - Banc (« le plus réaliste », choix laissé à Claude) : une vraie plantule du juge figée à un pas
     donné (sa géométrie, ses hormones), croissance et division arrêtées, où seuls le transport, les
     pompes, les vaisseaux et le sucre tournent. Critères, quatre graines sur quatre : un brin de
@@ -3098,3 +3103,7 @@ fort vers le bas), pas la tige. Le sucre arrive 2,3 à 2,9 fois plus tôt par le
 passage d'un vaisseau à l'autre (`sugar_flow`) n'a pas été mesurée contre le réel. Deux questions
 pour Mickaël : la fenêtre de lecture du banc (largeur lue sur la tige haute, racine lue sans
 retirer son bout), et le lot suivant (la fontaine de la racine, ou le sucre qui circule).
+
+Décisions de Mickaël (A1, A1) : lot suivant, la fontaine de la racine ; la lecture du banc est
+corrigée d'abord (« Décidé »). Faite le même jour, avec son test
+(`a_file_of_vessels_joins_the_ends_of_a_column_and_takes_a_ninth_of_it`).

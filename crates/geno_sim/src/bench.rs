@@ -46,11 +46,13 @@ pub struct Strand {
     /// Whether vessels that touch one another join the upper fifth of the plant to its lower
     /// fifth (heights against gravity).
     pub joins: bool,
-    /// Largest share of vessels among the cells of a slice across the stem (above where the seed
-    /// was), between the two ends: how wide the strand is where it is widest (0 when no slice is
-    /// read).
+    /// Largest share of vessels among the cells of a slice across the stem, between its two ends:
+    /// how wide the strand is where it is widest (0 when no slice is read). The stem is read from
+    /// `END_SHARE` of the height of the plant above where the seed was, so that the foot of the
+    /// stem, where the tissue of the root rises, is left out as the upper end is.
     pub stem: f32,
-    /// Median share of vessels in a slice across the root (below where the seed was).
+    /// Median share of vessels in a slice across the root (below where the seed was), its tip
+    /// included: a short root would otherwise be left without a slice to read.
     pub root: f32,
 }
 
@@ -109,8 +111,8 @@ pub fn strand(c: &Cells, p: &Params) -> Strand {
         out.sort_unstable_by(f32::total_cmp);
         out
     };
-    let stem = shares((lo + end).max(0.0), hi - end);
-    let root = shares(lo + end, (hi - end).min(0.0));
+    let stem = shares((lo + end).max(end), hi - end);
+    let root = shares(lo, (hi - end).min(0.0));
     Strand {
         vessels: vessels.len(),
         joins,
@@ -197,6 +199,14 @@ mod tests {
         let (mut wide, p) = column(30, &[]);
         (0..9).for_each(|k| wide.sap[9 * 15 + k][VEIN] = 1.0);
         assert_eq!(strand(&wide, &p).stem, 1.0);
+        // A stem standing on a root, all vessels at the foot of the stem, just above where the
+        // seed was: the foot is left out of the width, as the upper end is.
+        let (mut foot, p) = column(30, &[]);
+        foot.pr.iter_mut().for_each(|a| a[1] -= 20.0);
+        (0..9).for_each(|k| foot.sap[9 * 12 + k][VEIN] = 1.0);
+        let s = strand(&foot, &p);
+        assert!((s.stem - 1.0 / 9.0).abs() < 1e-6, "{s:?}");
+        assert!((s.root - 1.0 / 9.0).abs() < 1e-6, "{s:?}");
         // One cell missing in the middle: the file no longer joins the ends.
         let (cut, p) = column(30, &[15]);
         assert!(!strand(&cut, &p).joins);
