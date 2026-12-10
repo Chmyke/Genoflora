@@ -62,6 +62,12 @@ pub struct Params {
     pub pin_sat: f32,
     /// Auxin flow through a cell at which its pumps follow the flow half as much as they can.
     pub flux_half: f32,
+    /// How far the pumps of a cell follow only the auxin that leaves it, rather than all that
+    /// flows through it, from 0 to 1 (`Gathered::leaving`): a pump is put on a wall as far as auxin
+    /// goes out through that wall (Mitchison 1980, Stoma et al. 2008), so the wall auxin comes in
+    /// through draws none to the far side. At 0 a cell fed from above pumps down even into a dead
+    /// end. PROTOTYPE (2026-12-10), judge only until adopted.
+    pub pin_leaves: f32,
     /// Share of the way to the vessel identity the auxin flowing through it calls for that a cell
     /// goes per step, never down (`vessels::becomes`). 0: no cell becomes a vessel.
     /// PROTOTYPE (2026-12-09), judge only until adopted.
@@ -378,6 +384,7 @@ impl Params {
             "sugar_spread" => &mut self.sugar_spread,
             "sugar_flow" => &mut self.sugar_flow,
             "flux_half" => &mut self.flux_half,
+            "pin_leaves" => &mut self.pin_leaves,
             "gravisense" => &mut self.gravisense,
             "grav_skin" => &mut self.grav_skin,
             "statolith_half" => &mut self.statolith_half,
@@ -489,6 +496,7 @@ impl Default for Params {
             sugar_spread: 0.0,
             sugar_flow: 0.0,
             flux_half: 0.01,
+            pin_leaves: 0.0,
             gravisense: 0.3,
             grav_skin: 5.0,
             statolith_half: 3.0,

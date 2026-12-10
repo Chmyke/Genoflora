@@ -30,6 +30,10 @@ pub struct Gathered {
     /// Net auxin flow through the cell, as a vector (sum of what each neighbour sends, along the
     /// line from that neighbour to the cell).
     pub flux: [f32; 3],
+    /// The part of that flow that leaves the cell: the sum, over the neighbours that take more
+    /// auxin from the cell than they send it, of what each takes on balance, along the line from
+    /// the cell to that neighbour.
+    pub leaving: [f32; 3],
     /// Sum over the neighbours of their auxin concentration times the unit vector from the cell
     /// to them...
     pub richer: [f32; 3],
@@ -222,6 +226,10 @@ pub fn interact(me: &Cell, other: &Cell, p: &Params, g: &mut Gathered) {
     g.flux[0] += sent * u[0];
     g.flux[1] += sent * u[1];
     g.flux[2] += sent * u[2];
+    let left = sent.min(0.0);
+    g.leaving[0] += left * u[0];
+    g.leaving[1] += left * u[1];
+    g.leaving[2] += left * u[2];
 }
 
 /// How hard a neighbour that holds `ahead` more auxin than the cell (a concentration, below zero
@@ -569,7 +577,9 @@ fn settle_faces(s: &Shape, g: &Gathered, p: &Params, r: f32) -> (Shape, [f32; 3]
 ///   which wins while the cell holds little auxin;
 /// - along the auxin already flowing through the cell (with the flux, canalisation, Mitchison
 ///   1980), which wins once it holds a lot: the more auxin flows one way, the more is pumped
-///   that way;
+///   that way; as far as `pin_leaves` says, along the auxin that leaves the cell only (a pump
+///   sits on the wall auxin goes out through, and auxin coming in through a wall puts none on
+///   the wall across);
 /// - toward the lower side, where the heavy grains of the cell settle (statoliths).
 ///
 /// Pumps hold their place by themselves: a cell keeps taking them in and putting them back on
@@ -596,7 +606,13 @@ fn polarise(me: &Cell, g: &Gathered, p: &Params, auxin: f32) -> [f32; 4] {
 pub fn pulls(g: &Gathered, p: &Params, auxin: f32) -> [[f32; 3]; 3] {
     let follow = auxin / (p.pin_switch + auxin);
     let uphill = (1.0 - follow) / g.richness.max(1e-12);
-    let strength = dot(&g.flux, &g.flux).sqrt();
+    // The flow the pumps follow: all that passes through the cell, or only what leaves it.
+    let flow = if p.pin_leaves > 0.0 {
+        [0, 1, 2].map(|k| g.flux[k] + p.pin_leaves * (g.leaving[k] - g.flux[k]))
+    } else {
+        g.flux
+    };
+    let strength = dot(&flow, &flow).sqrt();
     let along = follow / (p.flux_half + strength);
     // What the neighbours hold on average, taken out of the sum as far as the cell reads fairly:
     // what is left is how they differ, which even neighbours do not.
@@ -612,7 +628,7 @@ pub fn pulls(g: &Gathered, p: &Params, auxin: f32) -> [[f32; 3]; 3] {
     let down = p.gravisense * grains * (1.0 - p.grav_skin * skin(g)).max(0.0);
     [
         [0, 1, 2].map(|k| uphill * (g.richer[k] + even * g.around[k])),
-        [0, 1, 2].map(|k| along * g.flux[k]),
+        [0, 1, 2].map(|k| along * flow[k]),
         [0, 1, 2].map(|k| down * p.gravity[k]),
     ]
 }
@@ -1371,6 +1387,36 @@ mod tests {
         // Rich in auxin, the same cell follows the flow instead.
         let q = pumps_after(&p, 100.0, &g, 2000);
         assert!(q[2] > 0.9 && q[2] > 10.0 * q[0].abs(), "{q:?}");
+    }
+
+    #[test]
+    fn pumps_that_follow_what_leaves_turn_away_from_a_dead_end() {
+        // A cell at the lower end of a file: the cell above (+y) pumps auxin down into it, a
+        // poorer cell lies beside it (+x), nothing lies below.
+        let gather = |p: &Params| {
+            let me = cell([0.0; 3], 1.0, [4.0, 0.0]);
+            let mut above = cell([0.0, 1.9, 0.0], 1.0, [4.0, 0.0]);
+            above.pin = [0.0, -1.0, 0.0, 0.0];
+            let beside = cell([1.9, 0.0, 0.0], 1.0, [1.0, 0.0]);
+            let mut g = Gathered::default();
+            interact(&me, &above, p, &mut g);
+            interact(&me, &beside, p, &mut g);
+            g
+        };
+        let p = Params {
+            gravisense: 0.0,
+            ..bare()
+        };
+        let g = gather(&p);
+        // What comes in from above is no part of what leaves; what leaks to the side is all of it.
+        assert!(g.flux[1] < 0.0 && g.leaving[1] == 0.0, "{g:?}");
+        assert!(g.leaving[0] > 0.0 && g.leaving[0] == g.flux[0], "{g:?}");
+        // Following all that flows through it, the cell pumps mostly down, into the dead end.
+        let q = pumps_after(&p, 4.0, &g, 2000);
+        assert!(q[1] < -0.5 && q[1] < -3.0 * q[0].abs(), "{q:?}");
+        // Following what leaves it, it pumps toward the only way out, and no longer down.
+        let q = pumps_after(&Params { pin_leaves: 1.0, ..p }, 4.0, &g, 2000);
+        assert!(q[0] > 0.5 && q[1] >= 0.0, "{q:?}");
     }
 
     #[test]

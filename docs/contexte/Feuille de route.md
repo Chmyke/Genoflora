@@ -189,6 +189,10 @@ Le reste de ce fichier est le journal des mesures : n'y chercher qu'une section 
   `ck_production`, la tenue de la peau (`skin_hold`, `skin_reach`, `skin_firm`, `skin_yield` et
   l'état `Cell::slack`), `pin_plate`, `pin_heeds`. Avec les réglages par défaut, le juge reste au
   bit près (chacun valait zéro).
+- Fontaine de la racine, reprise (2026-12-10) : deux essais sur trois ; essai 1 (`pin_leaves=1`,
+  les pompes suivent ce qui sort de la cellule) : le bout de la racine tourne, l'anneau d'auxine
+  du bord disparaît, la racine n'est plus faite que de 14 à 46 % de vaisseaux au-dessus de son
+  bout ; la boucle reste haute de quatre cellules (critère non tenu). Adoption soumise à Mickaël.
 - Identité de méristème (2026-12-10) : essai 2 (`identity_rate=0.01 identity_self=0.2`,
   `fate::identity`, champ `Cell::meristem`) : racine vivante, tige mûre, sommet et hauteur sur
   quatre graines, la pointe fait 0,28 à 0,41 de l'auxine ; brin de vaisseaux continu, sucre 2,2 à
@@ -3255,3 +3259,73 @@ sur quatre graines, tige 0,23 / 0,15 / 0,21 / 0,32 (sous le quart sur trois), su
 pointes 2,2 / 2,5 / 3,1 / 2,6 fois plus tôt que par les parois seules (le mieux à ce jour, pour
 cinq demandés). La racine, vivante, est faite à 86 à 100 % de vaisseaux : la fontaine de la
 racine manque bien, et se mesure enfin sur une racine qui vit.
+
+### Fontaine de la racine, sur une racine qui vit : le bout tourne, l'anneau du bord disparaît (2026-12-10)
+
+Décision de Mickaël (A1) : le lot repris sur la plantule de l'essai 2 de l'identité de méristème
+(juge, 8000 pas, quatre graines) ; les choix de réalisme délégués à Claude.
+
+Mesure d'abord (sonde `root`, qui lit maintenant, couche par couche, ce qui tire les pompes :
+identité de peau, force des pompes, flux et son sens, les trois appels de `rules::pulls` ; et la
+fontaine en deux chiffres, pompes vers le haut de la moitié intérieure et de la peau) :
+
+| Hauteur au-dessus du bout | Pompes vers le haut, intérieur / peau | Auxine, intérieur / peau |
+|---|---|---|
+| 1 | -0,15 à -0,22 / -0,02 à -0,12 | 10 à 13 / 9 à 14 |
+| 4 | -0,29 à -0,51 / -0,17 à +0,01 | 2,7 à 5,1 / 5,5 à 10 |
+| 8 | -0,68 à -0,80 / -0,17 à -0,32 | 0,7 à 1,6 / 1,7 à 7,1 |
+
+Trois constats. L'axe descend et se vide, le flux y descend et les pompes le suivent. Le bord
+garde l'auxine (un anneau, plus riche que l'axe) et ne la porte nulle part : la moyenne de ses
+pompes est nulle. Et ce n'est pas faute de pompes : chaque cellule du bord est polarisée à plein
+(longueur 0,97 à 1,00), chacune dans son sens. Le « flux » qu'une cellule lit y est surtout son
+propre pompage (1 à 10 par pas, cent fois celui de la tige), ce qui explique aussi la racine
+faite à 86 à 100 % de vaisseaux : un brassage lu comme un courant. Au bout, les cellules
+nourries par l'axe gardent leurs pompes vers le bas, dans le cul-de-sac.
+
+Cause désignée : dans le modèle les pompes suivent tout le flux qui traverse la cellule, entrée
+comprise, si bien qu'une cellule nourrie par le haut pompe vers le bas même sans issue. Dans les
+modèles publiés de la canalisation, une pompe se place sur une paroi à mesure de ce qui sort par
+cette paroi (Mitchison 1980, Stoma 2008) ; ce qui entre par une paroi n'en appelle aucune en
+face. Règle (`pin_leaves`, `Gathered::leaving`, juge seul, éteinte, refusée par la carte, test
+`pumps_that_follow_what_leaves_turn_away_from_a_dead_end`) : les pompes suivent la part du flux
+qui quitte la cellule. Éteinte, mêmes bits.
+
+Critère fixé avant les essais, quatre graines : à 4 et à 8 du bout, pompes de l'intérieur vers le
+bas (-0,3 au plus) et pompes de la peau vers le haut (+0,15 au moins) ; plus le critère de la
+plantule (racine vivante, tige, sommet, hauteur).
+
+| Essai | Peau à 1 / 4 / 8 du bout | Intérieur à 4 / 8 | Auxine de la peau à 8 | Plantule (pointe, tige, sommet, hauteur) |
+|---|---|---|---|---|
+| départ | -0,12 à -0,02 / -0,17 à +0,01 / -0,32 à -0,17 | -0,29 à -0,51 / -0,68 à -0,80 | 1,7 à 7,1 | 0,28 à 0,41, 0,04 à 0,07, 0,78 à 0,79, 32 à 35 |
+| 1 : `pin_leaves=1` | **+0,16 à +0,50** / -0,21 à +0,25 / -0,48 à -0,21 | -0,63 à -0,87 / -0,57 à -0,78 | **0,15 à 1,3** | 0,34 à 0,42, 0,05 à 0,09, 0,79 à 0,80, 33 à 35 |
+| 2 : 1, plus `skin_takes=1` | +0,23 à +0,46 / -0,30 à -0,04 / -0,45 à -0,04 | -0,74 à -0,81 / -0,31 à -0,80 | 0,24 à 1,0 | 0,32 à 0,40, 0,07 à 0,11, 0,79 à 0,80, 33 à 35 |
+
+Essai 1 : le bout de la racine tourne ses pompes vers le côté et le haut au lieu de pousser dans
+le cul-de-sac, l'axe descend plus franchement, l'anneau d'auxine du bord disparaît et le maximum
+se resserre au bout (9 à 26 au bout, 0,1 à 0,3 à 8 du bout) ; la racine vit (jeunesse au bout
+0,41 à 0,76), avec moins de cellules pour la même profondeur, et la plantule tient ce qu'elle tenait. À 12000 pas (carte
+de 8192), même tableau : la boucle reste au bout. Le critère n'est pas tenu : à 4 et à 8 du bout
+la peau, pauvre en auxine, tourne ses pompes vers la voisine riche, donc vers le bout, et ce
+qu'elle reçoit rentre aussitôt vers l'axe vidé. La fontaine fait quatre cellules de haut.
+
+Essai 2 : la peau qui retient l'auxine par ses transporteurs d'entrée (AUX1, `skin_takes`,
+déjà codé ; Band 2014 : ce sont eux qui disent quels tissus gardent l'auxine) n'allonge pas la
+boucle, enfle le maximum du bout (13 à 45) et laisse une graine à 0,11 de jeunesse dans la tige.
+Pas adopté. Le troisième essai n'a pas été utilisé : la mesure ne désigne plus de cause locale
+sûre. Dans le réel la remontée court sur tout le méristème parce que l'épiderme et le cortex
+n'ont pas les mêmes pompes (PIN2 vers le haut dans l'un, vers le bas dans l'autre), ce que les
+modèles imposent par tissu (Grieneisen 2007) ; ici rien ne distingue encore ces couches, et le
+méristème de la racine ne fait lui-même que quatre cellules de haut.
+
+Banc des vaisseaux rejoué sur la plantule de l'essai 1 (mêmes réglages, `pin_leaves=1` pendant la
+pousse et sur le banc, 6000 pas figés) : brin continu sur quatre graines ; tige 0,26 / 0,25 /
+0,20 / 0,21 (0,23 / 0,15 / 0,21 / 0,32 avant) ; sucre aux deux pointes 2,6 / 2,5 / 2,5 / 2,6 fois
+plus tôt que par les parois seules (2,2 à 3,1 avant, cinq demandés). La racine n'est plus faite
+de vaisseaux : 14 à 46 % par tranche au-dessus de son bout (86 à 100 % avant), seule la tranche
+du bout reste pleine (78 à 100 %), là où l'auxine s'entasse. Critère du banc : le brin est tenu,
+la largeur sur deux à trois graines, le sucre non.
+
+Rien n'est adopté dans le génome par défaut. Décision présentée à Mickaël : `pin_leaves` corrige
+une lecture (la règle publiée, à la place de la nôtre) et tient tout ce que tenait la plantule ;
+l'adopter demande de la porter sur la carte avec le reste de la plantule de banc.
