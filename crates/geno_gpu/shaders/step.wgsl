@@ -18,6 +18,8 @@
 // Youth, skin and stress felt (see Life). Read by cell id, like the pumps.
 @group(0) @binding(14) var<storage, read> life: array<Life>;
 @group(0) @binding(15) var<storage, read_write> life_out: array<Life>;
+// How squarely each cell's pumps face the neighbours it has now (facing.wgsl), by cell id.
+@group(0) @binding(16) var<storage, read> facing_now: array<f32>;
 
 // The gap from face fk of cell (pi) to the face of neighbour (sq at q) that answers it, nearest
 // first; y is 1 when one does (mirrors rules::meet_faces).
@@ -95,7 +97,7 @@ fn step(@builtin(global_invocation_id) g: vec3<u32>) {
                     let sq = sshape[k];
                     let dv = pi.xyz - q.xyz;
                     let d2 = dot(dv, dv);
-                    let far = P.reach * (bound(si) + bound(sq));
+                    let far = P.reach * pair_bound(si, sq, i < t.id);
                     if (d2 >= far * far || d2 <= 1e-12) { continue; }
                     let d = sqrt(d2);
                     let u = dv / d;
@@ -107,9 +109,9 @@ fn step(@builtin(global_invocation_id) g: vec3<u32>) {
                         if (m1.y > 0.0 && (met1 == 0.0 || abs(m1.x) < abs(gap1))) { gap1 = m1.x; met1 = 1.0; }
                     }
                     // Each cell reaches toward the other (mirrors interact).
-                    let ext_i = reach(si, -u);
-                    let ext_j = reach(sq, u);
-                    let rs = ext_i + ext_j;
+                    // Worked out alike on both sides of the pair (pair_reach).
+                    let ext = pair_reach(si, sq, u, i < t.id);
+                    let rs = ext.z;
                     let near = P.reach * rs;
                     if (d >= near) { continue; }
                     let s = rs - d;
@@ -159,8 +161,8 @@ fn step(@builtin(global_invocation_id) g: vec3<u32>) {
                     // A cell of a vessel carries more pumps (mirrors vessels::pumps).
                     let faced = max(-dot(qi, u), 0.0) * carry_i * (1.0 + P.vein_pumps * mine.d.y);
                     let moved = t.h.x * (max(dot(qj, u), 0.0) * carry_j * (1.0 + P.vein_pumps * theirs.d.y))
-                        / max(P.polar * sq.c.w, 1.0)
-                        - hi.x * faced / max(P.polar * si.c.w, 1.0);
+                        / max(P.polar * facing_now[t.id], 1.0)
+                        - hi.x * faced / max(P.polar * facing_now[i], 1.0);
                     facing += faced;
                     pumped += moved;
                     let cj = t.h.x / vj;

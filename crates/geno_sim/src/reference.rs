@@ -5,7 +5,8 @@ use crate::cells::Cells;
 use crate::cells::SUGAR;
 use crate::engine::{Engine, EngineError};
 use crate::params::Params;
-use crate::rules::{Gathered, divide, finish, interact, sap_moves};
+use crate::rules::{Gathered, divide, facing, finish, interact, sap_moves};
+use crate::shape::OUTFLOW;
 use crate::vessels;
 
 pub struct Reference {
@@ -67,6 +68,19 @@ impl Engine for Reference {
                 sap[SUGAR] += m;
             }
         }
+        // How squarely each cell's pumps face the neighbours it has now (`rules::facing`).
+        let faced: Vec<f32> = (0..n)
+            .map(|i| {
+                let me = self.cur.get(i);
+                (0..n)
+                    .filter(|&j| j != i)
+                    .map(|j| facing(&me, &self.cur.get(j), &self.p))
+                    .sum()
+            })
+            .collect();
+        for (shape, f) in self.cur.shape.iter_mut().zip(faced) {
+            shape[OUTFLOW] = f;
+        }
         for i in 0..n {
             let me = self.cur.get(i);
             let mut g = Gathered::default();
@@ -102,5 +116,51 @@ impl Engine for Reference {
 
     fn snapshot(&mut self) -> Result<Cells, EngineError> {
         Ok(self.cur.clone())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::cells::AUXIN;
+    use crate::checks::bare;
+
+    #[test]
+    fn a_cell_that_meets_new_neighbours_sends_no_more_auxin_than_it_holds() {
+        // A cell whose pumps all face +x, with five neighbours on that side that it did not
+        // face at the last step (its facing reads zero, as after a division brought them).
+        let p = Params {
+            polar: 1.0,
+            pin_half: 0.0,
+            diffusion: 0.0,
+            ..bare()
+        };
+        let mut cells = Cells::seed(&p, 8, 0.0);
+        let mut me = cells.get(0);
+        (me.h[AUXIN], me.pin) = (1.0, [1.0, 0.0, 0.0, 0.0]);
+        me.shape[OUTFLOW] = 0.0;
+        cells.set(0, me);
+        let s = std::f32::consts::FRAC_1_SQRT_2;
+        let around = [
+            [1.0, 0.0, 0.0],
+            [s, s, 0.0],
+            [s, -s, 0.0],
+            [s, 0.0, s],
+            [s, 0.0, -s],
+        ];
+        for (k, at) in around.iter().enumerate() {
+            let mut c = me;
+            (c.h[AUXIN], c.pin) = (0.0, [0.0; 4]);
+            c.pr = [1.8 * at[0], 1.8 * at[1], 1.8 * at[2], c.pr[3]];
+            cells.set(k + 1, c);
+        }
+        cells.count = 6;
+        let faced: f32 = (1..6).map(|j| facing(&me, &cells.get(j), &p)).sum();
+        assert!(faced > 3.0, "the neighbours all touch it: {faced}");
+        let mut judge = Reference::new(&p, &cells);
+        judge.step();
+        let after = judge.snapshot().map(|c| c.h[0][AUXIN]).unwrap_or(f32::NAN);
+        // It sent all it held, no more (it still makes a little).
+        assert!((0.0..0.01).contains(&after), "{after}");
     }
 }

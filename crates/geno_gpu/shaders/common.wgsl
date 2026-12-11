@@ -174,6 +174,43 @@ fn light(at: vec3<f32>) -> f32 {
     return exp(-max(P.surface - height, 0.0) / P.light_depth);
 }
 
+// Whether two cells touch must come out the same on both sides of the pair, to the last bit:
+// otherwise one cell takes in what the other never sends. The shader compiler may round the same
+// formula differently at two places of the code, so what each cell of the pair brings (its
+// bound, its reach toward the other) is worked out at one place for the cell of lower index and
+// at another for the other, whichever of the two runs it, and added in that order.
+// WHY: measured 2026-12-11 (conservation test, step 971): two cells exactly at the edge of reach
+// read reaches one rounding apart from each side; one took in 0.27 of auxin the other never sent.
+// `mine_first`: the cell that runs has the lower index. `u` points from the other cell to it.
+// Gives (its reach, the other's reach, their sum in index order).
+fn pair_reach(si: Shape, sq: Shape, u: vec3<f32>, mine_first: bool) -> vec3<f32> {
+    var sa = sq;
+    var va = u;
+    var sb = si;
+    var vb = -u;
+    if (mine_first) {
+        sa = si;
+        va = -u;
+        sb = sq;
+        vb = u;
+    }
+    let ea = reach(sa, va);
+    let eb = reach(sb, vb);
+    if (mine_first) { return vec3<f32>(ea, eb, ea + eb); }
+    return vec3<f32>(eb, ea, ea + eb);
+}
+
+// The bounds of two cells, added in index order (see pair_reach).
+fn pair_bound(si: Shape, sq: Shape, mine_first: bool) -> f32 {
+    var sa = sq;
+    var sb = si;
+    if (mine_first) {
+        sa = si;
+        sb = sq;
+    }
+    return bound(sa) + bound(sb);
+}
+
 fn cell_coord(p: vec3<f32>) -> vec3<u32> {
     let top = f32(P.g1 - 1u);
     return vec3<u32>(clamp((p + vec3<f32>(P.half)) * P.inv_cell, vec3<f32>(0.0), vec3<f32>(top)));

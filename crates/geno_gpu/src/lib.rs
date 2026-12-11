@@ -13,7 +13,7 @@ use wgpu::{Buffer, BufferUsages as U, ComputePipeline};
 
 const COMMON: &str = include_str!("../shaders/common.wgsl");
 /// Storage buffers bound by the busiest shader (`step`).
-const STORAGE_BUFFERS: u32 = 15;
+const STORAGE_BUFFERS: u32 = 16;
 /// Queued steps are handed to the GPU in batches of this size, so the command list stays short.
 const SUBMIT_EVERY: u32 = 16;
 /// Bytes of one cell shape (`geno_sim::shape::Shape`).
@@ -81,6 +81,7 @@ pub struct GpuSim {
     p_finalize: ComputePipeline,
     p_sap_round: ComputePipeline,
     p_sap_apply: ComputePipeline,
+    p_face: ComputePipeline,
     /// Rounds of the sap along the vessels within one step (`geno_sim::vessels::rounds`).
     sap_rounds: usize,
     p_scan: [ComputePipeline; 5],
@@ -93,6 +94,7 @@ pub struct GpuSim {
     g_finalize: wgpu::BindGroup,
     g_sap_round: [wgpu::BindGroup; 2],
     g_sap_apply: [wgpu::BindGroup; 2],
+    g_face: [wgpu::BindGroup; 2],
     scan_grid: Scan,
     scan_div: Scan,
 }
@@ -400,6 +402,12 @@ impl GpuSim {
         let p_sap_round = pipeline(&m_sap, "sap_round");
         let p_sap_apply = pipeline(&m_sap, "sap_apply");
         let moved = buffer("sap moved", capacity * 4, U::STORAGE);
+        let m_face = module(
+            "facing",
+            format!("{COMMON}{}", include_str!("../shaders/facing.wgsl")),
+        );
+        let p_face = pipeline(&m_face, "face");
+        let facing = buffer("facing", capacity * 4, U::STORAGE);
         let p_scan = ["reduce1", "reduce2", "scan_top", "down1", "down0"].map(|e| pipeline(&m_scan, e));
 
         let scan = |a: &Buffer, out: &Buffer, n0: usize| {
@@ -477,6 +485,7 @@ impl GpuSim {
                     (13, &pin[1 - c]),
                     (14, &youth[c]),
                     (15, &youth[1 - c]),
+                    (16, &facing),
                 ],
             )
         });
@@ -532,6 +541,25 @@ impl GpuSim {
             )
         });
         let g_sap_apply = both(&|c| group(&p_sap_apply, &[(1, &state), (15, &youth[c]), (16, &moved)]));
+        let g_face = both(&|c| {
+            group(
+                &p_face,
+                &[
+                    (0, &params),
+                    (1, &state),
+                    (2, &pos[c]),
+                    (3, &hh[c]),
+                    (4, &spos),
+                    (5, &shid),
+                    (6, &offsets),
+                    (9, &shape[c]),
+                    (10, &sshape),
+                    (12, &pin[c]),
+                    (14, &youth[c]),
+                    (16, &facing),
+                ],
+            )
+        });
 
         queue.write_buffer(&params, 0, &params_bytes(p, &grid, capacity));
         let mut sim = Self {
@@ -567,6 +595,7 @@ impl GpuSim {
             p_finalize,
             p_sap_round,
             p_sap_apply,
+            p_face,
             sap_rounds: geno_sim::vessels::rounds(p),
             p_scan,
             g_count,
@@ -578,6 +607,7 @@ impl GpuSim {
             g_finalize,
             g_sap_round,
             g_sap_apply,
+            g_face,
             scan_grid,
             scan_div,
         };
@@ -812,6 +842,10 @@ impl Engine for GpuSim {
             pass.set_bind_group(0, &self.g_sap_apply[c], &[]);
             pass.dispatch_workgroups_indirect(&self.indirect, 0);
         }
+        // How squarely each cell faces the neighbours it has now (mirrors the judge).
+        pass.set_pipeline(&self.p_face);
+        pass.set_bind_group(0, &self.g_face[c], &[]);
+        pass.dispatch_workgroups_indirect(&self.indirect, 0);
         pass.set_pipeline(&self.p_step);
         pass.set_bind_group(0, &self.g_step[c], &[]);
         pass.dispatch_workgroups_indirect(&self.indirect, 0);

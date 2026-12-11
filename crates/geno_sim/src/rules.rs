@@ -229,17 +229,10 @@ pub fn interact(me: &Cell, other: &Cell, p: &Params, g: &mut Gathered) {
     // Active transport: each cell pumps auxin out on the side its pumps sit, in proportion to how
     // squarely the neighbour faces that side. `u` points from `other` to `me`. Both cells compute
     // exact opposites, so what one pumps out is exactly what the other receives. A cell cannot send
-    // more than it holds: when its pumps faced its neighbours so squarely at the last step that it
-    // would have sent more, it shares what it holds between them.
-    let (qi, qj) = (&me.pin, &other.pin);
-    // Under the skin, a cell carries pumps as far as it answers auxin (`carries`).
-    // A cell of a vessel carries more pumps (`vessels::pumps`).
-    let mine = (-dot(qi, &u)).max(0.0)
-        * carries(p, me.skin, hi[0] / vi * answering(p, hi[3] / vi))
-        * vessels::pumps(p, me.sap[VEIN]);
-    let theirs = dot(qj, &u).max(0.0)
-        * carries(p, other.skin, hj[0] / vj * answering(p, hj[3] / vj))
-        * vessels::pumps(p, other.sap[VEIN]);
+    // more than it holds: when its pumps face its neighbours so squarely that it would send more,
+    // it shares what it holds between them (`shared`, from the facing of this step, `facing`).
+    let mine = pumps_toward(me, &toward, p);
+    let theirs = pumps_toward(other, &u, p);
     // What a cell takes in saturates with what it already holds (`takes_in`).
     let moved = hj[0] * theirs / shared(other, p) * takes_in(p, hi[0] / vi)
         - hi[0] * mine / shared(me, p) * takes_in(p, hj[0] / vj);
@@ -317,11 +310,45 @@ pub fn takes_in(p: &Params, auxin: f32) -> f32 {
 }
 
 /// By how much a cell divides what its pumps send to each neighbour, so that it never sends more
-/// than it holds: one, unless its pumps faced its neighbours so squarely at the last step that it
-/// would have.
+/// than it holds: one, unless its pumps face its neighbours so squarely that it would. Reads the
+/// facing of this step, which the engine writes before the cells exchange anything (`facing`).
 #[inline]
 pub fn shared(c: &Cell, p: &Params) -> f32 {
     (p.polar * c.shape[OUTFLOW]).max(1.0)
+}
+
+/// How much of its pumps `me` turns toward a neighbour lying along `toward` (a unit vector from
+/// `me` to it): as squarely as the pumps face it, as far as the cell carries pumps under the
+/// skin (`carries`), and more for a cell of a vessel (`vessels::pumps`).
+#[inline]
+pub fn pumps_toward(me: &Cell, toward: &[f32; 3], p: &Params) -> f32 {
+    let (h, v) = (me.h, me.pr[3] * me.pr[3] * me.pr[3]);
+    dot(&me.pin, toward).max(0.0)
+        * carries(p, me.skin, h[0] / v * answering(p, h[3] / v))
+        * vessels::pumps(p, me.sap[VEIN])
+}
+
+/// How much of its pumps `me` turns toward `other` if they touch as `interact` says, else zero:
+/// what `interact` adds to `Gathered::facing`. The engine sums it over the neighbours of a cell
+/// before the cells exchange anything, so that a cell shares what it holds between the
+/// neighbours it has now. WHY: measured 2026-12-11 (`first_nan`, bench seedling, seed 1, step
+/// 7315): read from the step before, the facing missed a neighbour a division had just brought;
+/// the cell sent more auxin than it held, went negative, and its shape broke a few steps later.
+pub fn facing(me: &Cell, other: &Cell, p: &Params) -> f32 {
+    let (pi, pj) = (&me.pr, &other.pr);
+    let dv = [pi[0] - pj[0], pi[1] - pj[1], pi[2] - pj[2]];
+    let d2 = dot(&dv, &dv);
+    let far = p.reach * (bound(&me.shape) + bound(&other.shape));
+    if d2 >= far * far || d2 <= 1e-12 {
+        return 0.0;
+    }
+    let d = d2.sqrt();
+    let u = dv.map(|v| v / d);
+    let toward = u.map(|v| -v);
+    if d >= p.reach * (reach(&me.shape, &toward) + reach(&other.shape, &u)) {
+        return 0.0;
+    }
+    pumps_toward(me, &toward, p)
 }
 
 /// The part of a cell of volume `volume` that makes things: all of it, or, as far as

@@ -14,7 +14,8 @@ use crate::cells::Cells;
 use crate::cut::bound;
 use crate::engine::{Engine, EngineError};
 use crate::params::Params;
-use crate::rules::{Gathered, finish, interact};
+use crate::rules::{Gathered, facing, finish, interact};
+use crate::shape::OUTFLOW;
 
 /// How much further than its reach a pair is listed: room for the little a still cell still
 /// shifts (its flat faces settle).
@@ -59,18 +60,37 @@ impl Still {
     /// What cell `i` gathers from its listed neighbours, as the next step would (for probes that
     /// read a plant's flows without stepping it).
     pub fn gathered(&self, i: usize) -> Gathered {
-        let me = self.cur.get(i);
+        let faced = |k: usize| {
+            let mut c = self.cur.get(k);
+            c.shape[OUTFLOW] = self.faced(k);
+            c
+        };
+        let me = faced(i);
         let mut g = Gathered::default();
         for &j in &self.near[self.starts[i]..self.starts[i + 1]] {
-            interact(&me, &self.cur.get(j), &self.p, &mut g);
+            interact(&me, &faced(j), &self.p, &mut g);
         }
         g
+    }
+
+    /// How squarely the pumps of cell `i` face its listed neighbours (`rules::facing`).
+    fn faced(&self, i: usize) -> f32 {
+        let me = self.cur.get(i);
+        self.near[self.starts[i]..self.starts[i + 1]]
+            .iter()
+            .map(|&j| facing(&me, &self.cur.get(j), &self.p))
+            .sum()
     }
 }
 
 impl Engine for Still {
     fn step(&mut self) {
         let n = self.cur.count;
+        // The facing of this step first, as the judge does (`facing` never reads it, so it can be
+        // written in place).
+        for i in 0..n {
+            self.cur.shape[i][OUTFLOW] = self.faced(i);
+        }
         for i in 0..n {
             let me = self.cur.get(i);
             let mut g = Gathered::default();

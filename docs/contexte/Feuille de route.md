@@ -210,12 +210,14 @@ Le reste de ce fichier est le journal des mesures : n'y chercher qu'une section 
   tor_young=1 relay_young=1 tor_relay=1 commit_half=0.3 commit_steep=4 restraint_dual=1
   plastid_young=0.2 identity_rate=0.01 identity_self=0.2 vein_rate=0.01 vein_half=0.3
   vein_pumps=2 sugar_flow=0.1 sap_rounds=8 made_cytoplasm=1 pin_axis=1`, sur la carte.
+- Auxine négative après une division (2026-12-11) : corrigée (le partage lit les voisines du pas
+  même) ; avec elle, un défaut ancien de la carte (contact vu d'un seul côté à la limite).
 - Brins posés jeunes (2026-12-11) : deux essais sur l'axe fixe, aucun adopté ; aucun brin dans
   la tige, faute de foyer d'auxine dans la pointe (aucune ébauche d'organe) ; décision soumise.
 - Vaisseaux en brins (2026-12-11) : trois essais, aucun adopté ; les vaisseaux sont des
   plaques (alignement 0,58 à 0,60, comme le tissu) parce que l'auxine tourne en rond dans la tige
   (flux net vers le bas 0,05 à 0,25 du flux). `vein_young` et `vein_steep` restent éteints
-  (le second fait des brins fins dans la racine, à l'image) ; `pin_inner` retiré. Défaut ancien révélé : auxine négative après une division (non corrigé).
+  (le second fait des brins fins dans la racine, à l'image) ; `pin_inner` retiré. Défaut ancien révélé : auxine négative après une division (corrigé le même jour).
 - Sous-pas de la sève (2026-12-11) : `sap_rounds` (juge et carte, éteint) ; avec les vaisseaux,
   le sucre atteint le bout de la racine, rapport racine / tige 0,43 à 0,45 (8 tours), 0,40 à
   0,48 (24) ; le transport ne limite plus, la plante entière manque de sucre. Adopté dans la
@@ -3730,3 +3732,29 @@ plantule de banc n'a plus de foyer latéral depuis l'adoption des vaisseaux (con
 2026-12-11, non mesuré). Troisième essai non utilisé : baisser `vein_half` ne fait pas de brin
 dans un flux égal. Aucun essai adopté ; `vein_young` et `vein_steep` restent éteints. Cause
 désignée : la pointe ne fait pas d'ébauches ; choix présenté à Mickaël.
+
+### L'auxine négative après une division, corrigée (2026-12-11)
+
+Décision de Mickaël (« vas-y, corrige le défaut »). Cause (mesurée le 2026-12-11 par
+`first_nan`, voir « Vaisseaux en brins ») : une cellule partageait ce qu'elle tient entre ses
+voisines d'après les voisines du pas d'avant (`shape[OUTFLOW]`) ; une division lui en apportait
+une neuve, elle envoyait plus qu'elle ne tenait, devenait négative, puis sa forme cassait.
+
+Correction : le moteur compte d'abord, à chaque pas, combien les pompes de chaque cellule font
+face à ses voisines du moment (`rules::facing`, `rules::pumps_toward` ; juge, plante immobile et
+carte, passe `facing.wgsl` avant la passe des pas), puis les cellules échangent. Test
+`a_cell_that_meets_new_neighbours_sends_no_more_auxin_than_it_holds` : sans la passe, la cellule
+finit à −2,8 ; avec, à zéro (plus ce qu'elle fabrique).
+
+Défaut ancien de la carte révélé en chemin : deux cellules exactement à la limite du contact
+pouvaient se voir l'une l'autre différemment, la portée de chacune étant arrondie d'un bit de
+façon différente selon l'endroit du shader qui la calcule ; l'une prenait de l'auxine que l'autre
+n'envoyait jamais (essai de conservation, pas 971 : +0,27 d'auxine, dérive 1,4e-4). Désormais la
+portée et l'encombrement d'une paire sont calculés au même endroit du code des deux côtés, dans
+l'ordre des indices (`pair_reach`, `pair_bound`, dans les pas, la sève et la passe neuve) ; la
+carte suit ensuite le juge rejoué pas à pas sur 975 pas sans écart.
+
+Vérifié (carte, pas 24000) : les deux graines qui cassaient (ancien génome avec `vein_young=1`,
+graine 1 ; axe doux, graine 4) ne cassent plus, aucune cellule négative ; plantule de banc
+inchangée aux chiffres et à l'image (`sorties/films/planche_garde_auxine.png`,
+`garde_graine2.gif`).
