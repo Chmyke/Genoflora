@@ -2,9 +2,11 @@
 
 use crate::bonds::{Bonds, Glue};
 use crate::cells::Cells;
+use crate::cells::SUGAR;
 use crate::engine::{Engine, EngineError};
 use crate::params::Params;
-use crate::rules::{Gathered, divide, finish, interact};
+use crate::rules::{Gathered, divide, finish, interact, sap_moves};
+use crate::vessels;
 
 pub struct Reference {
     p: Params,
@@ -50,6 +52,21 @@ impl Reference {
 impl Engine for Reference {
     fn step(&mut self) {
         let n = self.cur.count;
+        // The sap first moves along the vessels, round after round (`vessels::rounds`).
+        for _ in 0..vessels::rounds(&self.p) {
+            let moved: Vec<f32> = (0..n)
+                .map(|i| {
+                    let me = self.cur.get(i);
+                    (0..n)
+                        .filter(|&j| j != i)
+                        .map(|j| sap_moves(&me, &self.cur.get(j), &self.p))
+                        .sum()
+                })
+                .collect();
+            for (sap, m) in self.cur.sap.iter_mut().zip(moved) {
+                sap[SUGAR] += m;
+            }
+        }
         for i in 0..n {
             let me = self.cur.get(i);
             let mut g = Gathered::default();

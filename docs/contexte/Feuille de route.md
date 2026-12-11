@@ -199,6 +199,9 @@ Le reste de ce fichier est le journal des mesures : n'y chercher qu'une section 
   `ck_production`, la tenue de la peau (`skin_hold`, `skin_reach`, `skin_firm`, `skin_yield` et
   l'état `Cell::slack`), `pin_plate`, `pin_heeds`. Avec les réglages par défaut, le juge reste au
   bit près (chacun valait zéro).
+- Sous-pas de la sève (2026-12-11) : `sap_rounds` (juge et carte, éteint) ; avec les vaisseaux,
+  le sucre atteint le bout de la racine, rapport racine / tige 0,43 à 0,45 (8 tours), 0,40 à
+  0,48 (24) ; le transport ne limite plus, la plante entière manque de sucre. Adoption soumise.
 - Racine courte (2026-12-11) : deux essais, aucun adopté ; les vaisseaux portés sur la carte
   allongent la racine d'un tiers (rapport à la tige 0,37 à 0,44 pour 0,5 demandé), le chargement
   du phloème (`vein_loads`) n'ajoute rien. Le sucre ne peut avancer que d'une cellule par pas :
@@ -3495,3 +3498,35 @@ plus d'une cellule par pas, et le tissu qui grandit le long du chemin le prend a
 arrive. Le juge du lot « vaisseaux et sève » le montrait déjà : 2,2 à 3,1 fois plus tôt par les
 vaisseaux, jamais les cinq demandées. Ce qui manque est une façon de calculer le transport dans
 les vaisseaux plus vite que le pas des cellules : choix d'architecture présenté à Mickaël.
+
+### Sous-pas de la sève : le sucre atteint le bout de la racine (2026-12-11)
+
+Décision de Mickaël (A1) : calculer le transport dans les vaisseaux par sous-pas. Règle neuve
+(`sap_rounds`, `vessels::rounds`, `rules::sap_moves`, juge et carte, éteinte) : avant chaque pas,
+le sucre fait autant de tours de plus le long des vaisseaux, seulement entre deux cellules de
+vaisseau, au même contact et avec le même chargement que l'échange du pas ; parois et croissance
+n'agissent toujours qu'une fois par pas. Tests : `rounds_of_sap_carry_sugar_down_a_vessel_further_than_a_cell_a_step`
+(sans tour, le sucre avance d'une cellule par pas ; avec trois, de quatre, sans perte) et un
+quatrième génome dans `the_bench_seedling_lives_like_on_the_judge` (carte et juge à moins de 1e-4).
+Sur la carte, nouvelle passe `shaders/sap.wgsl`.
+
+Corrigé au passage sur la carte : les pas s'empilaient dans la file du GPU sans limite, et
+l'attente de la lecture devait couvrir tout l'arriéré ; avec des pas plus lourds, elle dépassait
+la patience de 120 s (trois graines sur quatre en échec). Le moteur attend désormais le lot
+précédent avant d'en confier un nouveau : jamais plus de deux lots en vol.
+
+Essais, même critère que le lot précédent (pas 24000, quatre graines, vaisseaux `vein_rate=0.01
+vein_half=0.3 vein_pumps=2 sugar_flow=0.1`) :
+
+| Essai | Tige | Racine | Rapport | Bout vivant (part jeune) | Sucre lu au bout de la racine | Sommet, tige |
+|---|---|---|---|---|---|---|
+| vaisseaux seuls (lot précédent) | 121 à 123 | 44 à 54 | 0,37 à 0,44 | 0,32 à 0,38 | 0,00 | 0,79 à 0,81, 0,02 à 0,04 |
+| 1 : `sap_rounds=8` | 120 à 124 | 53 à 56 | 0,43 à 0,45 | 0,36 à 0,51 | 0,03 | 0,80 à 0,81, 0,02 à 0,03 |
+| 2 : `sap_rounds=24` | 119 à 126 | 51 à 59 | 0,40 à 0,48 | 0,43 à 0,50 | 0,03 | 0,80 à 0,81, 0,01 à 0,03 |
+
+Le sucre arrive : le bout de la racine le lit à 0,03 comme la tige à 0,04, au lieu de rien. Le
+critère (0,5) n'est pas atteint, mais tripler les tours ne change presque plus rien : le
+transport n'est plus ce qui limite. Ce que montrent les deux essais, c'est une plante entière
+pauvre en sucre (0,03 à 0,04 lu partout, sauf au sommet), donc une racine qui pousse au rythme
+de ce que la plante fabrique. Troisième essai non utilisé. Adoption dans la plantule de banc
+présentée à Mickaël.

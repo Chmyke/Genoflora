@@ -66,6 +66,12 @@ pub struct GpuSim {
     cur: usize,
     pending: Option<wgpu::CommandEncoder>,
     queued: u32,
+    /// The batch of steps handed to the GPU last and not yet waited for: before handing over the
+    /// next one, the engine waits for it, so the GPU never holds more than two batches and no
+    /// wait has to cover an unbounded backlog.
+    in_flight: Option<wgpu::SubmissionIndex>,
+    /// A wait that failed while stepping (`step` cannot return it), given at the next flush.
+    stalled: Option<EngineError>,
     p_count: ComputePipeline,
     p_scatter: ComputePipeline,
     p_sort: ComputePipeline,
@@ -73,6 +79,10 @@ pub struct GpuSim {
     p_flag: ComputePipeline,
     p_apply: ComputePipeline,
     p_finalize: ComputePipeline,
+    p_sap_round: ComputePipeline,
+    p_sap_apply: ComputePipeline,
+    /// Rounds of the sap along the vessels within one step (`geno_sim::vessels::rounds`).
+    sap_rounds: usize,
     p_scan: [ComputePipeline; 5],
     g_count: [wgpu::BindGroup; 2],
     g_scatter: [wgpu::BindGroup; 2],
@@ -81,6 +91,8 @@ pub struct GpuSim {
     g_flag: [wgpu::BindGroup; 2],
     g_apply: [wgpu::BindGroup; 2],
     g_finalize: wgpu::BindGroup,
+    g_sap_round: [wgpu::BindGroup; 2],
+    g_sap_apply: [wgpu::BindGroup; 2],
     scan_grid: Scan,
     scan_div: Scan,
 }
@@ -344,6 +356,7 @@ impl GpuSim {
             "divide",
             format!("{COMMON}{}", include_str!("../shaders/divide.wgsl")),
         );
+        let m_sap = module("sap", format!("{COMMON}{}", include_str!("../shaders/sap.wgsl")));
         let m_scan = module("scan", include_str!("../shaders/scan.wgsl").to_string());
         let pipeline = |module: &wgpu::ShaderModule, entry: &str| {
             device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
@@ -378,6 +391,9 @@ impl GpuSim {
         let p_flag = pipeline(&m_div, "flag");
         let p_apply = pipeline(&m_div, "apply");
         let p_finalize = pipeline(&m_div, "finalize");
+        let p_sap_round = pipeline(&m_sap, "sap_round");
+        let p_sap_apply = pipeline(&m_sap, "sap_apply");
+        let moved = buffer("sap moved", capacity * 4, U::STORAGE);
         let p_scan = ["reduce1", "reduce2", "scan_top", "down1", "down0"].map(|e| pipeline(&m_scan, e));
 
         let scan = |a: &Buffer, out: &Buffer, n0: usize| {
@@ -492,6 +508,25 @@ impl GpuSim {
             &[(0, &params), (1, &state), (4, &flags), (5, &rank), (6, &indirect)],
         );
 
+        let g_sap_round = both(&|c| {
+            group(
+                &p_sap_round,
+                &[
+                    (0, &params),
+                    (1, &state),
+                    (2, &pos[c]),
+                    (4, &spos),
+                    (5, &shid),
+                    (6, &offsets),
+                    (9, &shape[c]),
+                    (10, &sshape),
+                    (14, &youth[c]),
+                    (16, &moved),
+                ],
+            )
+        });
+        let g_sap_apply = both(&|c| group(&p_sap_apply, &[(1, &state), (15, &youth[c]), (16, &moved)]));
+
         queue.write_buffer(&params, 0, &params_bytes(p, &grid, capacity));
         let mut sim = Self {
             device,
@@ -515,6 +550,8 @@ impl GpuSim {
             cur: 0,
             pending: None,
             queued: 0,
+            in_flight: None,
+            stalled: None,
             p_count,
             p_scatter,
             p_sort,
@@ -522,6 +559,9 @@ impl GpuSim {
             p_flag,
             p_apply,
             p_finalize,
+            p_sap_round,
+            p_sap_apply,
+            sap_rounds: geno_sim::vessels::rounds(p),
             p_scan,
             g_count,
             g_scatter,
@@ -530,6 +570,8 @@ impl GpuSim {
             g_flag,
             g_apply,
             g_finalize,
+            g_sap_round,
+            g_sap_apply,
             scan_grid,
             scan_div,
         };
@@ -594,15 +636,25 @@ impl GpuSim {
             .map(|encoder| self.queue.submit([encoder.finish()]))
     }
 
+    /// Waits until the GPU has finished the given submission and all before it.
+    fn wait(&self, index: wgpu::SubmissionIndex) -> Result<(), EngineError> {
+        self.device
+            .poll(wgpu::PollType::Wait {
+                submission_index: Some(index),
+                timeout: Some(GPU_PATIENCE),
+            })
+            .map(|_| ())
+            .map_err(|e| fail("GPU wait failed", e))
+    }
+
     /// Submits the queued work and waits until the GPU has finished it.
     pub fn flush(&mut self) -> Result<(), EngineError> {
+        if let Some(e) = self.stalled.take() {
+            return Err(e);
+        }
+        self.in_flight = None;
         if let Some(index) = self.submit() {
-            self.device
-                .poll(wgpu::PollType::Wait {
-                    submission_index: Some(index),
-                    timeout: Some(GPU_PATIENCE),
-                })
-                .map_err(|e| fail("GPU wait failed", e))?;
+            self.wait(index)?;
         }
         Ok(())
     }
@@ -722,7 +774,8 @@ impl GpuSim {
 }
 
 impl Engine for GpuSim {
-    /// Queues one simulation step: grid rebuild (count, prefix sum, scatter, sort), then gather.
+    /// Queues one simulation step: grid rebuild (count, prefix sum, scatter, sort), the rounds of
+    /// the sap, then gather.
     fn step(&mut self) {
         let c = self.cur;
         let mut pass = self.pass();
@@ -738,6 +791,15 @@ impl Engine for GpuSim {
         // Two dimensions (rows of 2^23 grid cells) to stay under 65535 groups per dimension.
         let groups = self.grid_cells.div_ceil(256) as u32;
         pass.dispatch_workgroups(groups.min(32768), groups.div_ceil(32768), 1);
+        // The sap first moves along the vessels, round after round (mirrors the judge).
+        for _ in 0..self.sap_rounds {
+            pass.set_pipeline(&self.p_sap_round);
+            pass.set_bind_group(0, &self.g_sap_round[c], &[]);
+            pass.dispatch_workgroups_indirect(&self.indirect, 0);
+            pass.set_pipeline(&self.p_sap_apply);
+            pass.set_bind_group(0, &self.g_sap_apply[c], &[]);
+            pass.dispatch_workgroups_indirect(&self.indirect, 0);
+        }
         pass.set_pipeline(&self.p_step);
         pass.set_bind_group(0, &self.g_step[c], &[]);
         pass.dispatch_workgroups_indirect(&self.indirect, 0);
@@ -745,7 +807,14 @@ impl Engine for GpuSim {
         self.cur = 1 - c;
         self.queued += 1;
         if self.queued >= SUBMIT_EVERY {
-            self.submit();
+            let before = self.in_flight.take();
+            self.in_flight = self.submit();
+            if let Some(index) = before
+                && self.stalled.is_none()
+                && let Err(e) = self.wait(index)
+            {
+                self.stalled = Some(e);
+            }
         }
     }
 

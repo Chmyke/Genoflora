@@ -91,6 +91,9 @@ pub struct Params {
     /// sugar passing between them has settled, minus one (`vessels::loads`): phloem loading.
     /// PROTOTYPE (2026-12-11), judge and card, off by default.
     pub vein_loads: f32,
+    /// How many more rounds, within one step, the sap moves along the vessels
+    /// (`vessels::rounds`), a whole number. PROTOTYPE (2026-12-11), judge and card, off by default.
+    pub sap_rounds: f32,
     /// How far the heavy grains settled on the lower side of a cell pull its pumps down (0: the
     /// cell does not sense gravity).
     pub gravisense: f32,
@@ -389,6 +392,7 @@ impl Params {
             "sugar_spread" => &mut self.sugar_spread,
             "sugar_flow" => &mut self.sugar_flow,
             "vein_loads" => &mut self.vein_loads,
+            "sap_rounds" => &mut self.sap_rounds,
             "flux_half" => &mut self.flux_half,
             "pin_leaves" => &mut self.pin_leaves,
             "gravisense" => &mut self.gravisense,
@@ -502,6 +506,7 @@ impl Default for Params {
             sugar_spread: 0.0,
             sugar_flow: 0.0,
             vein_loads: 0.0,
+            sap_rounds: 0.0,
             flux_half: 0.01,
             pin_leaves: 0.0,
             gravisense: 0.3,

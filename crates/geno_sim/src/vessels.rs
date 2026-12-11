@@ -66,7 +66,27 @@ pub fn loads(p: &Params, vein: f32) -> f32 {
 /// one step: through any wall, and fast where both belong to a vessel.
 #[inline]
 pub fn sugar_passes(p: &Params, a: f32, b: f32) -> f32 {
-    p.sugar_spread + p.sugar_flow * a.min(b)
+    p.sugar_spread + sap_passes(p, a, b)
+}
+
+/// The part of `sugar_passes` that flows inside a vessel, between two of its cells.
+#[inline]
+pub fn sap_passes(p: &Params, a: f32, b: f32) -> f32 {
+    p.sugar_flow * a.min(b)
+}
+
+/// How many more times, within one step, the sap moves along the vessels (`rules::sap_moves`,
+/// run by the engine before the step). In the real plant the sap of a sieve tube flows as a
+/// whole, pushed by pressure, about a metre an hour (Knoblauch et al. 2016), crossing thousands
+/// of cells in the time a cell grows a little; in the model a cell only trades with its
+/// neighbours, and the share traded must stay small for the trade to settle, so sugar moved no
+/// further than one cell a step (measured 2026-12-11: the root tip of the bench seedling held
+/// none). Rounds restricted to the vessels let the sap outrun growth while each round stays a
+/// local, settled trade; walls and growth still act once a step.
+/// PROTOTYPE (2026-12-11), off in the default genome.
+#[inline]
+pub fn rounds(p: &Params) -> usize {
+    p.sap_rounds.max(0.0) as usize
 }
 
 #[cfg(test)]
@@ -113,6 +133,8 @@ mod tests {
         assert_eq!(pumps(&p, 1.0), 1.0);
         assert_eq!(takes(&p, 1.0), 1.0);
         assert_eq!(loads(&p, 1.0), 1.0);
+        assert_eq!(rounds(&p), 0);
+        assert_eq!(sap_passes(&p, 1.0, 1.0), 0.0);
         assert_eq!(sugar_passes(&p, 1.0, 1.0), 0.0);
     }
 }

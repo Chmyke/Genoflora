@@ -375,7 +375,7 @@ fn cells_live_on_the_seed_reserve_like_on_the_judge() -> Result<(), EngineError>
 // its edge; a meristem identity apart from youth, or a commitment read on youth itself; pumps that
 // follow the auxin leaving the cell; vessels (since 2026-12-11). Over a tissue whose sugar, youth,
 // identity and vessels spread from none to full, the card stays with the judge cell by cell, on
-// both ways of reading commitment, with and without the vessels at work.
+// both ways of reading commitment, with and without the vessels at work, and with the sap in rounds.
 #[test]
 fn the_bench_seedling_lives_like_on_the_judge() -> Result<(), EngineError> {
     on_each_adapter(|adapter| {
@@ -410,7 +410,12 @@ fn the_bench_seedling_lives_like_on_the_judge() -> Result<(), EngineError> {
             vein_loads: 3.0,
             ..bench
         };
-        for p in [bench, committed, veined] {
+        // And with the sap moving along them in rounds within each step.
+        let rounds = Params {
+            sap_rounds: 3.0,
+            ..veined
+        };
+        for p in [bench, committed, veined, rounds] {
             let mut start = lattice(500, 4096, &p);
             for i in 0..start.count {
                 start.sap[i][geno_sim::cells::SUGAR] = 0.01 * (i % 300) as f32;

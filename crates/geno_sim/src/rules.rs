@@ -123,6 +123,36 @@ fn meet_faces(me: &Cell, other: &Cell, g: &mut Gathered) {
 
 /// Contribution of neighbour `other` to cell `me` (gather form: each cell only writes itself).
 #[inline]
+/// Sugar `me` gains from `other` in one round of the sap (`vessels::rounds`): only what flows
+/// between two cells of a vessel (`vessels::sap_passes`), between cells that touch as `interact`
+/// says, levelling concentrations as there (`vessels::loads` included).
+pub fn sap_moves(me: &Cell, other: &Cell, p: &Params) -> f32 {
+    let passes = vessels::sap_passes(p, me.sap[VEIN], other.sap[VEIN]);
+    if passes <= 0.0 {
+        return 0.0;
+    }
+    let (pi, pj) = (&me.pr, &other.pr);
+    let dv = [pi[0] - pj[0], pi[1] - pj[1], pi[2] - pj[2]];
+    let d2 = dot(&dv, &dv);
+    let far = p.reach * (bound(&me.shape) + bound(&other.shape));
+    if d2 >= far * far || d2 <= 1e-12 {
+        return 0.0;
+    }
+    let d = d2.sqrt();
+    let u = dv.map(|v| v / d);
+    let toward = u.map(|v| -v);
+    if d >= p.reach * (reach(&me.shape, &toward) + reach(&other.shape, &u)) {
+        return 0.0;
+    }
+    let (vi, vj) = (pi[3] * pi[3] * pi[3], pj[3] * pj[3] * pj[3]);
+    let level = 2.0 * vi * vj / (vi + vj);
+    let (si, sj) = (
+        me.sap[SUGAR] / vessels::loads(p, me.sap[VEIN]),
+        other.sap[SUGAR] / vessels::loads(p, other.sap[VEIN]),
+    );
+    passes * (sj / vj - si / vi) * level
+}
+
 pub fn interact(me: &Cell, other: &Cell, p: &Params, g: &mut Gathered) {
     let (pi, pj) = (&me.pr, &other.pr);
     let dv = [pi[0] - pj[0], pi[1] - pj[1], pi[2] - pj[2]];
@@ -1729,6 +1759,49 @@ mod tests {
         // The vessel settles four times richer: 1.6 against 0.4.
         assert!((a.sap[SUGAR] - 1.6).abs() < 1e-3, "{:?} {:?}", a.sap, b.sap);
         assert!((b.sap[SUGAR] - 0.4).abs() < 1e-3, "{:?} {:?}", a.sap, b.sap);
+    }
+
+    #[test]
+    fn rounds_of_sap_carry_sugar_down_a_vessel_further_than_a_cell_a_step() {
+        use crate::engine::Engine;
+        // A vessel of six cells in a row, sugar in the first; one step.
+        let after = |sap_rounds: f32| -> Vec<f32> {
+            let p = Params {
+                sugar_flow: 0.1,
+                sap_rounds,
+                ..bare()
+            };
+            let mut cells = Cells::seed(&p, 8, 0.0);
+            for k in 0..6 {
+                let mut c = cell([1.9 * k as f32, 0.0, 0.0], 1.0, [0.0, 0.0]);
+                c.sap[VEIN] = 1.0;
+                c.sap[SUGAR] = if k == 0 { 1.0 } else { 0.0 };
+                cells.set(k, c);
+            }
+            cells.count = 6;
+            let mut judge = crate::reference::Reference::new(&p, &cells);
+            judge.step();
+            match judge.snapshot() {
+                Ok(c) => c.sap[..6].iter().map(|s| s[SUGAR]).collect(),
+                Err(e) => panic!("{e:?}"),
+            }
+        };
+        // Without rounds, sugar moves one cell a step.
+        let plain = after(0.0);
+        assert!(plain[1] > 0.0 && plain[2] == 0.0, "{plain:?}");
+        // With three rounds, four trades: it reaches the fifth cell, and none is lost.
+        let fast = after(3.0);
+        assert!(fast[4] > 0.0 && fast[5] == 0.0, "{fast:?}");
+        assert!((fast.iter().sum::<f32>() - 1.0).abs() < 1e-5, "{fast:?}");
+        // A cell that is not a vessel takes no part in the rounds.
+        assert_eq!(
+            sap_moves(
+                &cell([0.0; 3], 1.0, [0.0; 2]),
+                &cell([1.9, 0.0, 0.0], 1.0, [0.0; 2]),
+                &bare()
+            ),
+            0.0
+        );
     }
 
     #[test]
