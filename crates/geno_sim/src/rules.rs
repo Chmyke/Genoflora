@@ -1,5 +1,6 @@
 //! The local rules of a cell. Every rule is written here first, then mirrored in the GPU shaders.
 
+use crate::canopy;
 use crate::cells::{Cell, Cells, SUGAR, VEIN};
 use crate::centre;
 use crate::cut::{self, bound, reach};
@@ -43,8 +44,10 @@ pub struct Gathered {
     pub around: [f32; 3],
     /// ...and how many neighbours there are.
     pub neighbours: f32,
-    /// How much the neighbours cover the cell from above: each adds how squarely it sits above.
-    pub cover: f32,
+    /// How much of each ray toward the sky runs inside the neighbours near the cell, and the
+    /// optical depth each meets further, in the rest of the plant (`canopy`): set by the engine.
+    pub crossed: [f32; canopy::DIRECTIONS],
+    pub far: [f32; canopy::DIRECTIONS],
     /// How hard the neighbours press on the cell: the sum of how deep each one overlaps it.
     pub squeeze: f32,
     /// What the neighbours do to the cell, direction by direction: each adds the move it gives
@@ -195,7 +198,6 @@ pub fn interact(me: &Cell, other: &Cell, p: &Params, g: &mut Gathered) {
     g.around[1] += u[1];
     g.around[2] += u[2];
     g.neighbours += 1.0;
-    g.cover += dot(&u, &p.gravity).max(0.0);
     g.squeeze += s.max(0.0);
     for ((sum, theirs), mine) in g.shared.iter_mut().zip(other.felt).zip(me.felt) {
         *sum += theirs - mine;
@@ -418,7 +420,7 @@ pub fn skin(g: &Gathered) -> f32 {
 pub fn finish(me: &Cell, g: &Gathered, p: &Params) -> Cell {
     let (pi, s, hi) = (&me.pr, &me.shape, &me.h);
     let volume = pi[3] * pi[3] * pi[3];
-    let lit = soil::shaded(p, soil::light(p, pi), g.cover);
+    let lit = soil::light(p, pi) * canopy::open(p, &g.crossed, &g.far);
     let [made, decayed, burnt] = turnover(me, lit, p);
     let auxin = hi[0] + p.diffusion * g.spread[0] + p.polar * g.pumped + made - decayed - burnt;
     // Cytokinin is made where light reaches the cell, as far as `ck_skin` says only by young skin,
@@ -2204,30 +2206,24 @@ mod tests {
     }
 
     #[test]
-    fn a_cell_under_another_gets_less_light() {
+    fn a_cell_in_the_shadow_of_the_plant_gets_less_light() {
         let p = Params {
             ck_light: 0.01,
-            shade: 1.0,
             diffusion: 0.0,
             ck_diffusion: 0.0,
             ..bare()
         };
-        let h = p.surface + 5.0;
-        let (top, under, beside) = (
-            cell([0.0, h + 2.0, 0.0], 1.0, [0.0; 2]),
-            cell([0.0, h, 0.0], 1.0, [0.0; 2]),
-            cell([2.0, h, 0.0], 1.0, [0.0; 2]),
-        );
-        let made = |me: &Cell, other: &Cell| {
-            let mut g = Gathered::default();
-            interact(me, other, &p, &mut g);
-            finish(me, &g, &p).h[1]
+        let me = cell([0.0, p.surface + 5.0, 0.0], 1.0, [0.0; 2]);
+        // Every ray of the sky meets the same optical depth: the light is divided by its e power.
+        let made = |depth: f32| {
+            let g = Gathered {
+                far: [depth; canopy::DIRECTIONS],
+                ..Gathered::default()
+            };
+            finish(&me, &g, &p).h[1]
         };
-        // The one on top is in full light, the one under it is dimmed by e, a neighbour at the
-        // same height casts no shadow.
-        assert!((made(&top, &under) - 0.01).abs() < 1e-6);
-        assert!((made(&under, &top) - 0.01 * (-1.0f32).exp()).abs() < 1e-6);
-        assert!((made(&under, &beside) - 0.01).abs() < 1e-6);
+        assert!((made(0.0) - 0.01).abs() < 1e-6);
+        assert!((made(1.0) - 0.01 * (-1.0f32).exp()).abs() < 1e-6);
     }
 
     #[test]

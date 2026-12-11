@@ -6,6 +6,7 @@
 
 mod grid;
 
+use geno_sim::canopy::{self, Lattice};
 use geno_sim::params::INV_CBRT2;
 use geno_sim::{Cells, Engine, EngineError, Params};
 pub use grid::Grid;
@@ -13,7 +14,7 @@ use wgpu::{Buffer, BufferUsages as U, ComputePipeline};
 
 const COMMON: &str = include_str!("../shaders/common.wgsl");
 /// Storage buffers bound by the busiest shader (`step`).
-const STORAGE_BUFFERS: u32 = 15;
+const STORAGE_BUFFERS: u32 = 16;
 /// Queued steps are handed to the GPU in batches of this size, so the command list stays short.
 const SUBMIT_EVERY: u32 = 16;
 /// Bytes of one cell shape (`geno_sim::shape::Shape`).
@@ -81,6 +82,9 @@ pub struct GpuSim {
     p_finalize: ComputePipeline,
     p_sap_round: ComputePipeline,
     p_sap_apply: ComputePipeline,
+    p_sky_reset: ComputePipeline,
+    p_sky_deposit: ComputePipeline,
+    p_sky_sweep: ComputePipeline,
     /// Rounds of the sap along the vessels within one step (`geno_sim::vessels::rounds`).
     sap_rounds: usize,
     p_scan: [ComputePipeline; 5],
@@ -93,12 +97,18 @@ pub struct GpuSim {
     g_finalize: wgpu::BindGroup,
     g_sap_round: [wgpu::BindGroup; 2],
     g_sap_apply: [wgpu::BindGroup; 2],
+    g_sky_reset: wgpu::BindGroup,
+    g_sky_deposit: [wgpu::BindGroup; 2],
+    /// One per sky direction, in the order of `canopy::direction`.
+    g_sky_sweep: [wgpu::BindGroup; canopy::DIRECTIONS],
+    /// Workgroups of one sweep: one thread per line of voxels.
+    sky_lines: u32,
     scan_grid: Scan,
     scan_div: Scan,
 }
 
-/// Size of the uniform block: 108 four-byte fields.
-const PARAMS_BYTES: usize = 432;
+/// Size of the uniform block: 160 four-byte fields.
+const PARAMS_BYTES: usize = 640;
 /// Numbers kept side by side for one cell: its youth, how far it is skin, the stress it feels,
 /// its meristem identity, how far it has switched on a new organ, two unused, then its sap
 /// (`Life` in `shaders/common.wgsl`).
@@ -135,7 +145,7 @@ fn judge_only(p: &Params) -> Option<&'static str> {
 }
 
 /// Uniform block of the shaders. Layout mirrors `Params` in `shaders/common.wgsl`.
-fn params_bytes(p: &Params, grid: &Grid, capacity: usize) -> Vec<u8> {
+fn params_bytes(p: &Params, grid: &Grid, sky: &Lattice, capacity: usize) -> Vec<u8> {
     let f = |v: f32| v.to_le_bytes();
     let u = |v: u32| v.to_le_bytes();
     [
@@ -238,8 +248,16 @@ fn params_bytes(p: &Params, grid: &Grid, capacity: usize) -> Vec<u8> {
         f(p.vein_young),
         f(p.vein_steep),
         f(p.made_cytoplasm),
-        f(0.0),
+        f(sky.inv_width),
+        u(sky.g1),
+        f(sky.units),
+        f(sky.far_depth),
     ]
+    .into_iter()
+    .chain(sky.frame.iter().flatten().map(|&v| f(v)))
+    .chain([f(sky.near), f(sky.near_depth), f(0.0), f(0.0)])
+    .chain(sky.rays.iter().flat_map(|r| [f(r[0]), f(r[1]), f(r[2]), f(0.0)]))
+    .collect::<Vec<_>>()
     .concat()
 }
 
@@ -339,6 +357,17 @@ impl GpuSim {
         let d0 = round_up(capacity, 256);
         let flags = buffer("flags", d0 * 4, U::STORAGE);
         let rank = buffer("rank", d0 * 4, U::STORAGE);
+        let sky = Lattice::new(capacity, p);
+        // Zeroed at creation; the last sweep of each step empties it again.
+        let density = buffer("sky density", sky.voxels() * 4, U::STORAGE);
+        let tissue = buffer("sky tissue", canopy::DIRECTIONS * sky.voxels() * 4, U::STORAGE);
+        let bounds = buffer("sky bounds", 6 * 4, U::STORAGE);
+        let directions: [Buffer; canopy::DIRECTIONS] = std::array::from_fn(|k| {
+            let (dx, dz) = canopy::direction(k);
+            let b = buffer("sky direction", 16, U::UNIFORM | U::COPY_DST);
+            queue.write_buffer(&b, 0, bytemuck::cast_slice(&[dx, dz, k as i32, 0]));
+            b
+        });
 
         let module = |label: &str, source: String| {
             device.create_shader_module(wgpu::ShaderModuleDescriptor {
@@ -359,6 +388,7 @@ impl GpuSim {
             format!("{COMMON}{}", include_str!("../shaders/divide.wgsl")),
         );
         let m_sap = module("sap", format!("{COMMON}{}", include_str!("../shaders/sap.wgsl")));
+        let m_sky = module("sky", format!("{COMMON}{}", include_str!("../shaders/sky.wgsl")));
         let m_scan = module("scan", include_str!("../shaders/scan.wgsl").to_string());
         let pipeline = |module: &wgpu::ShaderModule, entry: &str| {
             device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
@@ -396,6 +426,9 @@ impl GpuSim {
         let p_sap_round = pipeline(&m_sap, "sap_round");
         let p_sap_apply = pipeline(&m_sap, "sap_apply");
         let moved = buffer("sap moved", capacity * 4, U::STORAGE);
+        let p_sky_reset = pipeline(&m_sky, "sky_reset");
+        let p_sky_deposit = pipeline(&m_sky, "sky_deposit");
+        let p_sky_sweep = pipeline(&m_sky, "sky_sweep");
         let p_scan = ["reduce1", "reduce2", "scan_top", "down1", "down0"].map(|e| pipeline(&m_scan, e));
 
         let scan = |a: &Buffer, out: &Buffer, n0: usize| {
@@ -473,6 +506,7 @@ impl GpuSim {
                     (13, &pin[1 - c]),
                     (14, &youth[c]),
                     (15, &youth[1 - c]),
+                    (16, &tissue),
                 ],
             )
         });
@@ -529,7 +563,34 @@ impl GpuSim {
         });
         let g_sap_apply = both(&|c| group(&p_sap_apply, &[(1, &state), (15, &youth[c]), (16, &moved)]));
 
-        queue.write_buffer(&params, 0, &params_bytes(p, &grid, capacity));
+        let g_sky_deposit = both(&|c| {
+            group(
+                &p_sky_deposit,
+                &[
+                    (0, &params),
+                    (1, &state),
+                    (2, &pos[c]),
+                    (16, &density),
+                    (19, &bounds),
+                ],
+            )
+        });
+        let g_sky_reset = group(&p_sky_reset, &[(19, &bounds)]);
+        let g_sky_sweep = std::array::from_fn(|k| {
+            group(
+                &p_sky_sweep,
+                &[
+                    (0, &params),
+                    (16, &density),
+                    (17, &tissue),
+                    (18, &directions[k]),
+                    (19, &bounds),
+                ],
+            )
+        });
+        let span = 2 * sky.g1 - 1;
+        let sky_lines = (span * span).div_ceil(64);
+        queue.write_buffer(&params, 0, &params_bytes(p, &grid, &sky, capacity));
         let mut sim = Self {
             device,
             queue,
@@ -563,6 +624,9 @@ impl GpuSim {
             p_finalize,
             p_sap_round,
             p_sap_apply,
+            p_sky_reset,
+            p_sky_deposit,
+            p_sky_sweep,
             sap_rounds: geno_sim::vessels::rounds(p),
             p_scan,
             g_count,
@@ -574,6 +638,10 @@ impl GpuSim {
             g_finalize,
             g_sap_round,
             g_sap_apply,
+            g_sky_reset,
+            g_sky_deposit,
+            g_sky_sweep,
+            sky_lines,
             scan_grid,
             scan_div,
         };
@@ -777,7 +845,7 @@ impl GpuSim {
 
 impl Engine for GpuSim {
     /// Queues one simulation step: grid rebuild (count, prefix sum, scatter, sort), the rounds of
-    /// the sap, then gather.
+    /// the sap, the shadow of the plant, then gather.
     fn step(&mut self) {
         let c = self.cur;
         let mut pass = self.pass();
@@ -801,6 +869,18 @@ impl Engine for GpuSim {
             pass.set_pipeline(&self.p_sap_apply);
             pass.set_bind_group(0, &self.g_sap_apply[c], &[]);
             pass.dispatch_workgroups_indirect(&self.indirect, 0);
+        }
+        // The shadow the plant casts on itself, where its cells are now (mirrors the judge).
+        pass.set_pipeline(&self.p_sky_reset);
+        pass.set_bind_group(0, &self.g_sky_reset, &[]);
+        pass.dispatch_workgroups(1, 1, 1);
+        pass.set_pipeline(&self.p_sky_deposit);
+        pass.set_bind_group(0, &self.g_sky_deposit[c], &[]);
+        pass.dispatch_workgroups_indirect(&self.indirect, 0);
+        pass.set_pipeline(&self.p_sky_sweep);
+        for group in &self.g_sky_sweep {
+            pass.set_bind_group(0, group, &[]);
+            pass.dispatch_workgroups(self.sky_lines, 1, 1);
         }
         pass.set_pipeline(&self.p_step);
         pass.set_bind_group(0, &self.g_step[c], &[]);

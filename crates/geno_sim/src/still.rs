@@ -10,6 +10,7 @@
 //! makes too slow for a bench of thousands of steps. Held still, the cells neither move nor grow
 //! nor divide, so who can touch whom is known from the start.
 
+use crate::canopy::{self, Near, Sky};
 use crate::cells::Cells;
 use crate::cut::bound;
 use crate::engine::{Engine, EngineError};
@@ -40,7 +41,9 @@ impl Still {
             for j in (0..n).filter(|&j| j != i) {
                 let b = cells.pr[j];
                 let d2: f32 = (0..3).map(|k| (a[k] - b[k]) * (a[k] - b[k])).sum();
-                let far = MARGIN * p.reach * (bound(si) + bound(&cells.shape[j]));
+                // Within reach, or near enough to stand in the way of the light (`canopy::Near`).
+                let far = (MARGIN * p.reach * (bound(si) + bound(&cells.shape[j])))
+                    .max(canopy::near(p) + bound(&cells.shape[j]));
                 if d2 < far * far {
                     near.push(j);
                 }
@@ -71,12 +74,17 @@ impl Still {
 impl Engine for Still {
     fn step(&mut self) {
         let n = self.cur.count;
+        let sky = Sky::new(&self.cur, &self.p);
         for i in 0..n {
             let me = self.cur.get(i);
             let mut g = Gathered::default();
+            let mut near = Near::new(sky.lattice(), &me.pr);
             for &j in &self.near[self.starts[i]..self.starts[i + 1]] {
-                interact(&me, &self.cur.get(j), &self.p, &mut g);
+                let other = self.cur.get(j);
+                interact(&me, &other, &self.p, &mut g);
+                near.add(sky.lattice(), &me, &other);
             }
+            (g.crossed, g.far) = (near.crossed, sky.far(&near));
             self.next.set(i, finish(&me, &g, &self.p));
         }
         self.next.count = n;

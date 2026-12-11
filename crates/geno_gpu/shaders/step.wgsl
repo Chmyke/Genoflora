@@ -18,6 +18,104 @@
 // Youth, skin and stress felt (see Life). Read by cell id, like the pumps.
 @group(0) @binding(14) var<storage, read> life: array<Life>;
 @group(0) @binding(15) var<storage, read_write> life_out: array<Life>;
+// The far tissue of the plant, direction by direction then voxel by voxel (sky.wgsl).
+@group(0) @binding(16) var<storage, read> sky_tissue: array<u32>;
+
+// What the cell measures near it (mirrors canopy::Near): how much of each ray runs inside its
+// near neighbours, and the tissue they leave in the far count it reads, direction by direction
+// then read voxel by read voxel.
+var<private> crossed: array<f32, 9>;
+var<private> hidden: array<f32, 72>;
+var<private> reads: array<Corner, 8>;
+
+// Length of the ray from `at` along the unit `ray` that lies inside the cell at `q`, ahead of
+// `at` (mirrors canopy::chord).
+fn chord(at: vec3<f32>, q: vec4<f32>, s: Shape, ray: vec3<f32>) -> f32 {
+    let wall = P.reach;
+    let rel = at - q.xyz;
+    let o = rel - s.d.xyz;
+    let nu = times_n(s, ray);
+    let a = dot(ray, nu);
+    let b = dot(o, nu);
+    let cc = dot(o, times_n(s, o)) - wall * wall;
+    let disc = b * b - a * cc;
+    if (disc <= 0.0) { return 0.0; }
+    let root = sqrt(disc);
+    var t1 = (-b - root) / a;
+    var t2 = (-b + root) / a;
+    for (var k = 0u; k < 2u; k++) {
+        let f = face_n(s, k);
+        if (f.w < FREE_FACE) {
+            let along = dot(ray, f.xyz);
+            let room = f.w - dot(rel, f.xyz);
+            if (along > 0.0) {
+                t2 = min(t2, room / along);
+            } else if (along < 0.0) {
+                t1 = max(t1, room / along);
+            } else if (room < 0.0) {
+                return 0.0;
+            }
+        }
+    }
+    return max(t2 - max(t1, 0.0), 0.0);
+}
+
+// The direction along which voxel u lies on the line up from voxel v, at least two steps above
+// it, or -1 (mirrors canopy::on_line).
+fn on_line(v: vec3<i32>, u: vec3<i32>) -> i32 {
+    let rise = u.y - v.y;
+    if (rise < 2) { return -1; }
+    let sx = u.x - v.x;
+    let sz = u.z - v.z;
+    if (sx % rise != 0 || sz % rise != 0 || abs(sx / rise) > 1 || abs(sz / rise) > 1) { return -1; }
+    return (sz / rise + 1) * 3 + sx / rise + 1;
+}
+
+// Measures the cell at q as far as it lies near the cell at `at` (mirrors Near::add).
+fn measure_near(at: vec3<f32>, q: vec4<f32>, s: Shape) {
+    let v = q.xyz - at;
+    let d2 = v.x * v.x + v.y * v.y + v.z * v.z;
+    let fade = q.w;
+    let far = P.sky_near + fade;
+    if (d2 >= far * far) { return; }
+    let share = min((far - sqrt(d2)) / fade, 1.0);
+    let span = P.reach * bound(s);
+    for (var k = 0u; k < 9u; k++) {
+        let ray = P.sky_rays[k].xyz;
+        let along = v.x * ray.x + v.y * ray.y + v.z * ray.z;
+        if (along > -span && d2 - along * along < span * span) {
+            crossed[k] += share * chord(at, q, s, ray);
+        }
+    }
+    let c = sky_coords(q.xyz);
+    if (sky_corner(c, 7u).v.y < reads[0].v.y + 2) { return; }
+    for (var n = 0u; n < 8u; n++) {
+        let u = sky_corner(c, n);
+        let units = share * f32(sky_deposit_units(q.w, u.w));
+        for (var r = 0u; r < 8u; r++) {
+            let k = on_line(reads[r].v, u.v);
+            if (k >= 0) { hidden[u32(k) * 8u + r] += units; }
+        }
+    }
+}
+
+// The share of the light of an open sky that reaches the cell (mirrors canopy::Sky::open).
+fn open_sky() -> f32 {
+    let voxels = P.sky_g1 * P.sky_g1 * P.sky_g1;
+    var sum = 0.0;
+    for (var k = 0u; k < 9u; k++) {
+        let dx = i32(k % 3u) - 1;
+        let dz = i32(k / 3u) - 1;
+        var seen = 0.0;
+        for (var r = 0u; r < 8u; r++) {
+            let beyond = f32(sky_tissue[k * voxels + sky_index(reads[r].v)]);
+            seen += reads[r].w * (beyond - hidden[k * 8u + r]);
+        }
+        let far = P.sky_far_depth * step_length(abs(dx) + abs(dz)) * seen;
+        sum += exp(-(P.sky_near_depth * crossed[k] + far));
+    }
+    return sum / 9.0;
+}
 
 // The gap from face fk of cell (pi) to the face of neighbour (sq at q) that answers it, nearest
 // first; y is 1 when one does (mirrors rules::meet_faces).
@@ -61,7 +159,6 @@ fn step(@builtin(global_invocation_id) g: vec3<u32>) {
     var richness = 0.0;
     var around = vec3<f32>(0.0);
     var neighbours = 0.0;
-    var cover = 0.0;
     var squeeze = 0.0;
     // What the neighbours do to the cell, direction by direction (mirrors Gathered::press):
     // xx, yy, zz then xy, xz, yz.
@@ -83,6 +180,8 @@ fn step(@builtin(global_invocation_id) g: vec3<u32>) {
     var gap1 = 0.0;
     var met1 = 0.0;
     let cut_i = is_cut(si);
+    let ci = sky_coords(pi.xyz);
+    for (var r = 0u; r < 8u; r++) { reads[r] = sky_corner(ci, r); }
     for (var z = max(c.z - 1, 0); z <= min(c.z + 1, top); z++) {
         for (var y = max(c.y - 1, 0); y <= min(c.y + 1, top); y++) {
             for (var x = max(c.x - 1, 0); x <= min(c.x + 1, top); x++) {
@@ -95,6 +194,7 @@ fn step(@builtin(global_invocation_id) g: vec3<u32>) {
                     let sq = sshape[k];
                     let dv = pi.xyz - q.xyz;
                     let d2 = dot(dv, dv);
+                    measure_near(pi.xyz, q, sq);
                     let far = P.reach * (bound(si) + bound(sq));
                     if (d2 >= far * far || d2 <= 1e-12) { continue; }
                     let d = sqrt(d2);
@@ -124,7 +224,6 @@ fn step(@builtin(global_invocation_id) g: vec3<u32>) {
                     let theirs = life[t.id];
                     around += u;
                     neighbours += 1.0;
-                    cover += max(dot(u, vec3<f32>(P.gx, P.gy, P.gz)), 0.0);
                     squeeze += max(s, 0.0);
                     shared_d += vec3<f32>(theirs.a.z, theirs.a.w, theirs.b.x) - felt_d;
                     shared_o += theirs.b.yzw - felt_o;
@@ -173,7 +272,7 @@ fn step(@builtin(global_invocation_id) g: vec3<u32>) {
             }
         }
     }
-    let lit = light(pi.xyz) * exp(-P.shade * cover);
+    let lit = light(pi.xyz) * open_sky();
     // By its cytoplasm, no more than a cell of dividing size holds as far as made_cytoplasm says
     // (mirrors rules::cytoplasm).
     let cytoplasm = vi - P.made_cytoplasm * max(vi - P.r_div * P.r_div * P.r_div, 0.0);

@@ -112,10 +112,13 @@ pub fn pulls_on(c: &Cells, p: &Params, i: usize) -> [f32; 4] {
     [len(parts[0]), len(parts[1]), len(parts[2]), len(sum)]
 }
 
-/// Light each cell receives: what the soil lets through, dimmed by the cells lying above it.
+/// Light each cell receives: what the soil lets through, of what the plant leaves of the sky.
 pub fn light_on(c: &Cells, p: &Params) -> Vec<f32> {
-    (0..c.count)
-        .map(|i| crate::soil::shaded(p, crate::soil::light(p, &c.pr[i]), gathered(c, p, i).cover))
+    let open = crate::canopy::open_sky(c, p);
+    c.alive()
+        .iter()
+        .zip(open)
+        .map(|(q, sky)| crate::soil::light(p, q) * sky)
         .collect()
 }
 
@@ -809,12 +812,12 @@ pub fn budget(c: &Cells, p: &Params, tip: [f32; 3], thick: f32, bands: usize) ->
         ((height / thick).max(0.0) as usize).min(bands)
     };
     let place: Vec<usize> = c.alive().iter().map(band_of).collect();
+    let open = crate::canopy::open_sky(c, p);
     // One more band than asked, for the cells above: it is dropped at the end.
     let mut out = vec![Band::default(); bands + 1];
     for i in (0..c.count).filter(|&i| place[i] < bands) {
         let me = c.get(i);
         let volume = me.pr[3] * me.pr[3] * me.pr[3];
-        let mut all = crate::rules::Gathered::default();
         for j in (0..c.count).filter(|&j| j != i) {
             let other = c.get(j);
             let mut g = crate::rules::Gathered::default();
@@ -822,7 +825,6 @@ pub fn budget(c: &Cells, p: &Params, tip: [f32; 3], thick: f32, bands: usize) ->
             if g.neighbours == 0.0 {
                 continue;
             }
-            all.cover += g.cover;
             // Each pair is read once, from its lower cell: what that cell sends up and receives.
             if place[j] <= place[i] {
                 continue;
@@ -835,7 +837,7 @@ pub fn budget(c: &Cells, p: &Params, tip: [f32; 3], thick: f32, bands: usize) ->
                 band.diffused_up -= p.diffusion * g.spread[0];
             }
         }
-        let lit = crate::soil::shaded(p, crate::soil::light(p, &me.pr), all.cover);
+        let lit = crate::soil::light(p, &me.pr) * open[i];
         let [made, decayed, burnt] = crate::rules::turnover(&me, lit, p);
         let band = &mut out[place[i]];
         band.cells += 1;
@@ -1361,14 +1363,21 @@ mod tests {
     #[test]
     fn light_on_a_tissue_is_full_on_top_and_dim_underneath() {
         let p = bare();
-        let mut cells = Cells::empty(2);
-        cells.count = 2;
+        // A slab of tissue two cells thick, and one cell under its middle: the slab is wide
+        // enough to stand in every direction of the sky the cell looks at.
+        let mut cells = Cells::empty(1024);
         let h = p.surface + 5.0;
-        cells.pr[0] = [0.0, h + 1.9, 0.0, 1.0];
-        cells.pr[1] = [0.0, h, 0.0, 1.0];
+        let mut n = 0;
+        for (x, y, z) in (-3..=3).flat_map(|x| (0..2).flat_map(move |y| (-3..=3).map(move |z| (x, y, z)))) {
+            cells.pr[n] = [x as f32 * 1.9, h + 4.0 + y as f32 * 1.9, z as f32 * 1.9, 1.0];
+            n += 1;
+        }
+        cells.pr[n] = [0.0, h, 0.0, 1.0];
+        cells.count = n + 1;
         let light = light_on(&cells, &p);
-        assert_eq!(light[0], 1.0);
-        assert!((light[1] - (-p.shade).exp()).abs() < 1e-6, "{light:?}");
+        let top = light[(0..n).find(|&i| cells.pr[i][1] > h + 5.0).unwrap_or(0)];
+        assert!(top > 0.95, "top {top}");
+        assert!(light[n] < 0.7 * top, "under {}, top {top}", light[n]);
     }
 
     /// A column of five cells going down from `h`, the n-th holding `n` of relay and a youth of

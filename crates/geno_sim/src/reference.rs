@@ -1,6 +1,7 @@
 //! The judge: single thread, every pair tested (O(N^2)), sums in index order. Slow and obvious.
 
 use crate::bonds::{Bonds, Glue};
+use crate::canopy::{Near, Sky};
 use crate::cells::Cells;
 use crate::cells::SUGAR;
 use crate::engine::{Engine, EngineError};
@@ -67,14 +68,19 @@ impl Engine for Reference {
                 sap[SUGAR] += m;
             }
         }
+        let sky = Sky::new(&self.cur, &self.p);
         for i in 0..n {
             let me = self.cur.get(i);
             let mut g = Gathered::default();
+            let mut near = Near::new(sky.lattice(), &me.pr);
             for j in 0..n {
                 if j != i {
-                    interact(&me, &self.cur.get(j), &self.p, &mut g);
+                    let other = self.cur.get(j);
+                    interact(&me, &other, &self.p, &mut g);
+                    near.add(sky.lattice(), &me, &other);
                 }
             }
+            (g.crossed, g.far) = (near.crossed, sky.far(&near));
             if let Some(bonds) = &self.glue {
                 for (sum, part) in g.disp.iter_mut().zip(bonds.pull(&self.cur, i)) {
                     *sum += part;

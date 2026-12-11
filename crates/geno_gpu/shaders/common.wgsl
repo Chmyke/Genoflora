@@ -24,7 +24,14 @@ struct Params {
     commit_half: f32, commit_steep: f32, identity_rate: f32, identity_self: f32,
     restraint_dual: f32, sugar_spread: f32, pin_leaves: f32, vein_rate: f32,
     vein_half: f32, vein_pumps: f32, sugar_flow: f32, vein_loads: f32,
-    vein_young: f32, vein_steep: f32, made_cytoplasm: f32, pad_v2: f32,
+    vein_young: f32, vein_steep: f32, made_cytoplasm: f32, sky_inv_width: f32,
+    // The sky (mirrors geno_sim::canopy::Lattice): its voxels, turned across, up, across, and
+    // the unit vectors toward it.
+    sky_g1: u32, sky_units: f32, sky_far_depth: f32, sky_ax: f32,
+    sky_ay: f32, sky_az: f32, sky_ux: f32, sky_uy: f32,
+    sky_uz: f32, sky_bx: f32, sky_by: f32, sky_bz: f32,
+    sky_near: f32, sky_near_depth: f32, pad_s0: f32, pad_s1: f32,
+    sky_rays: array<vec4<f32>, 9>,
 }
 struct State { count: u32, epoch: u32, pad0: u32, pad1: u32 }
 // h = hormone amounts (auxin, cytokinin, restraint signal, relay). 32 bytes with its padding.
@@ -379,4 +386,49 @@ fn round_off(s: Shape, k: u32, rate: f32) -> Shape {
         if (k == 0u) { out.f.w = 1.0e30; } else { out.g.w = 1.0e30; }
     }
     return out;
+}
+
+// ---- The sky (mirrors geno_sim::canopy).
+
+const FOUR_THIRDS_PI = 4.1887903;
+
+// Length of one lattice step along a sky direction, by how many sideways steps are not zero.
+fn step_length(sideways: i32) -> f32 {
+    return select(select(1.7320508, 1.4142135, sideways == 1), 1.0, sideways == 0);
+}
+
+// Where a point lies along each axis of the sky, in voxels, voxel centres on whole numbers
+// (mirrors Lattice::coords).
+fn sky_coords(at: vec3<f32>) -> vec3<f32> {
+    let mid = f32(P.sky_g1 / 2u);
+    let a = vec3<f32>(P.sky_ax, P.sky_ay, P.sky_az);
+    let u = vec3<f32>(P.sky_ux, P.sky_uy, P.sky_uz);
+    let b = vec3<f32>(P.sky_bx, P.sky_by, P.sky_bz);
+    return vec3<f32>(
+        (at.x * a.x + at.y * a.y + at.z * a.z) * P.sky_inv_width + mid - 0.5,
+        (at.x * u.x + at.y * u.y + at.z * u.z) * P.sky_inv_width + mid - 0.5,
+        (at.x * b.x + at.y * b.y + at.z * b.z) * P.sky_inv_width + mid - 0.5);
+}
+
+// One of the eight voxels around a point at `c` (k: bit a set for the upper voxel along axis a),
+// and how much of the point it takes (mirrors Lattice::corners).
+struct Corner { v: vec3<i32>, w: f32 }
+
+fn sky_corner(c: vec3<f32>, k: u32) -> Corner {
+    let top = i32(P.sky_g1) - 1;
+    let f = floor(c);
+    let frac = c - f;
+    let pick = vec3<u32>(k & 1u, (k >> 1u) & 1u, (k >> 2u) & 1u);
+    let v = clamp(vec3<i32>(f) + vec3<i32>(pick), vec3<i32>(0), vec3<i32>(top));
+    let w = select(vec3<f32>(1.0) - frac, frac, pick == vec3<u32>(1u));
+    return Corner(v, w.x * w.y * w.z);
+}
+
+fn sky_index(v: vec3<i32>) -> u32 {
+    return u32(v.x) + P.sky_g1 * (u32(v.y) + P.sky_g1 * u32(v.z));
+}
+
+// Density units a cell of radius r leaves in a voxel that takes w of it (mirrors canopy::deposit).
+fn sky_deposit_units(r: f32, w: f32) -> u32 {
+    return u32(floor(FOUR_THIRDS_PI * r * r * r * w * P.sky_units + 0.5));
 }

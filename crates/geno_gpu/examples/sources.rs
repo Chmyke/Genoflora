@@ -106,14 +106,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
     // Sugar: what the plant makes per step, what it holds, and where it is made.
     let sugar_made: Vec<f32> = (0..c.count)
-        .map(|i| {
-            geno_sim::sugar::made(
-                &p,
-                soil::shaded(&p, soil::light(&p, &c.pr[i]), 0.0),
-                c.youth[i],
-                c.pr[i][3].powi(3),
-            )
-        })
+        .map(|i| geno_sim::sugar::made(&p, soil::light(&p, &c.pr[i]), c.youth[i], c.pr[i][3].powi(3)))
         .collect();
     println!(
         "sugar: held {:.1}, made per step at most {:.3} (unshaded)",

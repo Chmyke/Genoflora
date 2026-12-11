@@ -16,3 +16,33 @@ physiques, comme dans la nature, où c'est la sélection qui a donné leur forme
 - Ordre retenu (A1) : d'abord l'ombre que la plante se fait à elle-même et le coût des
   cellules, puis la boucle d'évolution. Viendront ensuite la concurrence entre plantes voisines,
   la mécanique (poids contre rigidité), le sol, puis les accidents et les herbivores.
+
+## Ombre propre : un ciel diffus, proche exact et grille au loin (2026-12-11, pour avancer)
+
+La lumière vient d'un ciel couvert, échantillonné en neuf directions (le zénith et huit autour),
+et traverse le tissu (Beer-Lambert). Elle remplace l'ombre des seules voisines directes. Les
+cellules qui touchent la cellule éclairée sont traversées exactement (la corde du rayon dans
+chacune) ; au-delà, une grille de densité de tissu compte le reste. Écarté : un rayon vertical
+seul (les flancs d'une tige deviendraient noirs), les deux mécanismes côte à côte (deux physiques
+pour une même cause) et la grille seule (elle éclairait l'intérieur du tissu deux à cinq fois
+trop, son grain étant plus gros qu'une cellule).
+
+Décisions prises seul, à réviser au besoin :
+
+- Le voxel fait deux rayons de division ; la portée exacte va jusqu'à la diagonale d'un cube de
+  cellules en division (2·√3·r_div), le compte lointain commence deux voxels au-dessus, avec un
+  fondu d'un rayon entre les deux pour qu'aucune cellule ne compte deux fois.
+- La lumière est absorbée jusqu'à la paroi de la cellule (`reach` fois son ellipsoïde), là où
+  elle touche ses voisines : elle ne passe pas entre les cellules.
+- `shade` garde sa valeur (3) et change de sens : l'épaisseur d'une cellule en division de tissu
+  plein divise la lumière par e³, là où avant chaque voisine posée dessus la divisait par e³.
+- Une cellule ne s'ombre pas elle-même.
+- Le ciel suit la gravité : s'il penche, le ciel penche avec.
+
+Mesure (2026-12-11) : avec cette lumière, la plante par défaut pousse en dôme et remplit toute sa
+capacité au lieu de faire une tige. L'ancienne version fait le même dôme dès que son ombre passe
+de 3 à 1,5 : sa tige ne tenait que parce qu'une cellule ayant une voisine en biais au-dessus
+d'elle était presque dans le noir. Renforcer la nouvelle ombre (6, 12) n'y change rien : des
+flancs éclairés suffisent à faire proliférer toute la surface. La cause manquante est donc ce
+qui, dans le réel, empêche un flanc éclairé de proliférer. Travail sur la branche `ombre-propre`,
+non fusionné tant que ce n'est pas tranché.

@@ -20,7 +20,10 @@ impl Grid {
         // reaches r_div * max_half_length (it may overshoot by one step of growth, hence the
         // margin).
         let longest = p.r_div * p.max_half_length.max(1.0);
-        let cell = (2.5 * p.r_div).max(p.reach * 2.0 * longest * 1.05);
+        // It must also hold every cell near enough to shade another (`canopy::Near`).
+        let cell = (2.5 * p.r_div)
+            .max(p.reach * 2.0 * longest * 1.05)
+            .max((geno_sim::canopy::near(p) + longest) * 1.05);
         let radius = 1.6 * (capacity as f32).cbrt() * longest;
         let g1 = (2.0 * radius / cell).ceil() as u32 + 2;
         Self {

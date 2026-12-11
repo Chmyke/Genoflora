@@ -9,6 +9,7 @@
 
 pub mod bench;
 pub mod bonds;
+pub mod canopy;
 pub mod cells;
 pub mod centre;
 pub mod checks;
