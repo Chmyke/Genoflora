@@ -136,9 +136,11 @@ fn step(@builtin(global_invocation_id) g: vec3<u32>) {
                         gap.x = (t.h.x / vj / (1.0 + P.skin_takes * theirs.a.y) - hi.x / vi / (1.0 + P.skin_takes * ski)) * level;
                     }
                     spread += gap;
-                    // Sugar levels out through the walls (mirrors vessels::sugar_passes, without
-                    // the vessels, which stay on the judge).
-                    sugar_in += P.sugar_spread * (theirs.d.x / vj - mine.d.x / vi) * level;
+                    // Sugar levels out through the walls, fast between two cells of a vessel
+                    // (mirrors vessels::sugar_passes).
+                    sugar_in += (P.sugar_spread + P.sugar_flow * min(mine.d.y, theirs.d.y))
+                        * (theirs.d.x / (1.0 + P.vein_loads * theirs.d.y) / vj
+                            - mine.d.x / (1.0 + P.vein_loads * mine.d.y) / vi) * level;
                     let qj = pin[t.id].xyz;
                     // A cell cannot send more than it holds (mirrors rules::interact).
                     // Under the skin it carries pumps as far as it answers auxin (mirrors rules::carries).
@@ -154,8 +156,10 @@ fn step(@builtin(global_invocation_id) g: vec3<u32>) {
                         carry_i = ski + (1.0 - ski) * ai / (P.pin_half + ai);
                         carry_j = theirs.a.y + (1.0 - theirs.a.y) * aj / (P.pin_half + aj);
                     }
-                    let faced = max(-dot(qi, u), 0.0) * carry_i;
-                    let moved = t.h.x * max(dot(qj, u), 0.0) * carry_j / max(P.polar * sq.c.w, 1.0)
+                    // A cell of a vessel carries more pumps (mirrors vessels::pumps).
+                    let faced = max(-dot(qi, u), 0.0) * carry_i * (1.0 + P.vein_pumps * mine.d.y);
+                    let moved = t.h.x * (max(dot(qj, u), 0.0) * carry_j * (1.0 + P.vein_pumps * theirs.d.y))
+                        / max(P.polar * sq.c.w, 1.0)
                         - hi.x * faced / max(P.polar * si.c.w, 1.0);
                     facing += faced;
                     pumped += moved;
@@ -333,6 +337,9 @@ fn step(@builtin(global_invocation_id) g: vec3<u32>) {
     let now_o = felt_o + (P.stress_memory * (press_o - felt_o) + P.stress_spread * shared_o);
     // Sugar levels out with the neighbours, a lit cell makes it, growth spends it (mirrors finish
     // and sugar::made).
+    // The cell becomes a vessel where auxin flows through it (mirrors vessels::becomes).
+    let through = sqrt(dot(flux, flux)) / vi;
+    let vein = mine.d.y + P.vein_rate * (through / max(P.vein_half + through, 1.17549435e-38) - mine.d.y);
     var sugar = mine.d.x + (sugar_in + P.photo * lit * max(1.0 - (1.0 - P.plastid_young) * mine.a.x, 0.0) * vi);
     if (P.growth_cost > 0.0) { sugar = max(sugar - P.growth_cost * (r * r * r - vi), 0.0); }
     life_out[i] = Life(
@@ -342,5 +349,5 @@ fn step(@builtin(global_invocation_id) g: vec3<u32>) {
             now_d.x, now_d.y),
         vec4<f32>(now_d.z, now_o),
         vec4<f32>(meristem, bud, 0.0, 0.0),
-        vec4<f32>(sugar, mine.d.yzw));
+        vec4<f32>(sugar, vein, mine.d.zw));
 }

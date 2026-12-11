@@ -85,8 +85,8 @@ pub struct GpuSim {
     scan_div: Scan,
 }
 
-/// Size of the uniform block: 100 four-byte fields.
-const PARAMS_BYTES: usize = 400;
+/// Size of the uniform block: 104 four-byte fields.
+const PARAMS_BYTES: usize = 416;
 /// Numbers kept side by side for one cell: its youth, how far it is skin, the stress it feels,
 /// its meristem identity, how far it has switched on a new organ, two unused, then its sap
 /// (`Life` in `shaders/common.wgsl`).
@@ -115,10 +115,7 @@ fn judge_only(p: &Params) -> Option<&'static str> {
         ("ck_skin", p.ck_skin),
         ("starve_holds", p.starve_holds),
         ("restraint_inner", p.restraint_inner),
-        ("vein_rate", p.vein_rate),
-        ("vein_pumps", p.vein_pumps),
         ("vein_takes", p.vein_takes),
-        ("sugar_flow", p.sugar_flow),
     ]
     .into_iter()
     .find(|&(_, v)| v != 0.0)
@@ -221,6 +218,12 @@ fn params_bytes(p: &Params, grid: &Grid, capacity: usize) -> Vec<u8> {
         f(p.restraint_dual),
         f(p.sugar_spread),
         f(p.pin_leaves),
+        f(p.vein_rate),
+        f(p.vein_half),
+        f(p.vein_pumps),
+        f(p.sugar_flow),
+        f(p.vein_loads),
+        f(0.0),
         f(0.0),
     ]
     .concat()

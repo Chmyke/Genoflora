@@ -87,6 +87,10 @@ pub struct Params {
     /// The same, added between two cells of a vessel (pressure flow). PROTOTYPE (2026-12-09),
     /// judge only until adopted.
     pub sugar_flow: f32,
+    /// How many times more sugar a cell of a vessel holds than an ordinary neighbour once the
+    /// sugar passing between them has settled, minus one (`vessels::loads`): phloem loading.
+    /// PROTOTYPE (2026-12-11), judge and card, off by default.
+    pub vein_loads: f32,
     /// How far the heavy grains settled on the lower side of a cell pull its pumps down (0: the
     /// cell does not sense gravity).
     pub gravisense: f32,
@@ -384,6 +388,7 @@ impl Params {
             "vein_takes" => &mut self.vein_takes,
             "sugar_spread" => &mut self.sugar_spread,
             "sugar_flow" => &mut self.sugar_flow,
+            "vein_loads" => &mut self.vein_loads,
             "flux_half" => &mut self.flux_half,
             "pin_leaves" => &mut self.pin_leaves,
             "gravisense" => &mut self.gravisense,
@@ -496,6 +501,7 @@ impl Default for Params {
             vein_takes: 0.0,
             sugar_spread: 0.0,
             sugar_flow: 0.0,
+            vein_loads: 0.0,
             flux_half: 0.01,
             pin_leaves: 0.0,
             gravisense: 0.3,

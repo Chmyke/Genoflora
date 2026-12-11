@@ -22,7 +22,8 @@ struct Params {
     plate_speed: f32, face_relax: f32, photo: f32, plastid_young: f32,
     growth_cost: f32, tor_young: f32, tor_relay: f32, relay_young: f32,
     commit_half: f32, commit_steep: f32, identity_rate: f32, identity_self: f32,
-    restraint_dual: f32, sugar_spread: f32, pin_leaves: f32, pad_p0: f32,
+    restraint_dual: f32, sugar_spread: f32, pin_leaves: f32, vein_rate: f32,
+    vein_half: f32, vein_pumps: f32, sugar_flow: f32, vein_loads: f32,
 }
 struct State { count: u32, epoch: u32, pad0: u32, pad1: u32 }
 // h = hormone amounts (auxin, cytokinin, restraint signal, relay). 32 bytes with its padding.

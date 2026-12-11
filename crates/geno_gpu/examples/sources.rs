@@ -4,7 +4,8 @@
 //! (auxin it holds, relay, seed reserve, new organ), each as its mean over the slice, then the
 //! share of all the auxin the plant makes per step that the slice makes (`rules::turnover`), the
 //! share of its cells young enough to divide, and what calls the relay there (`rules::finish`):
-//! cytokinin as the cell reads it through the restraint, and sugar through TOR.
+//! cytokinin as the cell reads it through the restraint, and sugar through TOR; last, the share
+//! of its cells that are vessels (`bench::VESSEL`).
 //! Usage: cargo run --release -p geno_gpu --example sources -- <steps> [seed=1] [capacity=8192]
 //!        [judge=1] [any parameter of the genome, as name=value]
 //! `judge=1` grows the seedling on the judge instead of the card (slow: every pair at every
@@ -61,7 +62,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         "{} cells after {steps} steps; auxin made per step {total:.3}",
         c.count
     );
-    println!("height cells youth | auxin relay reserve organ | auxin made | young | cytokinin sugar");
+    println!(
+        "height cells youth | auxin relay reserve organ | auxin made | young | cytokinin sugar | vessels"
+    );
     let slice = SLICE * p.r_div;
     let mut top = hi;
     while top > lo {
@@ -83,7 +86,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             push * heard(&p, c.h[i][2] / volume(i))
         };
         println!(
-            "{:6.1} {:5} {:.2} | {:.2} {:.2} {:.2} {:.2} | {:.3} | {:.2} | {:.2} {:.2}",
+            "{:6.1} {:5} {:.2} | {:.2} {:.2} {:.2} {:.2} | {:.3} | {:.2} | {:.2} {:.2} | {:.2}",
             top - 0.5 * slice,
             inside.len(),
             mean(&|i| c.youth[i]),
@@ -95,6 +98,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             mean(&|i| f32::from(u8::from(c.youth[i] > YOUNG))),
             mean(&reading),
             mean(&|i| p.tor_relay * cr(i) / (p.reserve_half + cr(i))),
+            mean(&|i| f32::from(u8::from(
+                c.sap[i][geno_sim::cells::VEIN] >= geno_sim::bench::VESSEL
+            ))),
         );
         top -= slice;
     }

@@ -199,6 +199,10 @@ Le reste de ce fichier est le journal des mesures : n'y chercher qu'une section 
   `ck_production`, la tenue de la peau (`skin_hold`, `skin_reach`, `skin_firm`, `skin_yield` et
   l'état `Cell::slack`), `pin_plate`, `pin_heeds`. Avec les réglages par défaut, le juge reste au
   bit près (chacun valait zéro).
+- Racine courte (2026-12-11) : deux essais, aucun adopté ; les vaisseaux portés sur la carte
+  allongent la racine d'un tiers (rapport à la tige 0,37 à 0,44 pour 0,5 demandé), le chargement
+  du phloème (`vein_loads`) n'ajoute rien. Le sucre ne peut avancer que d'une cellule par pas :
+  choix d'architecture présenté à Mickaël.
 - Racine qui s'affaiblit (2026-12-11) : cause mesurée, `pin_leaves` (adopté le 2026-12-10 sur
   8000 pas) fait perdre son chemin à la racine sur deux graines sur quatre dès le pas 16000 ;
   sans lui, la racine vit au pas 24000 sur les quatre. Retiré de la plantule de banc (A1).
@@ -3440,3 +3444,54 @@ qui garde la racine vers le bas.
 
 Décision de Mickaël (A1) : `pin_leaves` sort de la plantule de banc, éteint dans le code. Le lot
 suivant n'est pas choisi ; la racine reste courte (30 à 40 pour une tige de 120).
+
+### Racine courte : le sucre ne descend pas assez vite, deux essais (2026-12-11)
+
+Décision de Mickaël (A1) : la racine reste courte (30 à 40 de profondeur pour une tige de 120 au
+pas 24000) ; mesurer d'abord sur la carte, trois essais au plus. Critère fixé avant les essais,
+pas 24000, quatre graines : profondeur de la racine d'au moins la moitié de la hauteur de la
+tige, bout vivant (part jeune d'au moins 0,3 dans la dernière tranche de la sonde `report`),
+sommet à 0,6 au moins, tige à 0,1 au plus.
+
+Mesure d'abord, par diagnostics (sonde `report`, pas 24000) :
+
+| Génome | Tige | Racine | Rapport |
+|---|---|---|---|
+| plantule de banc | 117 à 121 | 30 à 40 | 0,25 à 0,34 |
+| même, croissance gratuite (`growth_cost=0`) | 85 à 91 (carte pleine) | 36 à 43 | 0,41 à 0,50 |
+| même, sucre cinq fois plus mobile par les parois | 118 à 125 | 48 à 52 | 0,40 à 0,43 |
+| génome par défaut (sans sucre) | 49 à 115 | 47 à 53 | 0,43 à 0,97 |
+
+Le sucre freine la racine : elle en est la partie la plus pauvre (0,01 contre 0,05 à 0,06 dans la
+tige), avec un gradient jusqu'à zéro à son bout. Elle n'est nourrie qu'à travers les parois.
+
+Recopiés sur la carte pour ce lot, avec leur contrôle (`the_bench_seedling_lives_like_on_the_judge`,
+troisième génome) : les vaisseaux (`vein_rate`, `vein_half`, `vein_pumps`, `sugar_flow`). Corrigé
+au passage, sur le juge et la carte : à la division, les filles gardent l'identité de vaisseau au
+lieu de la couper en deux (c'est une identité, pas une quantité ; test
+`a_division_shares_the_seed_reserve_and_hands_down_the_vessel`). Règle neuve (`vein_loads`,
+`vessels::loads`, juge et carte, éteinte, test `a_vessel_loads_sugar_and_settles_richer_than_its_neighbour`) :
+une cellule de vaisseau charge le sucre et se tient plus riche que sa voisine (le transporteur
+SUC2 des cellules compagnes, Gottwald 2000, Srivastava 2008).
+
+| Essai | Tige | Racine | Rapport | Bout vivant | Sommet, tige |
+|---|---|---|---|---|---|
+| départ | 117 à 121 | 30 à 40 | 0,25 à 0,34 | 4 sur 4 | 0,80 à 0,81, 0,07 à 0,09 |
+| 1 : vaisseaux pendant la pousse (`vein_rate=0.01 vein_half=0.3 vein_pumps=2 sugar_flow=0.1`) | 121 à 123 | 44 à 54 | 0,37 à 0,44 | 4 sur 4 | 0,79 à 0,81, 0,02 à 0,04 |
+| 2 : 1, plus `vein_loads=3` | 119 à 120 | 45 à 50 | 0,37 à 0,42 | 4 sur 4 | 0,79 à 0,81, 0,04 à 0,08 |
+
+Essai 1 : la racine gagne un tiers, la tige s'affine (largeur 26 à 30 contre 37 à 41), la tige
+mûrit mieux ; le rapport reste sous la moitié. Les vaisseaux courent de la tige au bout de la
+racine (16 à 37 % des cellules par tranche, 98 à 100 % au bout), mais le sucre arrive au bout à
+zéro. Essai 2 : le chargement ne change rien de mesurable, le bout reste à zéro. Pas adopté. Le
+troisième essai n'a pas été utilisé : les deux désignent une cause qui n'est pas une règle de
+cellule.
+
+Cause désignée (raisonnement, chiffres du réel lus après coup) : le flux de Münch est un
+écoulement de masse, à environ un mètre par heure, des milliers de cellules à l'heure ; dans le
+modèle, une cellule n'échange qu'avec ses voisines à chaque pas, et la part échangée doit rester
+sous un sur le nombre de voisines pour que le calcul tienne. Le sucre ne peut donc pas avancer de
+plus d'une cellule par pas, et le tissu qui grandit le long du chemin le prend avant qu'il
+arrive. Le juge du lot « vaisseaux et sève » le montrait déjà : 2,2 à 3,1 fois plus tôt par les
+vaisseaux, jamais les cinq demandées. Ce qui manque est une façon de calculer le transport dans
+les vaisseaux plus vite que le pas des cellules : choix d'architecture présenté à Mickaël.

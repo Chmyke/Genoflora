@@ -190,7 +190,11 @@ pub fn interact(me: &Cell, other: &Cell, p: &Params, g: &mut Gathered) {
     for (sum, part) in g.spread.iter_mut().zip(gap) {
         *sum += part;
     }
-    let (si, sj) = (me.sap[SUGAR], other.sap[SUGAR]);
+    // A cell of a vessel loads sugar (`vessels::loads`): it settles that many times richer.
+    let (si, sj) = (
+        me.sap[SUGAR] / vessels::loads(p, me.sap[VEIN]),
+        other.sap[SUGAR] / vessels::loads(p, other.sap[VEIN]),
+    );
     g.sugar += vessels::sugar_passes(p, me.sap[VEIN], other.sap[VEIN]) * (sj / vj - si / vi) * level;
     // Active transport: each cell pumps auxin out on the side its pumps sit, in proportion to how
     // squarely the neighbour faces that side. `u` points from `other` to `me`. Both cells compute
@@ -679,7 +683,9 @@ pub fn divide(cells: &mut Cells, p: &Params, epoch: u32) -> usize {
         let skin = cells.skin[i];
         let felt = cells.felt[i];
         let bud = cells.bud[i];
-        let sap = cells.sap[i].map(|v| v * 0.5);
+        // What the cell holds is shared; what it is (a vessel) is not.
+        let mut sap = cells.sap[i].map(|v| v * 0.5);
+        sap[VEIN] = cells.sap[i][VEIN];
         let meristem = cells.meristem[i];
         for (k, side) in [(i, -1.0), (j, 1.0)] {
             let (pr, shape, lost) = half(&m, &s, &d, side);
@@ -1701,16 +1707,44 @@ mod tests {
     }
 
     #[test]
-    fn a_division_shares_the_seed_reserve_between_the_two_daughters() {
+    fn a_vessel_loads_sugar_and_settles_richer_than_its_neighbour() {
+        let p = Params {
+            sugar_spread: 0.05,
+            vein_loads: 3.0,
+            ..bare()
+        };
+        let mut a = cell([0.0; 3], 1.0, [0.0, 0.0]);
+        let mut b = cell([1.9, 0.0, 0.0], 1.0, [0.0, 0.0]);
+        a.sap[VEIN] = 1.0;
+        (a.sap[SUGAR], b.sap[SUGAR]) = (1.0, 1.0);
+        for _ in 0..2000 {
+            let (mut ga, mut gb) = (Gathered::default(), Gathered::default());
+            interact(&a, &b, &p, &mut ga);
+            interact(&b, &a, &p, &mut gb);
+            // What one gains the other loses.
+            assert!((ga.sugar + gb.sugar).abs() < 1e-6);
+            a.sap[SUGAR] += ga.sugar;
+            b.sap[SUGAR] += gb.sugar;
+        }
+        // The vessel settles four times richer: 1.6 against 0.4.
+        assert!((a.sap[SUGAR] - 1.6).abs() < 1e-3, "{:?} {:?}", a.sap, b.sap);
+        assert!((b.sap[SUGAR] - 0.4).abs() < 1e-3, "{:?} {:?}", a.sap, b.sap);
+    }
+
+    #[test]
+    fn a_division_shares_the_seed_reserve_and_hands_down_the_vessel() {
         let p = Params {
             seed_reserve: 8.0,
             ..bare()
         };
         let mut cells = Cells::seed(&p, 4, 1.0);
+        cells.sap[0][VEIN] = 0.75;
         assert_eq!(cells.sap[0][SUGAR], 8.0);
         divide_now(&mut cells, &p, 0);
         assert_eq!(cells.count, 2);
+        // Sugar is held, so it is shared; being a vessel is an identity, so both keep it.
         assert_eq!((cells.sap[0][SUGAR], cells.sap[1][SUGAR]), (4.0, 4.0));
+        assert_eq!((cells.sap[0][VEIN], cells.sap[1][VEIN]), (0.75, 0.75));
     }
 
     #[test]

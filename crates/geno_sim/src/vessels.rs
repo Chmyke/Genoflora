@@ -48,6 +48,20 @@ pub fn takes(p: &Params, vein: f32) -> f32 {
     1.0 + p.vein_takes * vein
 }
 
+/// How many times more sugar, as a concentration, a cell of vessel identity `vein` holds than an
+/// ordinary cell next to it once the sugar passing between them has settled: the companion cells
+/// of the phloem take sucrose up against its gradient (the SUC2 carrier, Gottwald et al. 2000,
+/// Srivastava et al. 2008), so the sap of a sieve tube is many times richer than the cells around
+/// it, and the pressure that drives it is built where it is loaded. Measured 2026-12-11 on the
+/// card (bench seedling, 24000 steps): with vessels that only pass sugar faster, the whole plant
+/// holds 0.05 to 0.06 of sugar, the root a gradient down to none at its tip, which is short: the
+/// growing tissue along the way takes it all out of the stream.
+/// PROTOTYPE (2026-12-11), off in the default genome.
+#[inline]
+pub fn loads(p: &Params, vein: f32) -> f32 {
+    1.0 + p.vein_loads * vein
+}
+
 /// Share of the way to levelling their sugar that two cells of vessel identity `a` and `b` go in
 /// one step: through any wall, and fast where both belong to a vessel.
 #[inline]
@@ -98,6 +112,7 @@ mod tests {
         assert_eq!(becomes(&p, 0.3, 5.0), 0.3);
         assert_eq!(pumps(&p, 1.0), 1.0);
         assert_eq!(takes(&p, 1.0), 1.0);
+        assert_eq!(loads(&p, 1.0), 1.0);
         assert_eq!(sugar_passes(&p, 1.0, 1.0), 0.0);
     }
 }
