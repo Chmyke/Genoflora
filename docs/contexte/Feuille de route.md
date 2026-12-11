@@ -199,6 +199,16 @@ Le reste de ce fichier est le journal des mesures : n'y chercher qu'une section 
   `ck_production`, la tenue de la peau (`skin_hold`, `skin_reach`, `skin_firm`, `skin_yield` et
   l'état `Cell::slack`), `pin_plate`, `pin_heeds`. Avec les réglages par défaut, le juge reste au
   bit près (chacun valait zéro).
+- Ombre propre (2026-12-11, branche `ombre-propre`, non fusionnée) : la lumière d'un ciel
+  couvert en neuf directions traverse le tissu (`canopy`, juge et carte, `against_judge` 28/28),
+  voisines au contact exactes, grille au-delà. Les flancs reçoivent environ 0,9 de lumière au lieu
+  de presque rien. Pas 8000 : génome par défaut 1522 cellules (hauteur 26, largeur 14) devenu un
+  dôme qui remplit la carte (16384, largeur 38) ; plantule de banc 3076 cellules (33 sur 17)
+  devenue pleine aussi (largeur 38). L'ancienne version fait le même dôme dès que `shade` passe
+  de 3 à 1,5 : sa tige reposait sur des flancs faussement noirs. Renforcer la nouvelle ombre (6,
+  12) n'y change rien. `ck_skin=1` (porté sur la carte, comparé au juge) réduit le dôme du
+  défaut (7606 cellules, largeur 25) sans rendre la tige. Cause manquante à trouver (A1 de
+  Mickaël) : ce qui, dans le réel, empêche un flanc éclairé et nourri de proliférer.
 - Auxine de la tige mûre (2026-12-11) : `made_cytoplasm` (juge et carte, éteint) fait passer la
   pointe de 10 à 15-20 % de l'auxine, sans orienter le flux de la tige ; cause désignée, les
   pompes de la tige n'ont pas d'axe hérité vers la racine (état neuf de cellule, décision soumise).

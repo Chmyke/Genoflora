@@ -281,7 +281,9 @@ fn step(@builtin(global_invocation_id) g: vec3<u32>) {
     let dose = hi.x / vi;
     let burnt = P.burn * hi.x * dose / (P.burn_half + dose);
     let auxin = hi.x + P.diffusion * spread.x + P.polar * pumped + made - P.decay * hi.x - burnt;
-    let cytokinin = hi.y + P.ck_diffusion * spread.y + P.ck_light * lit * vi - P.ck_decay * hi.y;
+    // Made where light reaches the cell, as far as ck_skin says only by young skin (mirrors finish).
+    let maker = 1.0 - P.ck_skin + P.ck_skin * ski * mine.a.x;
+    let cytokinin = hi.y + P.ck_diffusion * spread.y + P.ck_light * lit * vi * maker - P.ck_decay * hi.y;
     let ca = hi.x / vi;
     let cc = hi.y / vi;
     let cw = hi.w / vi;

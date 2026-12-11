@@ -30,7 +30,7 @@ struct Params {
     sky_g1: u32, sky_units: f32, sky_far_depth: f32, sky_ax: f32,
     sky_ay: f32, sky_az: f32, sky_ux: f32, sky_uy: f32,
     sky_uz: f32, sky_bx: f32, sky_by: f32, sky_bz: f32,
-    sky_near: f32, sky_near_depth: f32, pad_s0: f32, pad_s1: f32,
+    sky_near: f32, sky_near_depth: f32, ck_skin: f32, pad_s1: f32,
     sky_rays: array<vec4<f32>, 9>,
 }
 struct State { count: u32, epoch: u32, pad0: u32, pad1: u32 }

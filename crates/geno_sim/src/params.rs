@@ -140,8 +140,8 @@ pub struct Params {
     /// How far the making of cytokinin is kept to the young skin, from 0 (any lit cell makes it)
     /// to 1 (only a lit cell that is skin and young, in proportion to both): the active cytokinin
     /// of a shoot tip is made by LOG4 in its outer layer (Chickarmane et al. 2012), and light acts
-    /// on the tip through it (Pfeiffer et al. 2016). PROTOTYPE (2026-12-09), judge only until
-    /// adopted.
+    /// on the tip through it (Pfeiffer et al. 2016). PROTOTYPE (2026-12-09), judge and card
+    /// (since 2026-12-11), off by default.
     pub ck_skin: f32,
     /// Same as `diffusion`, for cytokinin.
     /// It has no preferred direction.

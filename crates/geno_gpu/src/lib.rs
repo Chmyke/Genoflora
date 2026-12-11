@@ -134,7 +134,6 @@ fn judge_only(p: &Params) -> Option<&'static str> {
     [
         ("pin_steep", p.pin_steep),
         ("pin_sat", p.pin_sat),
-        ("ck_skin", p.ck_skin),
         ("starve_holds", p.starve_holds),
         ("restraint_inner", p.restraint_inner),
         ("vein_takes", p.vein_takes),
@@ -255,7 +254,7 @@ fn params_bytes(p: &Params, grid: &Grid, sky: &Lattice, capacity: usize) -> Vec<
     ]
     .into_iter()
     .chain(sky.frame.iter().flatten().map(|&v| f(v)))
-    .chain([f(sky.near), f(sky.near_depth), f(0.0), f(0.0)])
+    .chain([f(sky.near), f(sky.near_depth), f(p.ck_skin), f(0.0)])
     .chain(sky.rays.iter().flat_map(|r| [f(r[0]), f(r[1]), f(r[2]), f(0.0)]))
     .collect::<Vec<_>>()
     .concat()
