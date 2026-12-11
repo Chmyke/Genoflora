@@ -204,6 +204,14 @@ Le reste de ce fichier est le journal des mesures : n'y chercher qu'une section 
   plantule de banc par Mickaël (2026-12-11). Plantule de banc, à ce jour : la précédente plus
   `made_cytoplasm=1`. Cause désignée du flux qui tourne : les pompes de la tige n'ont pas d'axe
   hérité vers la racine ; l'axe est ajouté (décision de Mickaël, même jour, voir le journal).
+- Axe propre de la cellule (2026-12-11) : fixe (`pin_axis=1`), il fait descendre 98 % du flux de
+  la tige, sans vaisseau dans la tige ; adopté dans la plantule de banc par Mickaël
+  (2026-12-11). Plantule de banc, à ce jour : `photo=0.004 growth_cost=0.12 sugar_spread=0.01
+  tor_young=1 relay_young=1 tor_relay=1 commit_half=0.3 commit_steep=4 restraint_dual=1
+  plastid_young=0.2 identity_rate=0.01 identity_self=0.2 vein_rate=0.01 vein_half=0.3
+  vein_pumps=2 sugar_flow=0.1 sap_rounds=8 made_cytoplasm=1 pin_axis=1`, sur la carte.
+- Brins posés jeunes (2026-12-11) : deux essais sur l'axe fixe, aucun adopté ; aucun brin dans
+  la tige, faute de foyer d'auxine dans la pointe (aucune ébauche d'organe) ; décision soumise.
 - Vaisseaux en brins (2026-12-11) : trois essais, aucun adopté ; les vaisseaux sont des
   plaques (alignement 0,58 à 0,60, comme le tissu) parce que l'auxine tourne en rond dans la tige
   (flux net vers le bas 0,05 à 0,25 du flux). `vein_young` et `vein_steep` restent éteints
@@ -3696,3 +3704,29 @@ maintenant essayable. Un axe qui suit les pompes, même lentement, l'oublie (ess
 pompes de la tige tournent encore assez pour l'emporter. Aucun essai adopté ; `pin_axis` et
 `axis_rate` restent, éteints. Choix de Mickaël présenté : adopter l'axe fixe, puis essayer les
 brins posés jeunes.
+
+Décision de Mickaël (2026-12-11, « oui, adopte ») : `pin_axis=1` (axe fixe) adopté dans la
+plantule de banc ; suite, les brins posés jeunes.
+
+### Brins posés jeunes, sur l'axe fixe (2026-12-11)
+
+Plantule de banc avec l'axe fixe, carte, pas 24000, quatre graines ; planches
+`sorties/films/planche_brins_jeunes_vaisseaux.png` et `planche_brins_jeunes_jeunesse.png`, GIF
+`brins_jeunes_graine2.gif`. Critère : celui des vaisseaux en brins (alignement 0,75 au moins,
+tranche la plus large 0,25 au plus, brins qui joignent).
+
+| Essai | Vaisseaux de la tige | Racine | Pointe |
+|---|---|---|---|
+| axe fixe (adopté) | aucun | brins fins | 0,17 à 0,20 de l'auxine |
+| 1 : `vein_young=1` | aucun | toute vaisseau (médiane 1,00) | 0,18 à 0,20 |
+| 2 : plus `vein_steep=4` | 1 % de la tranche la plus large | toute vaisseau | 0,12 à 0,15 ; flancs en bosse sur deux graines, à l'image |
+
+Mesure : même dans la pointe jeune, aucune cellule ne voit un flux fort (part des flux forts 0,00
+de la pointe au collet) et la pointe ne tient presque pas d'auxine (0,00 à 0,01 par volume) ni
+aucune ébauche d'organe (`organ` 0,00). Un flux égal ne se creuse en canal que s'il part d'un
+point : dans le réel, les brins naissent sous les ébauches de feuilles, où l'auxine converge
+(Reinhardt et al. 2003 ; Scarpella et al. 2006), et le brin rejoint celui d'en dessous. La
+plantule de banc n'a plus de foyer latéral depuis l'adoption des vaisseaux (constaté à l'image le
+2026-12-11, non mesuré). Troisième essai non utilisé : baisser `vein_half` ne fait pas de brin
+dans un flux égal. Aucun essai adopté ; `vein_young` et `vein_steep` restent éteints. Cause
+désignée : la pointe ne fait pas d'ébauches ; choix présenté à Mickaël.
