@@ -184,7 +184,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let flows: Vec<[f32; 3]> = (0..c.count)
         .map(|i| still.gathered(i).flux.map(|v| v / c.pr[i][3].powi(3)))
         .collect();
-    println!("flow by slice: height cells | strong | along | net down | pumps down");
+    println!("flow by slice: height cells | strong | along | net down | pumps down | axis down");
     let mut top = hi;
     while top > lo {
         let inside: Vec<usize> = (0..c.count)
@@ -199,7 +199,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             .collect();
         let total: f32 = inside.iter().map(|&i| size(&flows[i])).sum();
         println!(
-            "{:6.1} {:5} | {:.2} | {:.2} | {:.2} | {:.2}",
+            "{:6.1} {:5} | {:.2} | {:.2} | {:.2} | {:.2} | {:.2}",
             top - 0.5 * slice,
             inside.len(),
             strong.len() as f32 / inside.len().max(1) as f32,
@@ -215,6 +215,15 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 .map(|&i| {
                     let q = c.pin[i];
                     q[0] * p.gravity[0] + q[1] * p.gravity[1] + q[2] * p.gravity[2]
+                })
+                .sum::<f32>()
+                / inside.len().max(1) as f32,
+            // Mean of the cells' own axes along gravity (`Cell::axis`).
+            inside
+                .iter()
+                .map(|&i| {
+                    let a = c.axis[i];
+                    a[0] * p.gravity[0] + a[1] * p.gravity[1] + a[2] * p.gravity[2]
                 })
                 .sum::<f32>()
                 / inside.len().max(1) as f32,

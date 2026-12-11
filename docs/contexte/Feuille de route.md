@@ -199,9 +199,11 @@ Le reste de ce fichier est le journal des mesures : n'y chercher qu'une section 
   `ck_production`, la tenue de la peau (`skin_hold`, `skin_reach`, `skin_firm`, `skin_yield` et
   l'état `Cell::slack`), `pin_plate`, `pin_heeds`. Avec les réglages par défaut, le juge reste au
   bit près (chacun valait zéro).
-- Auxine de la tige mûre (2026-12-11) : `made_cytoplasm` (juge et carte, éteint) fait passer la
-  pointe de 10 à 15-20 % de l'auxine, sans orienter le flux de la tige ; cause désignée, les
-  pompes de la tige n'ont pas d'axe hérité vers la racine (état neuf de cellule, décision soumise).
+- Auxine de la tige mûre (2026-12-11) : `made_cytoplasm` (juge et carte, éteint par défaut) fait
+  passer la pointe de 10 à 15-20 % de l'auxine, sans orienter le flux de la tige ; adopté dans la
+  plantule de banc par Mickaël (2026-12-11). Plantule de banc, à ce jour : la précédente plus
+  `made_cytoplasm=1`. Cause désignée du flux qui tourne : les pompes de la tige n'ont pas d'axe
+  hérité vers la racine ; l'axe est ajouté (décision de Mickaël, même jour, voir le journal).
 - Vaisseaux en brins (2026-12-11) : trois essais, aucun adopté ; les vaisseaux sont des
   plaques (alignement 0,58 à 0,60, comme le tissu) parce que l'auxine tourne en rond dans la tige
   (flux net vers le bas 0,05 à 0,25 du flux). `vein_young` et `vein_steep` restent éteints
@@ -3658,3 +3660,39 @@ apesanteur. Le modèle n'a pas cet axe : la graine naît avec ses pompes vers la
 pas. Un axe qui dure demande un état neuf pour chaque cellule (format des cellules, juge et
 carte) : choix d'architecture présenté à Mickaël, les deux essais restants ne sont pas utilisés.
 `made_cytoplasm` : adoption dans la plantule de banc présentée à Mickaël.
+
+Décisions de Mickaël (2026-12-11) : `made_cytoplasm=1` adopté dans la plantule de banc ; l'axe
+de cellule est ajouté (A1).
+
+### L'axe propre de la cellule (2026-12-11)
+
+État neuf : `Cell::axis` (xyz vers le bout racine de la cellule, longueur au plus 1), sur la
+carte `Life.e` (le relevé d'une cellule passe de 64 à 80 octets, la vue suit). La graine naît
+avec son axe vers sa racine ; les filles héritent l'axe de leur mère ; l'axe suit lentement le
+côté où les pompes se tiennent (`axis_rate`, `rules::follow_axis`) ; les pompes d'une cellule
+intérieure sont tirées vers le bout racine de son axe (`pin_axis`, multiplié par `1 - skin`,
+l'identité de peau : la peau d'une pointe pompe vers la pointe, Reinhardt et al. 2003). Tests
+`the_pumps_of_an_inner_cell_turn_to_the_root_end_of_its_axis_and_the_axis_follows_slowly` et
+division ; carte contre juge avec axes quelconques. Sonde : colonne « axis down ».
+
+Essais (plantule de banc avec `made_cytoplasm=1`, carte, pas 24000, quatre graines ; planches
+`sorties/films/planche_axe_vaisseaux.png` et `planche_axe_auxine.png`, GIF `axe_graine2.gif`).
+Critère fixé avant : flux net vers le bas d'au moins 0,5 dans la tige, vaisseaux en brins
+(alignement 0,75 au moins), pointe et racine vivantes.
+
+| Essai | Flux net vers le bas, tige | Axe vers le bas, tige | Vaisseaux | Plante |
+|---|---|---|---|---|
+| actuel | 0,18 à 0,24 | (sans axe) | plaques, alignement 0,59 à 0,61 | tige 121 à 124 |
+| 1 : `pin_axis=1` (axe fixe) | 0,98 | 1,00 | aucun dans la tige ; brins fins dans la racine, à l'image | colonne nette, racine plus longue, auxine égale dans la tige |
+| 2 : `pin_axis=1 axis_rate=0.001` | 0,45 à 0,55 | −0,16 à 0,14 : l'axe oublie | rares (tranche la plus large 0,06 à 0,16) | racine en boule sur deux graines |
+| 3 : `pin_axis=0.3 axis_rate=0.0001` | 0,44 à 0,49 | 0,04 à 0,44 | quelques brins obliques dans la tige, à l'image | une graine cassée au pas 24000 (défaut de division connu) |
+
+Lecture. L'axe est bien la cause du flux qui tourne : fixe, il fait descendre toute l'auxine de
+la tige (0,98). Mais un flux égal partout ne fait aucun canal : aucune cellule de la tige n'y
+voit assez de flux pour devenir vaisseau (`vein_half=0.3`). Dans le réel, les brins se posent
+tôt, dans la pointe jeune, puis la tige mûre les garde (Scarpella et al. 2006) : c'est
+`vein_young`, bloqué jusqu'ici parce que la pointe faisait des boucles, et que l'axe fixe rend
+maintenant essayable. Un axe qui suit les pompes, même lentement, l'oublie (essais 2 et 3) : les
+pompes de la tige tournent encore assez pour l'emporter. Aucun essai adopté ; `pin_axis` et
+`axis_rate` restent, éteints. Choix de Mickaël présenté : adopter l'axe fixe, puis essayer les
+brins posés jeunes.

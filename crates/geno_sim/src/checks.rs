@@ -988,7 +988,8 @@ pub struct Gap {
     /// Largest cell-to-cell gap in how far a cell has switched on a new organ (short horizon
     /// only).
     pub bud: f64,
-    /// Largest cell-to-cell gap in any entry of the pump polarity (short horizon only).
+    /// Largest cell-to-cell gap in any entry of the pump polarity or of the cell's own axis
+    /// (short horizon only).
     pub pin: f64,
     /// Largest cell-to-cell gap in youth (short horizon only).
     pub youth: f64,
@@ -1038,7 +1039,10 @@ pub fn gap_to_judge(
         .fold(0.0, f64::max);
     let pin = (0..both)
         .flat_map(|i| (0..3).map(move |k| (i, k)))
-        .map(|(i, k)| f64::from((want.pin[i][k] - got.pin[i][k]).abs()))
+        .map(|(i, k)| {
+            let pumps = (want.pin[i][k] - got.pin[i][k]).abs();
+            f64::from(pumps.max((want.axis[i][k] - got.axis[i][k]).abs()))
+        })
         .fold(0.0, f64::max);
     let youth = (0..both)
         .map(|i| f64::from((want.youth[i] - got.youth[i]).abs()))

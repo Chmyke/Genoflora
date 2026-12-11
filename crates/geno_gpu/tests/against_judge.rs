@@ -375,7 +375,7 @@ fn cells_live_on_the_seed_reserve_like_on_the_judge() -> Result<(), EngineError>
 // its edge; a meristem identity apart from youth, or a commitment read on youth itself; pumps that
 // follow the auxin leaving the cell; vessels (since 2026-12-11). Over a tissue whose sugar, youth,
 // identity and vessels spread from none to full, the card stays with the judge cell by cell, on
-// both ways of reading commitment, with and without the vessels at work, and with the sap in rounds and vessels laid by the young cells only.
+// both ways of reading commitment, with and without the vessels at work, and with the sap in rounds, vessels laid by the young cells only, and pumps drawn to the cell's own axis.
 #[test]
 fn the_bench_seedling_lives_like_on_the_judge() -> Result<(), EngineError> {
     on_each_adapter(|adapter| {
@@ -416,6 +416,8 @@ fn the_bench_seedling_lives_like_on_the_judge() -> Result<(), EngineError> {
             vein_young: 1.0,
             vein_steep: 4.0,
             made_cytoplasm: 1.0,
+            pin_axis: 0.5,
+            axis_rate: 0.01,
             ..veined
         };
         for p in [bench, committed, veined, rounds] {
@@ -425,6 +427,9 @@ fn the_bench_seedling_lives_like_on_the_judge() -> Result<(), EngineError> {
                 start.youth[i] = (i % 11) as f32 / 10.0;
                 start.meristem[i] = (i % 7) as f32 / 6.0;
                 start.sap[i][geno_sim::cells::VEIN] = (i % 5) as f32 / 4.0;
+                // Axes that point every way, more or less firmly held.
+                let t = i as f32 * 0.7;
+                start.axis[i] = [t.cos(), 0.3 * t.sin(), t.sin()].map(|v| v * (i % 4) as f32 / 3.0);
             }
             let mut gpu = GpuSim::new(&p, &start, adapter)?;
             let gap = gap_to_judge(&mut gpu, &p, &start, exact_steps(adapter))?;

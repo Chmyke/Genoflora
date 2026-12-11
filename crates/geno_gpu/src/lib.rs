@@ -97,12 +97,12 @@ pub struct GpuSim {
     scan_div: Scan,
 }
 
-/// Size of the uniform block: 108 four-byte fields.
-const PARAMS_BYTES: usize = 432;
+/// Size of the uniform block: 112 four-byte fields.
+const PARAMS_BYTES: usize = 448;
 /// Numbers kept side by side for one cell: its youth, how far it is skin, the stress it feels,
-/// its meristem identity, how far it has switched on a new organ, two unused, then its sap
-/// (`Life` in `shaders/common.wgsl`).
-const LIFE_FLOATS: usize = 16;
+/// its meristem identity, how far it has switched on a new organ, two unused, its sap, then its
+/// own axis and one unused (`Life` in `shaders/common.wgsl`).
+const LIFE_FLOATS: usize = 20;
 const YOUTH_BYTES: usize = 4 * LIFE_FLOATS;
 /// Bytes of one cell's hormones.
 const HORMONE_BYTES: usize = 16;
@@ -115,7 +115,7 @@ pub struct Drawn<'a> {
     pub shape: &'a Buffer,
     pub hormones: &'a Buffer,
     pub pin: &'a Buffer,
-    /// Sixteen floats per cell (`Life` in `shaders/common.wgsl`).
+    /// Twenty floats per cell (`Life` in `shaders/common.wgsl`).
     pub youth: &'a Buffer,
 }
 
@@ -238,6 +238,10 @@ fn params_bytes(p: &Params, grid: &Grid, capacity: usize) -> Vec<u8> {
         f(p.vein_young),
         f(p.vein_steep),
         f(p.made_cytoplasm),
+        f(p.pin_axis),
+        f(p.axis_rate),
+        f(0.0),
+        f(0.0),
         f(0.0),
     ]
     .concat()
@@ -722,6 +726,7 @@ impl GpuSim {
             cells.meristem[i] = life[8];
             cells.bud[i] = life[9];
             cells.sap[i].copy_from_slice(&life[12..16]);
+            cells.axis[i].copy_from_slice(&life[16..19]);
         }
         Ok(cells)
     }
@@ -743,6 +748,7 @@ impl GpuSim {
                 let f = cells.felt[i];
                 let (youth, skin) = (cells.youth[i], cells.skin[i]);
                 let sap = cells.sap[i];
+                let axis = cells.axis[i];
                 [
                     youth,
                     skin,
@@ -760,6 +766,10 @@ impl GpuSim {
                     sap[1],
                     sap[2],
                     sap[3],
+                    axis[0],
+                    axis[1],
+                    axis[2],
+                    0.0,
                 ]
             })
             .collect();

@@ -593,7 +593,20 @@ pub fn finish(me: &Cell, g: &Gathered, p: &Params) -> Cell {
         bud,
         sap,
         meristem,
+        axis: follow_axis(me, p),
     }
+}
+
+/// The axis of a cell after one step: it moves toward where its pumps sit, as fast as
+/// `axis_rate` says, so that it keeps the side they have kept for long and forgets a side they
+/// visit for a while. A cell inherits the polarity of its tissue and keeps it through its
+/// divisions: the pumps of a daughter go back to the side of its mother (Kleine-Vehn and Friml
+/// 2008), and the inner cells of a stem pump auxin toward the root whatever the gravity (stems
+/// transport toward their base in orbit and upside down, Went and Thimann 1937). Pumps that sit
+/// long on another side (where a flow has carved a new path, Sauer et al. 2006) end by turning
+/// the axis.
+pub fn follow_axis(me: &Cell, p: &Params) -> [f32; 3] {
+    [0, 1, 2].map(|k| me.axis[k] + p.axis_rate * (me.pin[k] - me.axis[k]))
 }
 
 /// The flat faces of a cut cell after one step, for a cell of radius `r` (the radius of the
@@ -630,7 +643,11 @@ fn settle_faces(s: &Shape, g: &Gathered, p: &Params, r: f32) -> (Shape, [f32; 3]
 ///   that way; as far as `pin_leaves` says, along the auxin that leaves the cell only (a pump
 ///   sits on the wall auxin goes out through, and auxin coming in through a wall puts none on
 ///   the wall across);
-/// - toward the lower side, where the heavy grains of the cell settle (statoliths).
+/// - toward the lower side, where the heavy grains of the cell settle (statoliths);
+/// - toward the root end of the cell's own axis (`Cell::axis`), as far as `pin_axis` says and
+///   as far as the cell lies inside the plant: the inner cells of a stem carry their pumps on
+///   their lower side, toward the root, and the skin of a shoot tip carries them toward the tip
+///   (Reinhardt et al. 2003; Benková et al. 2003).
 ///
 /// Pumps hold their place by themselves: a cell keeps taking them in and putting them back on
 /// the same side (Kleine-Vehn et al. 2011), and auxin itself holds them at the wall (Paciorek et
@@ -641,7 +658,8 @@ fn settle_faces(s: &Shape, g: &Gathered, p: &Params, r: f32) -> (Shape, [f32; 3]
 fn polarise(me: &Cell, g: &Gathered, p: &Params, auxin: f32) -> [f32; 4] {
     let [uphill, along, down] = pulls(g, p, auxin);
     let q = &me.pin;
-    let t = [0, 1, 2].map(|k| uphill[k] + along[k] + down[k]);
+    let basal = p.pin_axis * (1.0 - me.skin);
+    let t = [0, 1, 2].map(|k| uphill[k] + along[k] + down[k] + basal * me.axis[k]);
     // Share of its pumps the cell takes off the side they sit on: all of them when nothing holds
     // them there, only as many as the pulls move when they hold their place.
     let leaving = 1.0 - p.pin_hold + p.pin_hold * dot(&t, &t).sqrt();
@@ -733,6 +751,7 @@ pub fn divide(cells: &mut Cells, p: &Params, epoch: u32) -> usize {
         let mut sap = cells.sap[i].map(|v| v * 0.5);
         sap[VEIN] = cells.sap[i][VEIN];
         let meristem = cells.meristem[i];
+        let axis = cells.axis[i];
         for (k, side) in [(i, -1.0), (j, 1.0)] {
             let (pr, shape, lost) = half(&m, &s, &d, side);
             dropped += lost;
@@ -749,6 +768,7 @@ pub fn divide(cells: &mut Cells, p: &Params, epoch: u32) -> usize {
                     bud,
                     sap,
                     meristem,
+                    axis,
                 },
             );
         }
@@ -984,6 +1004,7 @@ mod tests {
             bud: 0.0,
             meristem: 1.0,
             sap: [0.0; 4],
+            axis: [0.0; 3],
         }
     }
 
@@ -1857,6 +1878,43 @@ mod tests {
         // Sugar is held, so it is shared; being a vessel is an identity, so both keep it.
         assert_eq!((cells.sap[0][SUGAR], cells.sap[1][SUGAR]), (4.0, 4.0));
         assert_eq!((cells.sap[0][VEIN], cells.sap[1][VEIN]), (0.75, 0.75));
+        // Its axis too: the seed's points to its root end, down.
+        assert_eq!(cells.axis[0], p.gravity);
+        assert_eq!(cells.axis[1], p.gravity);
+    }
+
+    #[test]
+    fn the_pumps_of_an_inner_cell_turn_to_the_root_end_of_its_axis_and_the_axis_follows_slowly() {
+        // A lone cell (nothing around: no gradient, no flow) whose axis points along x and whose
+        // pumps start nowhere.
+        let p = Params {
+            pin_axis: 1.0,
+            pin_rate: 0.1,
+            gravisense: 0.0,
+            ..bare()
+        };
+        let me = Cell {
+            axis: [1.0, 0.0, 0.0],
+            ..cell([0.0; 3], 1.0, [0.0; 2])
+        };
+        let g = Gathered::default();
+        let pumps = |c: &Cell, p: &Params| polarise(c, &g, p, 0.0);
+        assert!(pumps(&me, &p)[0] > 0.09, "{:?}", pumps(&me, &p));
+        // The skin keeps its pumps where they are.
+        let skin = Cell { skin: 1.0, ..me };
+        assert_eq!(pumps(&skin, &p)[0], 0.0);
+        // Off, the axis draws nothing.
+        let off = Params { pin_axis: 0.0, ..p };
+        assert_eq!(pumps(&me, &off)[0], 0.0);
+        // The axis follows the pumps as fast as axis_rate says, and not at all at zero.
+        let turned = Cell {
+            pin: [0.0, 1.0, 0.0, 0.0],
+            ..me
+        };
+        assert_eq!(follow_axis(&turned, &p), [1.0, 0.0, 0.0]);
+        let slow = Params { axis_rate: 0.01, ..p };
+        let a = follow_axis(&turned, &slow);
+        assert!((a[0] - 0.99).abs() < 1e-6 && (a[1] - 0.01).abs() < 1e-6, "{a:?}");
     }
 
     #[test]

@@ -228,6 +228,7 @@ mod tests {
             bud: 0.0,
             sap: [0.0; 4],
             meristem: 1.0,
+            axis: [0.0; 3],
         }
     }
 
