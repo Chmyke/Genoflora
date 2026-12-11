@@ -339,7 +339,15 @@ fn step(@builtin(global_invocation_id) g: vec3<u32>) {
     // and sugar::made).
     // The cell becomes a vessel where auxin flows through it (mirrors vessels::becomes).
     let through = sqrt(dot(flux, flux)) / vi;
-    let vein = mine.d.y + P.vein_rate * (through / max(P.vein_half + through, 1.17549435e-38) - mine.d.y);
+    // As far as the cell is still young enough (mirrors vessels::vein_competent).
+    let vein_competent = 1.0 - P.vein_young + P.vein_young * mine.a.x;
+    // What the flow calls for, a switch as far as vein_steep says (mirrors vessels::called).
+    var called = through / max(P.vein_half + through, 1.17549435e-38);
+    if (P.vein_steep > 0.0) {
+        let f = pow(through, P.vein_steep);
+        called = f / max(pow(P.vein_half, P.vein_steep) + f, 1.17549435e-38);
+    }
+    let vein = mine.d.y + P.vein_rate * vein_competent * (called - mine.d.y);
     var sugar = mine.d.x + (sugar_in + P.photo * lit * max(1.0 - (1.0 - P.plastid_young) * mine.a.x, 0.0) * vi);
     if (P.growth_cost > 0.0) { sugar = max(sugar - P.growth_cost * (r * r * r - vi), 0.0); }
     life_out[i] = Life(

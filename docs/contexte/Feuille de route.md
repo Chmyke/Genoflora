@@ -199,6 +199,10 @@ Le reste de ce fichier est le journal des mesures : n'y chercher qu'une section 
   `ck_production`, la tenue de la peau (`skin_hold`, `skin_reach`, `skin_firm`, `skin_yield` et
   l'état `Cell::slack`), `pin_plate`, `pin_heeds`. Avec les réglages par défaut, le juge reste au
   bit près (chacun valait zéro).
+- Vaisseaux en brins (2026-12-11) : trois essais, aucun adopté ; les vaisseaux sont des
+  plaques (alignement 0,58 à 0,60, comme le tissu) parce que l'auxine tourne en rond dans la tige
+  (flux net vers le bas 0,05 à 0,25 du flux). `vein_young` et `vein_steep` restent éteints
+  (le second fait des brins fins dans la racine, à l'image) ; `pin_inner` retiré. Défaut ancien révélé : auxine négative après une division (non corrigé).
 - Sous-pas de la sève (2026-12-11) : `sap_rounds` (juge et carte, éteint) ; avec les vaisseaux,
   le sucre atteint le bout de la racine, rapport racine / tige 0,43 à 0,45 (8 tours), 0,40 à
   0,48 (24) ; le transport ne limite plus, la plante entière manque de sucre. Adopté dans la
@@ -3561,3 +3565,58 @@ Ce que les images montrent et que les chiffres taisaient :
   C'est le premier défaut visible à traiter, avant la plante qui manque de sucre.
 - La disparition des foyers de flanc est à comprendre : le sucre plus bas dans la tige pourrait
   les éteindre (non mesuré).
+
+### Vaisseaux en brins : l'auxine tourne en rond dans la tige, trois essais (2026-12-11)
+
+Décision de Mickaël (« oui, ouvre-le ») : les vaisseaux font des plaques, pas des brins ; trois
+essais au plus, planche et GIF à la fin. Plantule de banc adoptée, carte, pas 24000, quatre
+graines.
+
+Mesure d'abord. `bench::strand` disait « brin continu » sur les quatre graines : des plaques qui
+se touchent finissent par relier le haut au bas. Ajouté : `Strand::along`, l'alignement des
+contacts entre vaisseaux avec la verticale (une file de cellules : 1 ; un amas d'un réseau
+cubique : un tiers), avec son test `a_file_of_vessels_lies_along_the_plant_and_a_lump_does_not`,
+et sa référence dans la sonde `sources` : le même chiffre sur une cellule sur quatre prise au
+hasard (le tissu lui-même, ses cellules allongées). Plantule actuelle : vaisseaux 0,58 à 0,60,
+tissu 0,57. Les vaisseaux ne suivent pas l'axe plus que le tissu : des plaques. Critère fixé
+avant les essais : alignement d'au moins 0,75, tranche de tige la plus large à 0,25 au plus, haut
+et bas reliés, sommet et racine vivants.
+
+Outils ajoutés en route : `Still::gathered` (ce qu'une cellule rassemble, pour les sondes) ; la
+sonde `sources` lit le flux d'auxine par tranche (part de cellules à flux fort, alignement de ce
+flux avec la verticale, flux net vers le bas sur flux total), les cellules à hormone négative et
+les cellules non finies ; la sonde `first_nan` (geno_gpu) avance pas à pas jusqu'au premier nombre
+cassé et rejoue ce pas sur le juge.
+
+| Essai | Alignement (tissu 0,57) | Tranche la plus large | Racine (médiane) | Plante |
+|---|---|---|---|---|
+| actuel | 0,58 à 0,60 | 0,25 à 0,43 | 0,26 à 0,45 | tige 120 à 124, sommet 0,80 |
+| 1 : vaisseaux faits par les cellules jeunes seulement (`vein_young=1`, Esau 1965, Scarpella 2006) | 0,55 à 0,59 | 0,16 à 0,19 | 1,00 | graine 1 cassée (NaN) au pas 7322 |
+| 2 : réponse en bascule (`vein_steep=4`, Feugier 2005, Donner 2009) | 0,59 | 0,29 à 0,36 | 0,22 à 0,38 | inchangée |
+| 3 : les cellules intérieures suivent le flux (`pin_inner=1`, Bayer 2009) | 0,54 à 0,57 | 0,19 à 0,88 | 0,92 à 0,99 | tige 70 à 110, sommet mort sur une graine |
+
+Ce que la mesure du flux a désigné entre les essais 2 et 3 : dans la tige, les cellules à flux
+fort coulent bien à la verticale (0,75 à 0,80), mais le flux net vers le bas n'y fait que 0,05 à
+0,25 du flux total : l'auxine tourne en rond, des files qui montent à côté de files qui
+descendent, et les plaques de vaisseaux suivent ces boucles. La tige tient 0,01 à 0,04 d'auxine
+pour une bascule des pompes à 1 : ses cellules tournent leurs pompes à 98 % vers la voisine la
+plus riche, ce qui fait des taches. L'essai 3 redresse le flux dans le haut de la tige (net vers
+le bas 0,38 à 0,47) sans faire de brins, et abîme la plante.
+
+Défaut ancien révélé par l'essai 1 (non corrigé) : une cellule répartit ce qu'elle envoie selon
+l'orientation de ses pompes au pas précédent ; quand une division lui donne une voisine de plus
+(pompes face à 6,2 voisines contre 3,7), elle envoie plus qu'elle ne tient, son auxine devient
+négative, puis sa forme casse (NaN). Les vaisseaux, trois fois plus de pompes, en approchent la
+limite. Le juge le reproduit au même pas (`first_nan`).
+
+Aucun essai adopté. La planche (`sorties/films/planche_brins_vaisseaux.png`, quatre graines,
+actuel et trois essais) montre ce que l'alignement moyen taisait : l'essai 2 dessine de vrais
+brins fins dans la racine (deux files continues sur les graines 1 et 2) et quelques bandes dans
+la tige, noyés dans le chiffre par les taches de la tige ; l'essai 1 fait de toute la racine un
+vaisseau ; l'essai 3 déforme la plante (triangles, renflements). Choix de Claude (règles du
+projet) : `pin_inner` (nuit à la plante) est retiré du code ; `vein_steep` et `vein_young`
+restent, éteints : bloqués par les boucles de la tige, pas réfutés. Mesures et outils restent.
+
+Ce qui reste désigné, déjà vu au premier lot des vaisseaux (2026-12-09) : la tige mûre fait
+l'essentiel de l'auxine (80 %, la pointe 10 à 17 %), un peu partout ; sans source en haut et
+puits en bas qui dominent, rien n'oriente la canalisation. Question présentée à Mickaël.

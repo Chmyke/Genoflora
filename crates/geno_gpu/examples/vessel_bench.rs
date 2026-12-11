@@ -85,8 +85,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 joins,
                 stem,
                 root,
+                along,
             } = strand(&sim.snapshot()?, &held);
-            println!("  step {s}: {vessels} vessels, joins {joins}, stem {stem:.3}, root {root:.3}");
+            println!(
+                "  step {s}: {vessels} vessels, joins {joins}, stem {stem:.3}, root {root:.3}, along {along:.2}"
+            );
         }
         let veined = sim.snapshot()?;
         println!("  held still {still} steps:");

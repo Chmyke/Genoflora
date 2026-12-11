@@ -94,6 +94,12 @@ pub struct Params {
     /// How many more rounds, within one step, the sap moves along the vessels
     /// (`vessels::rounds`), a whole number. PROTOTYPE (2026-12-11), judge and card, off by default.
     pub sap_rounds: f32,
+    /// How far a mature cell loses the competence to take on or lose the vessel identity
+    /// (`vessels::vein_competent`). PROTOTYPE (2026-12-11), judge and card, off by default.
+    pub vein_young: f32,
+    /// Hill exponent of the vessel identity a flow of auxin calls for (`vessels::called`); 0
+    /// keeps the answer that saturates. PROTOTYPE (2026-12-11), judge and card, off by default.
+    pub vein_steep: f32,
     /// How far the heavy grains settled on the lower side of a cell pull its pumps down (0: the
     /// cell does not sense gravity).
     pub gravisense: f32,
@@ -393,6 +399,8 @@ impl Params {
             "sugar_flow" => &mut self.sugar_flow,
             "vein_loads" => &mut self.vein_loads,
             "sap_rounds" => &mut self.sap_rounds,
+            "vein_young" => &mut self.vein_young,
+            "vein_steep" => &mut self.vein_steep,
             "flux_half" => &mut self.flux_half,
             "pin_leaves" => &mut self.pin_leaves,
             "gravisense" => &mut self.gravisense,
@@ -507,6 +515,8 @@ impl Default for Params {
             sugar_flow: 0.0,
             vein_loads: 0.0,
             sap_rounds: 0.0,
+            vein_young: 0.0,
+            vein_steep: 0.0,
             flux_half: 0.01,
             pin_leaves: 0.0,
             gravisense: 0.3,

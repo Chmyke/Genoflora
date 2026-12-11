@@ -21,6 +21,7 @@
 | Canalisation de la tige : où drainent les cellules, ce qui fait le brin (sonde `vessel_bench`, colonne `toward`), essais | Feuille de route, « Canalisation de la tige » (fin du journal) |
 | Fontaine de la racine : la racine meurt de faim pendant la disette (`sugar::pace`, sonde `root` sur le juge), essais | Feuille de route, « Fontaine de la racine » (fin du journal) |
 | Cotylédons : du sucre fait par les cellules jeunes (`sugar::made`, `plastid_young`), la racine qui survit, essais | Feuille de route, « Cotylédons » (fin du journal) |
+| Vaisseaux en brins : plaques, auxine qui tourne en rond, `Strand::along`, sonde `first_nan`, auxine négative après division | Feuille de route, « Vaisseaux en brins » (fin du journal) |
 | Vaisseaux et sous-pas adoptés ; films et GIF (`geno_view --film`, `tools/Film.py`), ce que montrent les images | Feuille de route, « Adoption des vaisseaux et du sous-pas » (fin du journal) |
 | Sous-pas de la sève (`sap_rounds`), file du GPU bornée, essais | Feuille de route, « Sous-pas de la sève » (fin du journal) |
 | Racine courte : le sucre ne descend pas assez vite, vaisseaux portés sur la carte, chargement du phloème (`vein_loads`), essais | Feuille de route, « Racine courte » (fin du journal) |

@@ -5,7 +5,7 @@
 //! share of all the auxin the plant makes per step that the slice makes (`rules::turnover`), the
 //! share of its cells young enough to divide, and what calls the relay there (`rules::finish`):
 //! cytokinin as the cell reads it through the restraint, and sugar through TOR; last, the share
-//! of its cells that are vessels (`bench::VESSEL`).
+//! of its cells that are vessels (`bench::VESSEL`); then whether they make one strand.
 //! Usage: cargo run --release -p geno_gpu --example sources -- <steps> [seed=1] [capacity=8192]
 //!        [judge=1] [any parameter of the genome, as name=value]
 //! `judge=1` grows the seedling on the judge instead of the card (slow: every pair at every
@@ -121,6 +121,89 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             .map(|i| c.sap[i][geno_sim::cells::SUGAR])
             .sum::<f32>(),
         sugar_made.iter().sum::<f32>(),
+    );
+    // Cells holding a number that is not finite: a rule that blew up somewhere.
+    let broken: Vec<usize> = (0..c.count)
+        .filter(|&i| {
+            let cell = c.get(i);
+            !(cell
+                .pr
+                .iter()
+                .chain(&cell.h)
+                .chain(&cell.sap)
+                .chain(&cell.pin)
+                .all(|v| v.is_finite())
+                && cell.youth.is_finite()
+                && cell.meristem.is_finite())
+        })
+        .collect();
+    if let Some(&i) = broken.first() {
+        println!("broken: {} cells not finite, first {:?}", broken.len(), c.get(i));
+    }
+    // How auxin flows through the cells, slice by slice (`rules::Gathered::flux` over the
+    // volume, as `vessels::becomes` reads it): share of cells with a strong flow (above
+    // `vein_half`), how squarely those flow along the plant (unsigned cosine with gravity; a
+    // tissue flowing every which way reads one half), and the net flow down over all the flow
+    // (one: all of it goes down; zero: it churns).
+    let still = geno_sim::still::Still::new(&p, &c);
+    let flows: Vec<[f32; 3]> = (0..c.count)
+        .map(|i| still.gathered(i).flux.map(|v| v / c.pr[i][3].powi(3)))
+        .collect();
+    println!("flow by slice: height cells | strong | along | net down");
+    let mut top = hi;
+    while top > lo {
+        let inside: Vec<usize> = (0..c.count)
+            .filter(|&i| height(i) <= top && height(i) > top - slice)
+            .collect();
+        let size = |f: &[f32; 3]| (f[0] * f[0] + f[1] * f[1] + f[2] * f[2]).sqrt();
+        let down = |f: &[f32; 3]| f[0] * p.gravity[0] + f[1] * p.gravity[1] + f[2] * p.gravity[2];
+        let strong: Vec<usize> = inside
+            .iter()
+            .copied()
+            .filter(|&i| size(&flows[i]) > p.vein_half)
+            .collect();
+        let total: f32 = inside.iter().map(|&i| size(&flows[i])).sum();
+        println!(
+            "{:6.1} {:5} | {:.2} | {:.2} | {:.2}",
+            top - 0.5 * slice,
+            inside.len(),
+            strong.len() as f32 / inside.len().max(1) as f32,
+            strong
+                .iter()
+                .map(|&i| (down(&flows[i]) / size(&flows[i])).abs())
+                .sum::<f32>()
+                / strong.len().max(1) as f32,
+            inside.iter().map(|&i| down(&flows[i])).sum::<f32>() / total.max(1e-12),
+        );
+        top -= slice;
+    }
+    // Cells holding less than no hormone: more sent than held.
+    let negative: Vec<usize> = (0..c.count)
+        .filter(|&i| c.h[i].iter().any(|&v| v < 0.0))
+        .collect();
+    println!(
+        "negative: {} cells hold less than no hormone, lowest auxin {:.3}, of which {} vessels",
+        negative.len(),
+        negative.iter().map(|&i| c.h[i][0]).fold(0.0f32, f32::min),
+        negative
+            .iter()
+            .filter(|&&i| c.sap[i][geno_sim::cells::VEIN] >= geno_sim::bench::VESSEL)
+            .count()
+    );
+    // The vessels as one strand or as patches (`bench::strand`).
+    let strand = geno_sim::bench::strand(&c, &p);
+    println!(
+        "vessels: {} cells, joins top to bottom {}, widest stem slice {:.2}, root median {:.2}, along {:.2}",
+        strand.vessels, strand.joins, strand.stem, strand.root, strand.along
+    );
+    // The same reading on one cell in four taken blind: how the tissue itself lies.
+    let mut blind = c.clone();
+    for (i, sap) in blind.sap.iter_mut().enumerate() {
+        sap[geno_sim::cells::VEIN] = if i % 4 == 0 { 1.0 } else { 0.0 };
+    }
+    println!(
+        "tissue: one cell in four, along {:.2}",
+        geno_sim::bench::strand(&blind, &p).along
     );
     // The criterion of the lot (Feuille de route): the tip makes most of the auxin, the stem
     // below it has matured, the tip lives.

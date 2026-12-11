@@ -557,7 +557,7 @@ pub fn finish(me: &Cell, g: &Gathered, p: &Params) -> Cell {
     if p.growth_cost > 0.0 {
         sap[SUGAR] = (sap[SUGAR] - p.growth_cost * (r.powi(3) - volume)).max(0.0);
     }
-    sap[VEIN] = vessels::becomes(p, me.sap[VEIN], dot(&g.flux, &g.flux).sqrt() / volume);
+    sap[VEIN] = vessels::becomes(p, me.sap[VEIN], dot(&g.flux, &g.flux).sqrt() / volume, me.youth);
     let mut at = [0, 1, 2].map(|k| pi[k] + held * g.disp[k]);
     if cut::is_cut(&shape) {
         let (round, shift) = settle_faces(&shape, g, p, r);

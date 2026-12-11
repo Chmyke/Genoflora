@@ -21,13 +21,48 @@
 
 use crate::params::Params;
 
-/// New vessel identity of a cell that holds `vein` (0 to 1) and through which `flow` auxin
-/// flows (a concentration per step, the length of `Gathered::flux` over the volume): toward
-/// `flow / (vein_half + flow)`, up or down.
+/// New vessel identity of a cell of youth `youth` that holds `vein` (0 to 1) and through which
+/// `flow` auxin flows (a concentration per step, the length of `Gathered::flux` over the volume):
+/// toward `called(flow)`, up or down, as far as the cell is still competent (`vein_competent`).
 #[inline]
-pub fn becomes(p: &Params, vein: f32, flow: f32) -> f32 {
-    let called = flow / (p.vein_half + flow).max(f32::MIN_POSITIVE);
-    vein + p.vein_rate * (called - vein)
+pub fn becomes(p: &Params, vein: f32, flow: f32, youth: f32) -> f32 {
+    vein + p.vein_rate * vein_competent(p, youth) * (called(p, flow) - vein)
+}
+
+/// The vessel identity a flow of auxin `flow` calls for: `flow / (vein_half + flow)`, or, as
+/// far as `vein_steep` says, a switch `flow^n / (vein_half^n + flow^n)` with `n = vein_steep`.
+/// A cell commits to the vessel through a switch: auxin flowing through it switches on
+/// MONOPTEROS, which switches on ATHB8, which feeds back on both (Donner et al. 2009, Scarpella et
+/// al. 2006). Models of canalisation lay narrow veins only when the answer to the flow grows
+/// faster than the flow; one that saturates lays broad ones (Feugier et al. 2005). Measured
+/// 2026-12-11 on the card (bench seedling, 24000 steps): with the answer that saturates, most
+/// cells with some flow become vessels, in patches, their touching pairs as squarely along the
+/// plant as any four cells of the tissue (0.58 to 0.60 against 0.57).
+/// PROTOTYPE (2026-12-11), judge and card, off in the default genome.
+#[inline]
+pub fn called(p: &Params, flow: f32) -> f32 {
+    if p.vein_steep > 0.0 {
+        let (f, h) = (flow.powf(p.vein_steep), p.vein_half.powf(p.vein_steep));
+        f / (h + f).max(f32::MIN_POSITIVE)
+    } else {
+        flow / (p.vein_half + flow).max(f32::MIN_POSITIVE)
+    }
+}
+
+/// How far a cell of youth `youth` can still take on or lose the vessel identity: 1 at full
+/// youth, `1 - vein_young` once mature. Strands are laid in the young tissue under a tip, as
+/// procambium, where the auxin drained from the tip runs in narrow files, and the mature stem
+/// keeps the strands it inherits; mature cells take the identity on only after a wound (Sachs
+/// 1981, Scarpella et al. 2006: the vascular pattern is set while the tissue is young; Esau 1965:
+/// procambium differentiates just behind the apex). Measured 2026-12-11 on the card (bench
+/// seedling, 24000 steps): vessels made by every cell, mature or not, lie as patches, their
+/// touching pairs as squarely along the plant as any four cells of the tissue (0.58 to 0.60
+/// against 0.57), because the mature stem, which makes most of the auxin a little everywhere
+/// (`production`), carries a flow spread over its whole section.
+/// PROTOTYPE (2026-12-11), judge and card, off in the default genome.
+#[inline]
+pub fn vein_competent(p: &Params, youth: f32) -> f32 {
+    1.0 - p.vein_young + p.vein_young * youth
 }
 
 /// How many times its auxin pumps a cell of vessel identity `vein` carries.
@@ -108,12 +143,49 @@ mod tests {
     #[test]
     fn a_cell_becomes_a_vessel_where_auxin_flows_and_goes_back_where_it_stops() {
         let p = on();
-        assert_eq!(becomes(&p, 0.0, 0.0), 0.0);
-        let rich = becomes(&p, 0.0, 9.0);
+        assert_eq!(becomes(&p, 0.0, 0.0, 1.0), 0.0);
+        let rich = becomes(&p, 0.0, 9.0, 1.0);
         assert!((rich - 0.09).abs() < 1e-6, "{rich}");
-        assert!(becomes(&p, 0.0, 1.0) < rich);
+        assert!(becomes(&p, 0.0, 1.0, 1.0) < rich);
         // No flow left: the identity fades.
-        assert!((becomes(&p, 0.7, 0.0) - 0.63).abs() < 1e-6);
+        assert!((becomes(&p, 0.7, 0.0, 1.0) - 0.63).abs() < 1e-6);
+        // Youth plays no part unless `vein_young` says so.
+        assert_eq!(becomes(&p, 0.7, 0.0, 0.0), becomes(&p, 0.7, 0.0, 1.0));
+    }
+
+    #[test]
+    fn a_steep_answer_makes_a_vessel_only_of_a_strong_flow() {
+        let steep = Params {
+            vein_steep: 4.0,
+            ..on()
+        };
+        // At the half flow both answers give one half.
+        assert!((called(&steep, 1.0) - 0.5).abs() < 1e-6);
+        assert!((called(&on(), 1.0) - 0.5).abs() < 1e-6);
+        // Below it, the switch answers far less; above it, far more.
+        assert!((called(&steep, 0.5) - 1.0 / 17.0).abs() < 1e-6);
+        assert!((called(&on(), 0.5) - 1.0 / 3.0).abs() < 1e-6);
+        assert!((called(&steep, 2.0) - 16.0 / 17.0).abs() < 1e-6);
+        assert_eq!(called(&steep, 0.0), 0.0);
+    }
+
+    #[test]
+    fn a_mature_cell_keeps_the_vessel_identity_it_has_as_far_as_vein_young_says() {
+        let p = Params {
+            vein_young: 1.0,
+            ..on()
+        };
+        // Mature: no flow makes it a vessel, no lack of flow unmakes it.
+        assert_eq!(becomes(&p, 0.0, 9.0, 0.0), 0.0);
+        assert_eq!(becomes(&p, 0.7, 0.0, 0.0), 0.7);
+        // Young: as before.
+        assert!((becomes(&p, 0.0, 9.0, 1.0) - 0.09).abs() < 1e-6);
+        // Half way.
+        let half = Params {
+            vein_young: 0.5,
+            ..on()
+        };
+        assert!((becomes(&half, 0.0, 9.0, 0.0) - 0.045).abs() < 1e-6);
     }
 
     #[test]
@@ -129,7 +201,7 @@ mod tests {
     #[test]
     fn everything_is_still_when_the_vessels_are_off() {
         let p = Params::default();
-        assert_eq!(becomes(&p, 0.3, 5.0), 0.3);
+        assert_eq!(becomes(&p, 0.3, 5.0, 0.0), 0.3);
         assert_eq!(pumps(&p, 1.0), 1.0);
         assert_eq!(takes(&p, 1.0), 1.0);
         assert_eq!(loads(&p, 1.0), 1.0);

@@ -54,6 +54,13 @@ pub struct Strand {
     /// Median share of vessels in a slice across the root (below where the seed was), its tip
     /// included: a short root would otherwise be left without a slice to read.
     pub root: f32,
+    /// How squarely two vessels that touch sit one above the other: the mean, over every pair of
+    /// touching vessels, of the cosine between the line joining them and gravity, unsigned. A
+    /// file of cells along the plant reads 1; a lump of a lattice reads about a third, sideways
+    /// contacts outnumbering those along the plant (0 when no two vessels touch). Patches and
+    /// strands can both join the ends of a plant; this tells them apart (measured 2026-12-11:
+    /// the patches of the bench seedling join its ends on four seeds of four).
+    pub along: f32,
 }
 
 fn height(p: &Params, at: &[f32; 4]) -> f32 {
@@ -90,6 +97,18 @@ pub fn strand(c: &Cells, p: &Params) -> Strand {
             }
         }
     }
+    let (mut sum, mut pairs) = (0.0f32, 0usize);
+    for (a, &i) in vessels.iter().enumerate() {
+        for &j in &vessels[a + 1..] {
+            if touching(c, p, i, j) {
+                let d = [0, 1, 2].map(|k| c.pr[i][k] - c.pr[j][k]);
+                let n = (d[0] * d[0] + d[1] * d[1] + d[2] * d[2]).sqrt();
+                let g = d[0] * p.gravity[0] + d[1] * p.gravity[1] + d[2] * p.gravity[2];
+                sum += (g / n.max(f32::MIN_POSITIVE)).abs();
+                pairs += 1;
+            }
+        }
+    }
     let joins = vessels
         .iter()
         .zip(&reached)
@@ -118,6 +137,7 @@ pub fn strand(c: &Cells, p: &Params) -> Strand {
         joins,
         stem: stem.last().copied().unwrap_or(0.0),
         root: root.get(root.len() / 2).copied().unwrap_or(0.0),
+        along: if pairs == 0 { 0.0 } else { sum / pairs as f32 },
     }
 }
 
@@ -219,9 +239,23 @@ mod tests {
                 vessels: 0,
                 joins: false,
                 stem: 0.0,
-                root: 0.0
+                root: 0.0,
+                along: 0.0
             }
         );
+    }
+
+    #[test]
+    fn a_file_of_vessels_lies_along_the_plant_and_a_lump_does_not() {
+        let (c, p) = column(30, &[]);
+        assert!((strand(&c, &p).along - 1.0).abs() < 1e-6);
+        // A lump of 3 x 3 x 3 vessels in the middle of the column: as many contacts sideways
+        // as twice those along the plant.
+        let (mut lump, p) = column(30, &[]);
+        lump.sap.iter_mut().for_each(|s| s[VEIN] = 0.0);
+        (9 * 14..9 * 17).for_each(|i| lump.sap[i][VEIN] = 1.0);
+        let along = strand(&lump, &p).along;
+        assert!((along - 1.0 / 3.0).abs() < 1e-6, "{along}");
     }
 
     #[test]

@@ -55,6 +55,17 @@ impl Still {
             near,
         }
     }
+
+    /// What cell `i` gathers from its listed neighbours, as the next step would (for probes that
+    /// read a plant's flows without stepping it).
+    pub fn gathered(&self, i: usize) -> Gathered {
+        let me = self.cur.get(i);
+        let mut g = Gathered::default();
+        for &j in &self.near[self.starts[i]..self.starts[i + 1]] {
+            interact(&me, &self.cur.get(j), &self.p, &mut g);
+        }
+        g
+    }
 }
 
 impl Engine for Still {
