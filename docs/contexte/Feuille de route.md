@@ -201,7 +201,12 @@ Le reste de ce fichier est le journal des mesures : n'y chercher qu'une section 
   bit près (chacun valait zéro).
 - Sous-pas de la sève (2026-12-11) : `sap_rounds` (juge et carte, éteint) ; avec les vaisseaux,
   le sucre atteint le bout de la racine, rapport racine / tige 0,43 à 0,45 (8 tours), 0,40 à
-  0,48 (24) ; le transport ne limite plus, la plante entière manque de sucre. Adoption soumise.
+  0,48 (24) ; le transport ne limite plus, la plante entière manque de sucre. Adopté dans la
+  plantule de banc par Mickaël (2026-12-11), avec 8 tours. Plantule de banc, à ce jour :
+  `photo=0.004 growth_cost=0.12 sugar_spread=0.01 tor_young=1 relay_young=1 tor_relay=1
+  commit_half=0.3 commit_steep=4 restraint_dual=1 plastid_young=0.2 identity_rate=0.01
+  identity_self=0.2 vein_rate=0.01 vein_half=0.3 vein_pumps=2 sugar_flow=0.1 sap_rounds=8`, sur
+  la carte.
 - Racine courte (2026-12-11) : deux essais, aucun adopté ; les vaisseaux portés sur la carte
   allongent la racine d'un tiers (rapport à la tige 0,37 à 0,44 pour 0,5 demandé), le chargement
   du phloème (`vein_loads`) n'ajoute rien. Le sucre ne peut avancer que d'une cellule par pas :
@@ -209,9 +214,9 @@ Le reste de ce fichier est le journal des mesures : n'y chercher qu'une section 
 - Racine qui s'affaiblit (2026-12-11) : cause mesurée, `pin_leaves` (adopté le 2026-12-10 sur
   8000 pas) fait perdre son chemin à la racine sur deux graines sur quatre dès le pas 16000 ;
   sans lui, la racine vit au pas 24000 sur les quatre. Retiré de la plantule de banc (A1).
-  Plantule de banc, à ce jour : `photo=0.004 growth_cost=0.12 sugar_spread=0.01 tor_young=1
+  Plantule de banc alors : `photo=0.004 growth_cost=0.12 sugar_spread=0.01 tor_young=1
   relay_young=1 tor_relay=1 commit_half=0.3 commit_steep=4 restraint_dual=1 plastid_young=0.2
-  identity_rate=0.01 identity_self=0.2`, sur la carte.
+  identity_rate=0.01 identity_self=0.2` (vaisseaux et sous-pas ajoutés depuis, voir plus haut).
 - Plantule de banc sur la carte (2026-12-10) : ses règles tournent sur la carte, comparées au
   juge (`the_bench_seedling_lives_like_on_the_judge`), 7 s par graine au lieu de 4 min ; mêmes
   chiffres que le juge au pas 8000. Elle tient jusqu'à 25000 cellules (pointe vivante, tige mûre,
@@ -831,6 +836,12 @@ elle-même les problèmes, le but étant une plante visuellement convaincante) :
   puis le profil du centre au bord du foyer le plus haut (mesure `checks::profile`), la coupe
   sous le sommet et trois coupes en travers de la tige (`checks::under`, `checks::across`).
 - La vue 3D et `--capture` acceptent aussi les paramètres du génome par leur nom.
+- Le film (2026-12-11, demande de Mickaël : voir planches et GIF à chaque changement) :
+  `geno_view --film sorties/films/nom [steps=24000] [frames=48] [modes=2,9,10] [cut] [up=130]
+  [down=70] [paramètre=valeur]` écrit une image par couleur tous les `steps/frames` pas, toutes
+  cadrées pareil du début à la fin, pour comparer deux plantes. `python tools/Film.py gif ...`
+  les met côte à côte en GIF, `python tools/Film.py board ...` en planche. Couleurs ajoutées à
+  la vue : 9 sucre (lu comme TOR, même échelle pour toutes les plantes), 0 vaisseaux.
 
 Ce que la première planche a montré, et que les chiffres seuls cachaient (plante de référence,
 8 000, 16 000 et 24 000 pas) :
@@ -3530,3 +3541,23 @@ transport n'est plus ce qui limite. Ce que montrent les deux essais, c'est une p
 pauvre en sucre (0,03 à 0,04 lu partout, sauf au sommet), donc une racine qui pousse au rythme
 de ce que la plante fabrique. Troisième essai non utilisé. Adoption dans la plantule de banc
 présentée à Mickaël.
+
+### Adoption des vaisseaux et du sous-pas, et ce que montrent les images (2026-12-11)
+
+Décision de Mickaël : adopter `vein_rate=0.01 vein_half=0.3 vein_pumps=2 sugar_flow=0.1
+sap_rounds=8` dans la plantule de banc, et voir désormais planches et GIF à chaque changement.
+Outil ajouté pour ça : `geno_view --film` et `tools/Film.py` (« Outils pour juger seul »), avec
+deux couleurs neuves dans la vue, sucre et vaisseaux. Images dans `sorties/films/` (hors dépôt) :
+une planche par couleur (avant, après, quatre graines, pas 24000), deux GIF de la pousse.
+
+Ce que les images montrent et que les chiffres taisaient :
+
+- Avant : une plante en tubercule, large, avec des foyers jeunes sur les flancs ; la tige est la
+  plus riche en sucre, le bout de la racine n'en a pas. Après : une colonne plus fine, un seul
+  sommet jeune, plus de foyers sur les flancs, une racine plus longue qui part un peu de biais ;
+  le sucre est presque égal partout, racine comprise, mais plus bas dans la tige.
+- Les vaisseaux ne font pas de brins : ce sont des plaques dans la tige, et un manchon plein au
+  bout de la racine. Le réel fait des files continues de cellules (le canal de l'auxine, Sachs).
+  C'est le premier défaut visible à traiter, avant la plante qui manque de sucre.
+- La disparition des foyers de flanc est à comprendre : le sucre plus bas dans la tige pourrait
+  les éteindre (non mesuré).

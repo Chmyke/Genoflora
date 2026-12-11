@@ -1,13 +1,21 @@
 //! The window: one seed grows live on the graphics card and is drawn where it lives.
 //!
 //! Usage: geno_view                      opens the window
-//!        geno_view --capture out.png [steps=21000] [mode=1..8] [cut] [parameter=value]
+//!        geno_view --capture out.png [steps=21000] [mode=1..10] [cut] [parameter=value]
 //!                                       grows a seed without a window and writes one picture
 //!        geno_view --sheet out.png [steps=24000] [shots=3] [parameter=value]
 //!                                       same, and writes one picture of the plant cut open per
 //!                                       age (rows) and per colour (columns), to judge it at a glance
 //!
-//! Keys: space pauses, right arrow runs one step (and pauses), 1 to 8 choose what the colour
+//!        geno_view --film dir [steps=24000] [frames=48] [modes=1,2,9] [cut] [up=130] [down=70]
+//!                                       [sugar_top=0.1] [parameter=value]
+//!                                       same, and writes one picture per colour every
+//!                                       steps/frames steps (dir/<mode>/0001.png...), all framed
+//!                                       alike from first to last so
+//!                                       that the films of two plants compare; tools/Film.py
+//!                                       turns them into a GIF
+//!
+//! Keys: space pauses, right arrow runs one step (and pauses), 1 to 9 and 0 choose what the colour
 //! shows, C cuts the plant open, up and down change the pace (down to one step every 64 pictures),
 //! F follows the plant again. Mouse: left drag turns, right drag moves up and
 //! down, wheel zooms.
@@ -40,6 +48,66 @@ fn framing(cells: &Cells, p: &Params) -> Camera {
     Camera::framing(up + 2.0, down + 2.0)
 }
 
+fn film(args: &[String]) -> Result<(), Failure> {
+    let dir = std::path::Path::new(args.first().ok_or("missing output folder")?);
+    let (mut steps, mut frames, mut cut) = (24_000u32, 48u32, false);
+    let mut modes = vec![Mode::Light];
+    let (mut up, mut down) = (130.0f32, 70.0f32);
+    let mut sugar_top = Look::new(Camera::framing(1.0, 1.0)).sugar_top;
+    let mut p = Params::default();
+    for arg in &args[1..] {
+        match arg.split_once('=') {
+            Some(("steps", v)) => steps = v.parse()?,
+            Some(("frames", v)) => frames = v.parse()?,
+            Some(("up", v)) => up = v.parse()?,
+            Some(("down", v)) => down = v.parse()?,
+            Some(("sugar_top", v)) => sugar_top = v.parse()?,
+            Some(("modes", v)) => {
+                modes = v
+                    .split(',')
+                    .map(|n| -> Result<Mode, Failure> {
+                        let n: usize = n.parse()?;
+                        Ok(*Mode::ALL.get(n.wrapping_sub(1)).ok_or("modes go from 1 to 10")?)
+                    })
+                    .collect::<Result<_, _>>()?;
+            }
+            None if arg == "cut" => cut = true,
+            Some((name, v)) => p.set(name, v)?,
+            None => return Err(format!("unknown argument {arg}").into()),
+        }
+    }
+    for &mode in &modes {
+        std::fs::create_dir_all(dir.join((mode as u32 + 1).to_string()))?;
+    }
+    let frames = frames.max(1);
+    let mut sim = GpuSim::new(&p, &Cells::seed(&p, CAPACITY, 1.0), Adapter::Hardware)?;
+    let renderer = Renderer::new(sim.device(), STILL);
+    let mut look = Look {
+        cut,
+        sugar_top,
+        ..Look::new(Camera::framing(up, down))
+    };
+    let (width, height) = (480, 720);
+    for frame in 1..=frames {
+        geno_sim::checks::run(&mut sim, steps / frames, Some(p.divide_every));
+        if modes.iter().any(|m| m.hormone().is_some()) {
+            let cells = sim.snapshot()?;
+            look.tops = [0, 1, 2, 3].map(|hormone| high(&cells, hormone));
+        }
+        for &mode in &modes {
+            look.mode = mode;
+            let rgba = still(&mut sim, &renderer, &p, &look, width, height)?;
+            let to = dir
+                .join((mode as u32 + 1).to_string())
+                .join(format!("{frame:04}.png"));
+            std::fs::write(to, png::encode(width, height, &rgba))?;
+        }
+    }
+    let names: Vec<&str> = modes.iter().map(|m| m.label()).collect();
+    println!("{}: {frames} pictures of {}", dir.display(), names.join(", "));
+    Ok(())
+}
+
 fn capture(args: &[String]) -> Result<(), Failure> {
     let out = args.first().ok_or("missing output file")?;
     let (mut steps, mut mode, mut cut) = (21_000u32, Mode::Light, false);
@@ -49,7 +117,7 @@ fn capture(args: &[String]) -> Result<(), Failure> {
             Some(("steps", v)) => steps = v.parse()?,
             Some(("mode", v)) => {
                 let n: usize = v.parse()?;
-                mode = *Mode::ALL.get(n.wrapping_sub(1)).ok_or("mode goes from 1 to 8")?;
+                mode = *Mode::ALL.get(n.wrapping_sub(1)).ok_or("mode goes from 1 to 10")?;
             }
             None if arg == "cut" => cut = true,
             Some((name, v)) => p.set(name, v)?,
@@ -295,6 +363,8 @@ impl App {
             KeyCode::Digit6 | KeyCode::Numpad6 => self.look.mode = Mode::ALL[5],
             KeyCode::Digit7 | KeyCode::Numpad7 => self.look.mode = Mode::ALL[6],
             KeyCode::Digit8 | KeyCode::Numpad8 => self.look.mode = Mode::ALL[7],
+            KeyCode::Digit9 | KeyCode::Numpad9 => self.look.mode = Mode::ALL[8],
+            KeyCode::Digit0 | KeyCode::Numpad0 => self.look.mode = Mode::ALL[9],
             _ => return,
         }
         let title = self.title();
@@ -399,6 +469,9 @@ fn main() -> Result<(), Failure> {
     let args: Vec<String> = std::env::args().skip(1).collect();
     if args.first().is_some_and(|a| a == "--sheet") {
         return sheet(&args[1..]);
+    }
+    if args.first().is_some_and(|a| a == "--film") {
+        return film(&args[1..]);
     }
     if args.first().is_some_and(|a| a == "--capture") {
         return capture(&args[1..]);

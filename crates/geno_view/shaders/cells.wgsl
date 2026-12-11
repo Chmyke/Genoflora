@@ -62,6 +62,8 @@ fn shown(i: u32) -> f32 {
         case 7u { return sqrt(hh[i].z / volume / V.look.z); }
         case 4u { return 0.5 + 0.5 * dot(q.xyz, V.sky.xyz); }
         case 5u { return length(q.xyz); }
+        case 8u { return sqrt(life[i].d.x / volume / V.look.z); }
+        case 9u { return life[i].d.y; }
         default { return 0.0; }
     }
 }

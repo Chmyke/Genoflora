@@ -34,10 +34,14 @@ pub enum Mode {
     Relay = 6,
     /// What the skin of a shoot tip sends back to hold the relay.
     Restraint = 7,
+    /// Sugar concentration, on a fixed scale (`Look::sugar_top`) so that two plants compare.
+    Sugar = 8,
+    /// How far the cell belongs to a vessel.
+    Vessel = 9,
 }
 
 impl Mode {
-    pub const ALL: [Mode; 8] = [
+    pub const ALL: [Mode; 10] = [
         Mode::Light,
         Mode::Youth,
         Mode::Auxin,
@@ -46,6 +50,8 @@ impl Mode {
         Mode::PumpsStrength,
         Mode::Relay,
         Mode::Restraint,
+        Mode::Sugar,
+        Mode::Vessel,
     ];
 
     /// The hormone this mode shows (its index in a cell's hormones), if it shows one.
@@ -70,6 +76,8 @@ impl Mode {
             Mode::PumpsStrength => "Pompes, force",
             Mode::Relay => "Relais",
             Mode::Restraint => "Signal de retenue",
+            Mode::Sugar => "Sucre",
+            Mode::Vessel => "Vaisseaux",
         }
     }
 }
@@ -164,6 +172,10 @@ pub struct Look {
     /// Concentrations shown as the top of the colour scale: auxin, cytokinin, restraint signal,
     /// relay (the order of a cell's hormones).
     pub tops: [f32; 4],
+    /// Sugar concentration shown as the top of its colour scale. Fixed, not taken from the
+    /// plant: the plants of the bench seedling hold about a twentieth of `reserve_half`, and two
+    /// plants drawn on one scale compare.
+    pub sugar_top: f32,
 }
 
 impl Look {
@@ -173,6 +185,7 @@ impl Look {
             mode: Mode::Light,
             cut: false,
             tops: [8.0, 4.0, 0.3, 2.0],
+            sugar_top: 0.1,
         }
     }
 
@@ -209,7 +222,10 @@ impl Look {
             [
                 self.mode as u32 as f32,
                 p.surface,
-                self.tops[self.mode.hormone().unwrap_or(0)],
+                match self.mode {
+                    Mode::Sugar => self.sugar_top,
+                    _ => self.tops[self.mode.hormone().unwrap_or(0)],
+                },
                 0.0,
             ],
         ];
