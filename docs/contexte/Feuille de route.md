@@ -199,6 +199,9 @@ Le reste de ce fichier est le journal des mesures : n'y chercher qu'une section 
   `ck_production`, la tenue de la peau (`skin_hold`, `skin_reach`, `skin_firm`, `skin_yield` et
   l'état `Cell::slack`), `pin_plate`, `pin_heeds`. Avec les réglages par défaut, le juge reste au
   bit près (chacun valait zéro).
+- Auxine de la tige mûre (2026-12-11) : `made_cytoplasm` (juge et carte, éteint) fait passer la
+  pointe de 10 à 15-20 % de l'auxine, sans orienter le flux de la tige ; cause désignée, les
+  pompes de la tige n'ont pas d'axe hérité vers la racine (état neuf de cellule, décision soumise).
 - Vaisseaux en brins (2026-12-11) : trois essais, aucun adopté ; les vaisseaux sont des
   plaques (alignement 0,58 à 0,60, comme le tissu) parce que l'auxine tourne en rond dans la tige
   (flux net vers le bas 0,05 à 0,25 du flux). `vein_young` et `vein_steep` restent éteints
@@ -3620,3 +3623,38 @@ restent, éteints : bloqués par les boucles de la tige, pas réfutés. Mesures 
 Ce qui reste désigné, déjà vu au premier lot des vaisseaux (2026-12-09) : la tige mûre fait
 l'essentiel de l'auxine (80 %, la pointe 10 à 17 %), un peu partout ; sans source en haut et
 puits en bas qui dominent, rien n'oriente la canalisation. Question présentée à Mickaël.
+
+### La tige mûre fabrique moins d'auxine : un essai, puis l'axe des cellules (2026-12-11)
+
+Décision de Mickaël (« oui, ouvre-le ») : que la tige mûre fabrique moins d'auxine que la
+pointe, par une cause locale ; trois essais au plus, planche et GIF à la fin.
+
+Mesure (sonde `sources`, tableau « making by slice » ajouté : volume moyen, part de l'auxine
+faite, part du fond, part perdue ; plantule adoptée, graine 2, pas 24000) : le fond
+(`production`, chaque cellule en proportion de son volume) fait 77 % de l'auxine ; les cellules de
+la tige mûre ont deux à trois fois le volume de celles de la pointe (2,0 contre 0,7) ; le seul
+puits est le bout de la racine (36 % de toute l'auxine y est détruite). Critère fixé avant :
+pointe à 0,4 de l'auxine au moins, flux net vers le bas d'au moins 0,5 dans la tige, sommet et
+racine vivants.
+
+Règle neuve (`made_cytoplasm`, `rules::cytoplasm`, juge et carte, éteinte, test
+`a_cell_past_dividing_size_makes_no_more_than_its_cytoplasm`, contrôle carte contre juge) : une
+cellule fabrique par son cytoplasme, qui cesse de grandir passé la taille de division (la cellule
+mûre grandit par sa vacuole, Esau 1965 ; Owens et Poole 1979).
+
+| Essai | Pointe (part de l'auxine) | Fond | Flux net vers le bas, tige | Alignement des vaisseaux | Plante |
+|---|---|---|---|---|---|
+| actuel | 0,09 à 0,11 | 0,77 | 0,18 à 0,25 (graine 2) | 0,58 à 0,60 | tige 120 à 124, sommet 0,80 |
+| 1 : `made_cytoplasm=1` | 0,15 à 0,20 | 0,65 (graine 2) | 0,18 à 0,24 | 0,59 à 0,61 | inchangée (121 à 124, 0,80 à 0,82) |
+
+La pointe gagne la moitié de sa part, sans dommage, mais le flux de la tige ne s'oriente pas.
+Mesure ajoutée (colonne « pumps down ») : les pompes de la tige ne pointent nulle part en
+moyenne (−0,10 à 0,35 vers le bas, un sur un pointant toutes en bas). Dans le réel, les cellules
+intérieures de la tige et de la racine portent leurs pompes du côté racine par défaut (PIN1
+basal, par un axe propre à la cellule hérité de l'embryon et de la mère à chaque division,
+Kleine-Vehn et al. 2008, Wisniewska et al. 2006) ; la tige transporte l'auxine vers le bas même en
+apesanteur. Le modèle n'a pas cet axe : la graine naît avec ses pompes vers la racine
+(`seed_polarity`), mais ce n'est que la position des pompes, qui se perd en quelques milliers de
+pas. Un axe qui dure demande un état neuf pour chaque cellule (format des cellules, juge et
+carte) : choix d'architecture présenté à Mickaël, les deux essais restants ne sont pas utilisés.
+`made_cytoplasm` : adoption dans la plantule de banc présentée à Mickaël.

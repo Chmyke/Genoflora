@@ -415,6 +415,7 @@ fn the_bench_seedling_lives_like_on_the_judge() -> Result<(), EngineError> {
             sap_rounds: 3.0,
             vein_young: 1.0,
             vein_steep: 4.0,
+            made_cytoplasm: 1.0,
             ..veined
         };
         for p in [bench, committed, veined, rounds] {

@@ -140,6 +140,41 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     if let Some(&i) = broken.first() {
         println!("broken: {} cells not finite, first {:?}", broken.len(), c.get(i));
     }
+    // Who makes the auxin, slice by slice: mean cell volume, share of the plant's auxin made
+    // there, share of that made by the background (`production`, every cell), and share of the
+    // plant's auxin lost there (decay and breakdown, `rules::turnover`).
+    let lost: Vec<f32> = (0..c.count)
+        .map(|i| {
+            let t = turnover(&c.get(i), soil::light(&p, &c.pr[i]), &p);
+            t[1] + t[2]
+        })
+        .collect();
+    let lost_total: f32 = lost.iter().sum();
+    let background = |i: usize| p.production * geno_sim::rules::cytoplasm(&p, c.pr[i][3].powi(3));
+    println!("making by slice: height cells | volume | made | of it background | lost");
+    let mut top = hi;
+    while top > lo {
+        let inside: Vec<usize> = (0..c.count)
+            .filter(|&i| height(i) <= top && height(i) > top - slice)
+            .collect();
+        let here: f32 = inside.iter().map(|&i| made[i]).sum();
+        println!(
+            "{:6.1} {:5} | {:.2} | {:.3} | {:.2} | {:.3}",
+            top - 0.5 * slice,
+            inside.len(),
+            inside.iter().map(|&i| c.pr[i][3].powi(3)).sum::<f32>() / inside.len().max(1) as f32,
+            here / total,
+            inside.iter().map(|&i| background(i)).sum::<f32>() / here.max(1e-12),
+            inside.iter().map(|&i| lost[i]).sum::<f32>() / lost_total.max(1e-12),
+        );
+        top -= slice;
+    }
+    println!(
+        "made by the background: {:.2} of all; lost: {:.3} per step against {:.3} made",
+        (0..c.count).map(background).sum::<f32>() / total,
+        lost_total,
+        total
+    );
     // How auxin flows through the cells, slice by slice (`rules::Gathered::flux` over the
     // volume, as `vessels::becomes` reads it): share of cells with a strong flow (above
     // `vein_half`), how squarely those flow along the plant (unsigned cosine with gravity; a
@@ -149,7 +184,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let flows: Vec<[f32; 3]> = (0..c.count)
         .map(|i| still.gathered(i).flux.map(|v| v / c.pr[i][3].powi(3)))
         .collect();
-    println!("flow by slice: height cells | strong | along | net down");
+    println!("flow by slice: height cells | strong | along | net down | pumps down");
     let mut top = hi;
     while top > lo {
         let inside: Vec<usize> = (0..c.count)
@@ -164,7 +199,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             .collect();
         let total: f32 = inside.iter().map(|&i| size(&flows[i])).sum();
         println!(
-            "{:6.1} {:5} | {:.2} | {:.2} | {:.2}",
+            "{:6.1} {:5} | {:.2} | {:.2} | {:.2} | {:.2}",
             top - 0.5 * slice,
             inside.len(),
             strong.len() as f32 / inside.len().max(1) as f32,
@@ -174,6 +209,15 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 .sum::<f32>()
                 / strong.len().max(1) as f32,
             inside.iter().map(|&i| down(&flows[i])).sum::<f32>() / total.max(1e-12),
+            // Mean of the pumps along gravity (one: all pumps of all cells point down).
+            inside
+                .iter()
+                .map(|&i| {
+                    let q = c.pin[i];
+                    q[0] * p.gravity[0] + q[1] * p.gravity[1] + q[2] * p.gravity[2]
+                })
+                .sum::<f32>()
+                / inside.len().max(1) as f32,
         );
         top -= slice;
     }

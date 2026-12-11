@@ -100,6 +100,9 @@ pub struct Params {
     /// Hill exponent of the vessel identity a flow of auxin calls for (`vessels::called`); 0
     /// keeps the answer that saturates. PROTOTYPE (2026-12-11), judge and card, off by default.
     pub vein_steep: f32,
+    /// How far a cell past dividing size makes no more than its cytoplasm, which stops growing
+    /// (`rules::cytoplasm`). PROTOTYPE (2026-12-11), judge and card, off by default.
+    pub made_cytoplasm: f32,
     /// How far the heavy grains settled on the lower side of a cell pull its pumps down (0: the
     /// cell does not sense gravity).
     pub gravisense: f32,
@@ -401,6 +404,7 @@ impl Params {
             "sap_rounds" => &mut self.sap_rounds,
             "vein_young" => &mut self.vein_young,
             "vein_steep" => &mut self.vein_steep,
+            "made_cytoplasm" => &mut self.made_cytoplasm,
             "flux_half" => &mut self.flux_half,
             "pin_leaves" => &mut self.pin_leaves,
             "gravisense" => &mut self.gravisense,
@@ -517,6 +521,7 @@ impl Default for Params {
             sap_rounds: 0.0,
             vein_young: 0.0,
             vein_steep: 0.0,
+            made_cytoplasm: 0.0,
             flux_half: 0.01,
             pin_leaves: 0.0,
             gravisense: 0.3,

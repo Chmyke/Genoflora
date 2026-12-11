@@ -174,7 +174,10 @@ fn step(@builtin(global_invocation_id) g: vec3<u32>) {
         }
     }
     let lit = light(pi.xyz) * exp(-P.shade * cover);
-    let made = (P.production + P.light_production * lit + P.young_production * mine.a.x) * vi;
+    // By its cytoplasm, no more than a cell of dividing size holds as far as made_cytoplasm says
+    // (mirrors rules::cytoplasm).
+    let cytoplasm = vi - P.made_cytoplasm * max(vi - P.r_div * P.r_div * P.r_div, 0.0);
+    let made = (P.production + P.light_production * lit + P.young_production * mine.a.x) * cytoplasm;
     // Auxin switches on its own breakdown (mirrors finish).
     let dose = hi.x / vi;
     let burnt = P.burn * hi.x * dose / (P.burn_half + dose);

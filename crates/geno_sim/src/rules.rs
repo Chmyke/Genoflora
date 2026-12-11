@@ -324,14 +324,30 @@ pub fn shared(c: &Cell, p: &Params) -> f32 {
     (p.polar * c.shape[OUTFLOW]).max(1.0)
 }
 
+/// The part of a cell of volume `volume` that makes things: all of it, or, as far as
+/// `made_cytoplasm` says, no more than a cell of dividing size holds. A cell makes auxin with
+/// the enzymes of its cytoplasm (TAA1, YUCCA, Zhao 2010); a cell past dividing size grows by
+/// its vacuole, which fills most of a mature cell, while its cytoplasm stays a thin layer along
+/// the wall (Owens and Poole 1979; Esau 1965). Measured 2026-12-11 on the card (bench seedling,
+/// 24000 steps): the cells of the mature stem are two to three times the volume of those of the
+/// tip, every cell makes a little auxin in proportion to its volume, and that background makes
+/// 77 % of the plant's auxin; the tip, 10 to 17 %.
+/// PROTOTYPE (2026-12-11), judge and card, off in the default genome.
+#[inline]
+pub fn cytoplasm(p: &Params, volume: f32) -> f32 {
+    volume - p.made_cytoplasm * (volume - p.r_div * p.r_div * p.r_div).max(0.0)
+}
+
 /// Auxin a cell makes and loses in one step, as amounts: made, lost by plain decay, broken down
 /// by what auxin itself switches on. `lit` is the light it receives.
 #[inline]
 pub fn turnover(me: &Cell, lit: f32, p: &Params) -> [f32; 3] {
     let volume = me.pr[3] * me.pr[3] * me.pr[3];
     let held = me.h[0];
-    // Auxin is made everywhere, more where light reaches the cell, and more in a young cell.
-    let made = (p.production + p.light_production * lit + p.young_production * me.youth) * volume;
+    // Auxin is made everywhere, more where light reaches the cell, and more in a young cell, by
+    // its cytoplasm (`cytoplasm`).
+    let made =
+        (p.production + p.light_production * lit + p.young_production * me.youth) * cytoplasm(p, volume);
     // Auxin switches on its own breakdown: a cell full of it loses it faster.
     let dose = held / volume;
     [made, p.decay * held, p.burn * held * dose / (p.burn_half + dose)]
@@ -1759,6 +1775,29 @@ mod tests {
         // The vessel settles four times richer: 1.6 against 0.4.
         assert!((a.sap[SUGAR] - 1.6).abs() < 1e-3, "{:?} {:?}", a.sap, b.sap);
         assert!((b.sap[SUGAR] - 0.4).abs() < 1e-3, "{:?} {:?}", a.sap, b.sap);
+    }
+
+    #[test]
+    fn a_cell_past_dividing_size_makes_no_more_than_its_cytoplasm() {
+        let p = Params {
+            made_cytoplasm: 1.0,
+            ..bare()
+        };
+        // r_div is 1: a cell of volume 1 makes as before, a smaller one too, a larger one no more.
+        assert_eq!(cytoplasm(&p, 0.5), 0.5);
+        assert_eq!(cytoplasm(&p, 1.0), 1.0);
+        assert_eq!(cytoplasm(&p, 3.0), 1.0);
+        let half = Params {
+            made_cytoplasm: 0.5,
+            ..p
+        };
+        assert_eq!(cytoplasm(&half, 3.0), 2.0);
+        assert_eq!(cytoplasm(&bare(), 3.0), 3.0);
+        // So a big mature cell makes what a cell of dividing size makes.
+        let big = cell([0.0; 3], 3.0f32.cbrt(), [0.0; 2]);
+        let small = cell([0.0; 3], 1.0, [0.0; 2]);
+        let made = |c: &Cell| turnover(c, 0.0, &p)[0];
+        assert!((made(&big) - made(&small)).abs() < 1e-6);
     }
 
     #[test]

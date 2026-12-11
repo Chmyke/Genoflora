@@ -237,7 +237,7 @@ fn params_bytes(p: &Params, grid: &Grid, capacity: usize) -> Vec<u8> {
         f(p.vein_loads),
         f(p.vein_young),
         f(p.vein_steep),
-        f(0.0),
+        f(p.made_cytoplasm),
         f(0.0),
     ]
     .concat()
