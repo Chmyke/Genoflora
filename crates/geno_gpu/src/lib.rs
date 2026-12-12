@@ -242,7 +242,7 @@ fn params_bytes(p: &Params, grid: &Grid, capacity: usize) -> Vec<u8> {
         f(p.made_cytoplasm),
         f(p.pin_axis),
         f(p.axis_rate),
-        f(0.0),
+        f(p.skin_axis),
         f(0.0),
         f(0.0),
     ]

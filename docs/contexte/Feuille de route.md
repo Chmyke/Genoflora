@@ -210,6 +210,9 @@ Le reste de ce fichier est le journal des mesures : n'y chercher qu'une section 
   tor_young=1 relay_young=1 tor_relay=1 commit_half=0.3 commit_steep=4 restraint_dual=1
   plastid_young=0.2 identity_rate=0.01 identity_self=0.2 vein_rate=0.01 vein_half=0.3
   vein_pumps=2 sugar_flow=0.1 sap_rounds=8 made_cytoplasm=1 pin_axis=1`, sur la carte.
+- Ébauches de la pointe (2026-12-12) : la plantule n'en a jamais fait (règle `bud` jamais
+  adoptée) ; `skin_axis` (juge et carte, éteint) rend à la peau ses pics d'auxine, sans faire
+  d'organe ; décision soumise.
 - Auxine négative après une division (2026-12-11) : corrigée (le partage lit les voisines du pas
   même) ; avec elle, un défaut ancien de la carte (contact vu d'un seul côté à la limite).
 - Brins posés jeunes (2026-12-11) : deux essais sur l'axe fixe, aucun adopté ; aucun brin dans
@@ -3758,3 +3761,51 @@ Vérifié (carte, pas 24000) : les deux graines qui cassaient (ancien génome av
 graine 1 ; axe doux, graine 4) ne cassent plus, aucune cellule négative ; plantule de banc
 inchangée aux chiffres et à l'image (`sorties/films/planche_garde_auxine.png`,
 `garde_graine2.gif`).
+
+### Pourquoi la pointe ne fait plus d'ébauches (2026-12-12)
+
+Décision de Mickaël (« go »). Sonde `sources`, ligne neuve « shoot skin » : peau de la pointe
+(identité de peau au-dessus de 0,5, huit rayons sous le sommet), auxine par volume (médiane, 9e
+décile, maximum), ce que la cellule entendrait d'un appel d'organe (`ck_heard` × `answering`),
+cellules de peau jeunes sous le sommet, `bud` maximal.
+
+Mesure le long des adoptions (carte, graine 2, pas 24000) :
+
+| Plantule | Auxine de la peau, 9e décile / max | Peau jeune sous le sommet |
+|---|---|---|
+| sans vaisseaux | 0,94 / 3,1 | 721 |
+| avec vaisseaux | 0,53 / 1,6 | 159 |
+| avec la sève en tours | 0,53 / 3,2 | 168 |
+| avec le cytoplasme | 0,58 / 1,6 | 188 |
+| avec l'axe (actuelle) | 0,06 / 0,26 | 258 |
+
+Lecture. La plantule de banc n'a jamais fait d'ébauche : la règle des organes (`bud_rate`) n'a
+jamais été adoptée (« attend qu'un organe sorte », voir plus haut). Les foyers de flanc vus avant
+étaient des taches gardées jeunes par des pics d'auxine dans la peau ; ces pics ont fondu, avec
+les vaisseaux puis surtout avec l'axe, l'intérieur de la tige emportant toute l'auxine vers la
+racine. Dans le réel la peau pompe dans l'autre sens que l'intérieur : vers le sommet dans la tige
+(PIN1 de la couche externe, Reinhardt et al. 2003), vers la tige dans la racine (PIN2, Müller et
+al. 1998 ; Blilou et al. 2005) ; c'est elle qui ramène l'auxine à la pointe. Ici la peau n'a
+aucune direction rapportée à son axe.
+
+Règle neuve : `skin_axis` (juge et carte, éteinte) : les pompes d'une cellule de peau sont tirées
+vers le bout tige de son axe, autant que la cellule est peau (`rules::polarise`, même terme que
+`pin_axis`, de signe opposé). Test dans
+`the_pumps_of_an_inner_cell_turn_to_the_root_end_of_its_axis_and_the_axis_follows_slowly`, carte
+contre juge. Critère fixé avant : pics d'auxine de la peau revenus (maximum au-dessus de
+`bud_half` = 2), foyers jeunes de flanc revenus, flux de la tige vers le bas au moins 0,5,
+pointe et racine vivantes.
+
+| Essai (plantule de banc, quatre graines) | Auxine de la peau, max | Peau jeune sous le sommet | Flux de la tige vers le bas | Hauteur |
+|---|---|---|---|---|
+| actuel | 0,13 à 0,28 | 246 à 271 | 0,98 | 121 à 124 |
+| 1 : `skin_axis=1` | 9 à 28 | 142 à 209 | 0,86 à 0,87 | 115 à 118, racine plus courte et large, à l'image |
+| 2 : `skin_axis=0.3` | 2,8 à 9 | 163 à 218 | 0,91 à 0,94 | 121 à 122 |
+| 3 : `skin_axis=0.3 bud_rate=0.01` | 2,2 à 14 | 171 à 235 | 0,92 à 0,93 | 121 à 123 ; `bud` au plus 0,05 à 0,32 |
+
+Planches `sorties/films/planche_peau_auxine.png`, `planche_peau_jeunesse.png`, GIF
+`peau_graine2.gif`. La peau ramène bien l'auxine à la pointe (pics 10 à 100 fois plus hauts),
+mais aucun foyer jeune ne revient sur les flancs et aucune ébauche ne sort : à l'image la
+jeunesse reste au sommet seul. Aucun essai adopté ; `skin_axis` reste, éteint (bloqué, pas
+réfuté). Cause restante : ce qui fait d'un pic d'auxine de la peau un organe (la règle `bud`,
+jamais adoptée) ; choix présenté à Mickaël.

@@ -303,8 +303,9 @@ fn step(@builtin(global_invocation_id) g: vec3<u32>) {
         grains = ca / (P.statolith_half + ca);
     }
     let down = P.gravisense * grains * max(1.0 - P.grav_skin * skin, 0.0);
-    // Inside the plant, toward the root end of the cell's own axis (mirrors rules::polarise).
-    let basal = P.pin_axis * (1.0 - ski);
+    // Inside the plant, toward the root end of the cell's own axis; in the skin, toward its shoot
+    // end (mirrors rules::polarise).
+    let basal = P.pin_axis * (1.0 - ski) - P.skin_axis * ski;
     let goal = uphill * (richer + fair * around) + along * flow + down * vec3<f32>(P.gx, P.gy, P.gz)
         + basal * mine.e.xyz;
     // Pumps that hold their place only leave their side as far as they are pulled.

@@ -277,6 +277,59 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         mean_youth(&summit),
         hi - p.surface,
     );
+    // The skin of the shoot, where organs would start: how much auxin its cells hold (per
+    // volume), how many lie young away from the summit (flank foci), and how far they could
+    // answer auxin as a shoot does (`ck_heard` times `answering`, the gate of `bud` in finish).
+    let mut skin: Vec<usize> = (0..c.count)
+        .filter(|&i| c.skin[i] > 0.5 && soil::share(&p, &c.pr[i]) == 0.0 && height(i) > hi - tip)
+        .collect();
+    let conc = |i: usize| c.h[i][0] / c.pr[i][3].powi(3);
+    skin.sort_by(|&a, &b| conc(a).total_cmp(&conc(b)));
+    let at = |q: f32| {
+        skin.get(((skin.len().max(1) - 1) as f32 * q) as usize)
+            .map_or(0.0, |&i| conc(i))
+    };
+    let flank: Vec<usize> = (0..c.count)
+        .filter(|&i| {
+            c.skin[i] > 0.5 && soil::share(&p, &c.pr[i]) == 0.0 && height(i) <= hi - SUMMIT * p.r_div
+        })
+        .collect();
+    let answers = |i: usize| {
+        let v = c.pr[i][3].powi(3);
+        let (ca, cc, cw) = (c.h[i][0] / v, c.h[i][1] / v, c.h[i][3] / v);
+        geno_sim::rules::ck_heard(&p, ca, cc, cw) * geno_sim::rules::answering(&p, cw)
+    };
+    println!(
+        "shoot skin: {} cells in the tip, auxin p50 {:.4} p90 {:.4} max {:.4} (bud_half {}), answers {:.2}; flank: {} skin cells, {} young (> 0.5), bud max {:.2}",
+        skin.len(),
+        at(0.5),
+        at(0.9),
+        at(1.0),
+        p.bud_half,
+        skin.iter().map(|&i| answers(i)).sum::<f32>() / skin.len().max(1) as f32,
+        flank.len(),
+        flank.iter().filter(|&&i| c.youth[i] > 0.5).count(),
+        flank.iter().map(|&i| c.bud[i]).fold(0.0, f32::max),
+    );
+    // What the richest skin cells of the tip lack to start an organ: the target of `bud` in
+    // finish is skin x youth x switched (the auxin dose, as a switch) x answers.
+    println!("richest skin: height | auxin | skin youth | switched heard answering | bud");
+    for &i in skin.iter().rev().take(8) {
+        let v = c.pr[i][3].powi(3);
+        let (ca, cc, cw) = (c.h[i][0] / v, c.h[i][1] / v, c.h[i][3] / v);
+        let peak = ca.max(0.0).powf(p.bud_steep);
+        println!(
+            "{:6.1} | {:.3} | {:.2} {:.2} | {:.2} {:.2} {:.2} | {:.3}",
+            height(i) - p.surface,
+            ca,
+            c.skin[i],
+            c.youth[i],
+            peak / (p.bud_half.powf(p.bud_steep) + peak),
+            geno_sim::rules::ck_heard(&p, ca, cc, cw),
+            geno_sim::rules::answering(&p, cw),
+            c.bud[i],
+        );
+    }
     Ok(())
 }
 

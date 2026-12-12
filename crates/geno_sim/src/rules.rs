@@ -673,8 +673,11 @@ fn settle_faces(s: &Shape, g: &Gathered, p: &Params, r: f32) -> (Shape, [f32; 3]
 /// - toward the lower side, where the heavy grains of the cell settle (statoliths);
 /// - toward the root end of the cell's own axis (`Cell::axis`), as far as `pin_axis` says and
 ///   as far as the cell lies inside the plant: the inner cells of a stem carry their pumps on
-///   their lower side, toward the root, and the skin of a shoot tip carries them toward the tip
-///   (Reinhardt et al. 2003; Benková et al. 2003).
+///   their lower side, toward the root (Benková et al. 2003);
+/// - toward the shoot end of that axis, as far as `skin_axis` says and as far as the cell is
+///   skin: the skin carries auxin the other way, toward the tip, in the shoot (PIN1 of the outer
+///   layer points to the summit, Reinhardt et al. 2003) as in the root (PIN2 of the root skin
+///   points to the shoot, Müller et al. 1998; Blilou et al. 2005).
 ///
 /// Pumps hold their place by themselves: a cell keeps taking them in and putting them back on
 /// the same side (Kleine-Vehn et al. 2011), and auxin itself holds them at the wall (Paciorek et
@@ -685,7 +688,7 @@ fn settle_faces(s: &Shape, g: &Gathered, p: &Params, r: f32) -> (Shape, [f32; 3]
 fn polarise(me: &Cell, g: &Gathered, p: &Params, auxin: f32) -> [f32; 4] {
     let [uphill, along, down] = pulls(g, p, auxin);
     let q = &me.pin;
-    let basal = p.pin_axis * (1.0 - me.skin);
+    let basal = p.pin_axis * (1.0 - me.skin) - p.skin_axis * me.skin;
     let t = [0, 1, 2].map(|k| uphill[k] + along[k] + down[k] + basal * me.axis[k]);
     // Share of its pumps the cell takes off the side they sit on: all of them when nothing holds
     // them there, only as many as the pulls move when they hold their place.
@@ -1927,9 +1930,12 @@ mod tests {
         let g = Gathered::default();
         let pumps = |c: &Cell, p: &Params| polarise(c, &g, p, 0.0);
         assert!(pumps(&me, &p)[0] > 0.09, "{:?}", pumps(&me, &p));
-        // The skin keeps its pumps where they are.
+        // The skin keeps its pumps where they are, unless it is drawn to the shoot end.
         let skin = Cell { skin: 1.0, ..me };
         assert_eq!(pumps(&skin, &p)[0], 0.0);
+        let up = Params { skin_axis: 1.0, ..p };
+        assert!(pumps(&skin, &up)[0] < -0.09, "{:?}", pumps(&skin, &up));
+        assert_eq!(pumps(&me, &up), pumps(&me, &p));
         // Off, the axis draws nothing.
         let off = Params { pin_axis: 0.0, ..p };
         assert_eq!(pumps(&me, &off)[0], 0.0);

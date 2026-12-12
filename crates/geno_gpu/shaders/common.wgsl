@@ -25,7 +25,7 @@ struct Params {
     restraint_dual: f32, sugar_spread: f32, pin_leaves: f32, vein_rate: f32,
     vein_half: f32, vein_pumps: f32, sugar_flow: f32, vein_loads: f32,
     vein_young: f32, vein_steep: f32, made_cytoplasm: f32, pin_axis: f32,
-    axis_rate: f32, pad_v3: f32, pad_v4: f32, pad_v5: f32,
+    axis_rate: f32, skin_axis: f32, pad_v4: f32, pad_v5: f32,
 }
 struct State { count: u32, epoch: u32, pad0: u32, pad1: u32 }
 // h = hormone amounts (auxin, cytokinin, restraint signal, relay). 32 bytes with its padding.

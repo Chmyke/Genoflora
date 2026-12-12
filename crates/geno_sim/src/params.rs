@@ -110,6 +110,9 @@ pub struct Params {
     /// How fast the axis of a cell follows where its pumps sit (`rules::polarise`). PROTOTYPE
     /// (2026-12-11), judge and card, off by default.
     pub axis_rate: f32,
+    /// How strongly the pumps of a skin cell are drawn to the shoot end of its own axis
+    /// (`rules::polarise`). PROTOTYPE (2026-12-12), judge and card, off by default.
+    pub skin_axis: f32,
     /// How far the heavy grains settled on the lower side of a cell pull its pumps down (0: the
     /// cell does not sense gravity).
     pub gravisense: f32,
@@ -414,6 +417,7 @@ impl Params {
             "made_cytoplasm" => &mut self.made_cytoplasm,
             "pin_axis" => &mut self.pin_axis,
             "axis_rate" => &mut self.axis_rate,
+            "skin_axis" => &mut self.skin_axis,
             "flux_half" => &mut self.flux_half,
             "pin_leaves" => &mut self.pin_leaves,
             "gravisense" => &mut self.gravisense,
@@ -533,6 +537,7 @@ impl Default for Params {
             made_cytoplasm: 0.0,
             pin_axis: 0.0,
             axis_rate: 0.0,
+            skin_axis: 0.0,
             flux_half: 0.01,
             pin_leaves: 0.0,
             gravisense: 0.3,
