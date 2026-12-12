@@ -210,6 +210,8 @@ Le reste de ce fichier est le journal des mesures : n'y chercher qu'une section 
   tor_young=1 relay_young=1 tor_relay=1 commit_half=0.3 commit_steep=4 restraint_dual=1
   plastid_young=0.2 identity_rate=0.01 identity_self=0.2 vein_rate=0.01 vein_half=0.3
   vein_pumps=2 sugar_flow=0.1 sap_rounds=8 made_cytoplasm=1 pin_axis=1`, sur la carte.
+- Pics de la peau sans organe (2026-12-12) : ils se rassemblent au sommet, où le relais retient
+  la réponse ; les flancs restent pauvres ; renvoi au chantier des taches de la pointe.
 - Ébauches de la pointe (2026-12-12) : la plantule n'en a jamais fait (règle `bud` jamais
   adoptée) ; `skin_axis` (juge et carte, éteint) rend à la peau ses pics d'auxine, sans faire
   d'organe ; décision soumise.
@@ -3809,3 +3811,24 @@ mais aucun foyer jeune ne revient sur les flancs et aucune ébauche ne sort : à
 jeunesse reste au sommet seul. Aucun essai adopté ; `skin_axis` reste, éteint (bloqué, pas
 réfuté). Cause restante : ce qui fait d'un pic d'auxine de la peau un organe (la règle `bud`,
 jamais adoptée) ; choix présenté à Mickaël.
+
+### Ce qui manque aux pics de la peau pour faire un organe (2026-12-12)
+
+Suite décidée par Mickaël (« tu peux faire la suite »). Sonde `sources`, tableau neuf « richest
+skin » : les huit cellules de peau de la pointe les plus riches en auxine, avec chacun des
+facteurs de la cible de `bud` dans `finish` (peau × jeunesse × dose en interrupteur × entendu ×
+`answering`). Génome de l'essai 3 ci-dessus (`skin_axis=0.3 bud_rate=0.01`), graines 1 et 2,
+pas 24000.
+
+- Les pics sont au sommet même (0 à 7 unités sous la cellule la plus haute), presque tous d'une
+  cellule ; un seul dépasse nettement `bud_half` (13,7 sur la graine 1, 2,9 sur la graine 2).
+- Leur peau et leur jeunesse sont pleines (0,8 à 1), la cytokinine y est entendue (0,5 à 0,8),
+  mais le relais y retient la réponse (`answering` 0,24 à 0,48) : c'est le centre de la pointe,
+  où le relais vit et où, comme dans le réel, aucun organe ne naît (Reinhardt et al. 2003). La
+  cible de `bud` y plafonne à 0,3, et `bud` l'atteint (0,32).
+- Sur les flancs, où le relais laisserait répondre, la peau reste pauvre (médiane 0,1).
+
+Cause désignée : la peau ramène l'auxine au sommet, au centre muet, au lieu de la rassembler en
+pics sur l'anneau autour, là où le relais laisse répondre. C'est le chantier des taches de la
+pointe (« Banc de surface de la pointe », `docs/Banc de surface.md`) : rien n'est essayé ici ;
+choix présenté à Mickaël.
