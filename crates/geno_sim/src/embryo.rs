@@ -327,7 +327,8 @@ pub fn lay(p: &Params, capacity: usize, hormone: f32) -> Result<Cells, String> {
     let (g, flat) = root_end(p);
     let up = g.map(|v| -v);
     let across = cross(&p.gravity, &flat);
-    let side = cross(&across, &up);
+    // A right-handed frame: the embryo is not laid as its own mirror image.
+    let side = cross(&up, &across);
     let world = |x: &[f32; 3]| [0, 1, 2].map(|k| x[0] * side[k] + x[1] * up[k] + x[2] * across[k]);
     let skin = outer(&parts, &laid, d);
     let mut cells = Cells::empty(capacity);

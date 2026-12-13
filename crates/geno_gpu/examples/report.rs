@@ -44,7 +44,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
     }
     let mut seed = Cells::start(&p, capacity, 1.0)?;
-    seed.h[0][geno_sim::cells::RELAY] = seed_relay;
+    // The relay a seed starts with sits in its shoot tip: the round seed's one cell, or the cells
+    // of the embryo's shoot tip.
+    for i in 0..seed.count {
+        if seed.count == 1 || seed.origin[i] == geno_sim::embryo::SHOOT_TIP {
+            seed.h[i][geno_sim::cells::RELAY] = seed_relay;
+        }
+    }
     let mut sim = GpuSim::new(&p, &seed, Adapter::Hardware)?;
     println!(
         "step cells air height width root_depth root_width foci biggest top_size top_height top_off_axis youth_young youth_other"
