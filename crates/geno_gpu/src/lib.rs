@@ -109,10 +109,11 @@ pub struct GpuSim {
     scan_div: Scan,
 }
 
-/// Size of the uniform block: 164 four-byte fields.
-const PARAMS_BYTES: usize = 656;
+/// Size of the uniform block: 168 four-byte fields.
+const PARAMS_BYTES: usize = 672;
 /// Numbers kept side by side for one cell: its youth, how far it is skin, the stress it feels,
-/// its meristem identity, how far it has switched on a new organ, two unused, its sap, then its
+/// its meristem identity, how far it has switched on a new organ, the repressor of the skin, one
+/// unused, its sap, then its
 /// own axis and one unused (`Life` in `shaders/common.wgsl`).
 const LIFE_FLOATS: usize = 20;
 const YOUTH_BYTES: usize = 4 * LIFE_FLOATS;
@@ -261,6 +262,12 @@ fn params_bytes(p: &Params, grid: &Grid, sky: &Lattice, capacity: usize) -> Vec<
     .into_iter()
     .chain(sky.frame.iter().flatten().map(|&v| f(v)))
     .chain([f(sky.near), f(sky.near_depth), f(p.ck_skin)])
+    .chain([
+        f(p.skin_represses),
+        f(p.repress_diffusion),
+        f(p.repress_decay),
+        f(p.repress_half),
+    ])
     .chain(sky.rays.iter().flat_map(|r| [f(r[0]), f(r[1]), f(r[2]), f(0.0)]))
     .collect::<Vec<_>>()
     .concat()
@@ -822,6 +829,7 @@ impl GpuSim {
             cells.felt[i].copy_from_slice(&life[2..8]);
             cells.meristem[i] = life[8];
             cells.bud[i] = life[9];
+            cells.repressor[i] = life[10];
             cells.sap[i].copy_from_slice(&life[12..16]);
             cells.axis[i].copy_from_slice(&life[16..19]);
         }
@@ -857,7 +865,7 @@ impl GpuSim {
                     f[5],
                     cells.meristem[i],
                     cells.bud[i],
-                    0.0,
+                    cells.repressor[i],
                     0.0,
                     sap[0],
                     sap[1],

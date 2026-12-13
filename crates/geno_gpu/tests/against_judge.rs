@@ -499,6 +499,41 @@ fn the_young_skin_makes_cytokinin_like_on_the_judge() -> Result<(), EngineError>
     })
 }
 
+// The skin sends a repressor that keeps the relay out of the layers under it (Gruel et al.
+// 2016): same repressor and same hormones on the card as on the judge, cell by cell, over a
+// tissue whose skin forms as it goes. The relay is not sown: sown around the threshold of its
+// steep switch, the software adapter drifts from the judge by a rounding the switch amplifies
+// (measured 2026-12-13: 2e-3 at 1 to 2.8, none at 5 to 6.8).
+#[test]
+fn the_skin_represses_the_relay_like_on_the_judge() -> Result<(), EngineError> {
+    on_each_adapter(|adapter| {
+        let p = Params {
+            skin_represses: 0.2,
+            ck_skin: 1.0,
+            ck_light: 1.0,
+            ..stretching()
+        };
+        let mut start = lattice(500, 4096, &p);
+        for i in 0..start.count {
+            start.youth[i] = (i % 11) as f32 / 10.0;
+            start.repressor[i] = (i % 5) as f32 * 0.4;
+        }
+        let mut gpu = GpuSim::new(&p, &start, adapter)?;
+        let gap = gap_to_judge(&mut gpu, &p, &start, exact_steps(adapter))?;
+        assert_eq!(gap.counts.0, gap.counts.1, "{adapter:?} {gap:?}");
+        assert!(gap.position <= 1e-3 && gap.mass <= 1e-4, "{adapter:?} {gap:?}");
+        assert!(
+            gap.repressor <= 1e-4 && gap.hormone <= 1e-4,
+            "{adapter:?} {gap:?}"
+        );
+        // The rule did run: the repressor moved away from where it started.
+        let after = gpu.snapshot()?;
+        let moved = (0..start.count).any(|i| (after.repressor[i] - start.repressor[i]).abs() > 1e-3);
+        assert!(moved, "{adapter:?}");
+        Ok(())
+    })
+}
+
 // Young cells make more auxin: same making on the card as on the judge, over a tissue whose
 // youths spread from mature to young.
 #[test]

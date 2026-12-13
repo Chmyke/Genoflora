@@ -157,6 +157,7 @@ fn step(@builtin(global_invocation_id) g: vec3<u32>) {
     var leaves = vec3<f32>(0.0);
     // Sugar passed in from the neighbours, minus what passes out (mirrors Gathered::sugar).
     var sugar_in = 0.0;
+    var repressed = 0.0;
     var richer = vec3<f32>(0.0);
     var richness = 0.0;
     var around = vec3<f32>(0.0);
@@ -237,6 +238,7 @@ fn step(@builtin(global_invocation_id) g: vec3<u32>) {
                         gap.x = (t.h.x / vj / (1.0 + P.skin_takes * theirs.a.y) - hi.x / vi / (1.0 + P.skin_takes * ski)) * level;
                     }
                     spread += gap;
+                    repressed += (theirs.c.z / vj - mine.c.z / vi) * level;
                     // Sugar levels out through the walls, fast between two cells of a vessel
                     // (mirrors vessels::sugar_passes).
                     sugar_in += (P.sugar_spread + P.sugar_flow * min(mine.d.y, theirs.d.y))
@@ -330,7 +332,11 @@ fn step(@builtin(global_invocation_id) g: vec3<u32>) {
     let competent = 1.0 - P.relay_young + P.relay_young * mine.a.x;
     var induced = reading;
     if (P.tor_relay > 0.0) { induced = min(reading + P.tor_relay * fill, 1.0); }
-    let relay = hi.w + P.relay_diffusion * spread.w + P.relay_made * induced * competent * vi - P.relay_decay * hi.w;
+    // Under the skin, the repressor it sends keeps the relay from being made (mirrors finish).
+    var kept = 1.0;
+    if (P.skin_represses > 0.0) { kept = P.repress_half / (P.repress_half + mine.c.z / vi); }
+    let relay = hi.w + P.relay_diffusion * spread.w + P.relay_made * induced * competent * vi * kept - P.relay_decay * hi.w;
+    let repressor = mine.c.z + P.repress_diffusion * repressed + P.skin_represses * ski * vi - P.repress_decay * mine.c.z;
     // Less restraint where the relay is richest (mirrors centre::makes_restraint).
     let restraint = hi.z + P.restraint_diffusion * spread.z
         + P.restraint_made * told * (1.0 - P.restraint_dual * told) * skin * vi - P.restraint_decay * hi.z;
@@ -474,7 +480,7 @@ fn step(@builtin(global_invocation_id) g: vec3<u32>) {
             ski + P.skin_rate * (becoming - ski),
             now_d.x, now_d.y),
         vec4<f32>(now_d.z, now_o),
-        vec4<f32>(meristem, bud, 0.0, 0.0),
+        vec4<f32>(meristem, bud, repressor, 0.0),
         vec4<f32>(sugar, vein, mine.d.zw),
         // The axis follows where the pumps sat, slowly (mirrors rules::follow_axis).
         vec4<f32>(mine.e.xyz + P.axis_rate * (qi - mine.e.xyz), 0.0));

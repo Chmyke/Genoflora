@@ -229,6 +229,7 @@ mod tests {
             sap: [0.0; 4],
             meristem: 1.0,
             axis: [0.0; 3],
+            repressor: 0.0,
         }
     }
 

@@ -52,3 +52,8 @@ par la cytokinine de toute cellule éclairée et par le sucre (TOR), partout ; n
 du flanc) ni la perte de compétence (jamais amorcée) n'agissent. Rien ne distingue la peau du
 sommet de celle du flanc. Détail dans la Feuille de route, « Ombre propre : ce qui tient le flanc
 jeune ».
+
+Décisions de Mickaël (2026-12-13) : fusionner `main` (les ébauches ne naissent pas sous le ciel,
+le relais retient la réponse du flanc), puis un repère de peau (Gruel 2016, `skin_represses`,
+juge et carte, éteint). Trois essais, aucun adopté : un premier foyer de relais au sommet au pas
+4000, puis le sucre (TOR) entretient le relais au cœur du flanc.

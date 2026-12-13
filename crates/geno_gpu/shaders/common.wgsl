@@ -32,6 +32,7 @@ struct Params {
     sky_ax: f32, sky_ay: f32, sky_az: f32, sky_ux: f32,
     sky_uy: f32, sky_uz: f32, sky_bx: f32, sky_by: f32,
     sky_bz: f32, sky_near: f32, sky_near_depth: f32, ck_skin: f32,
+    skin_represses: f32, repress_diffusion: f32, repress_decay: f32, repress_half: f32,
     sky_rays: array<vec4<f32>, 9>,
 }
 struct State { count: u32, epoch: u32, pad0: u32, pad1: u32 }
@@ -42,8 +43,9 @@ struct Tagged { h: vec4<f32>, id: u32 }
 
 // What a cell keeps besides its hormones and its pumps (80 bytes): a = (youth, how far it is skin,
 // stress felt xx, yy), b = (stress felt zz, xy, xz, yz), c = (meristem identity, how far it has
-// switched on a new organ, -, -), d = its sap (sugar, vessel, -, -), e = its own axis (xyz to
-// its root end, -). Mirrors Cell::felt, Cell::meristem, Cell::bud, Cell::sap and Cell::axis.
+// switched on a new organ, repressor of the skin, -), d = its sap (sugar, vessel, -, -), e = its
+// own axis (xyz to its root end, -). Mirrors Cell::felt, Cell::meristem, Cell::bud,
+// Cell::repressor, Cell::sap and Cell::axis.
 struct Life { a: vec4<f32>, b: vec4<f32>, c: vec4<f32>, d: vec4<f32>, e: vec4<f32> }
 
 // Cell shape, mirrors geno_sim::shape (same 112 bytes): the ellipsoid x^T N x = 1 and the growth

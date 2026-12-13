@@ -65,6 +65,8 @@ pub struct Gathered {
     pub face_met: [f32; 2],
     /// Sugar that passes in from the neighbours, minus what passes out to them, as an amount.
     pub sugar: f32,
+    /// Same as `spread`, for the repressor of the skin (`Cell::repressor`).
+    pub repressed: f32,
 }
 
 /// `v^T M v` for a symmetric matrix laid out as `Gathered::press`.
@@ -222,6 +224,7 @@ pub fn interact(me: &Cell, other: &Cell, p: &Params, g: &mut Gathered) {
     for (sum, part) in g.spread.iter_mut().zip(gap) {
         *sum += part;
     }
+    g.repressed += (other.repressor / vj - me.repressor / vi) * level;
     // A cell of a vessel loads sugar (`vessels::loads`): it settles that many times richer.
     let (si, sj) = (
         me.sap[SUGAR] / vessels::loads(p, me.sap[VEIN]),
@@ -488,8 +491,18 @@ pub fn finish(me: &Cell, g: &Gathered, p: &Params) -> Cell {
     let competent = 1.0 - p.relay_young + p.relay_young * me.youth;
     // Sugar switches the relay on too, through TOR, even with no cytokinin heard (`sugar::calls`).
     let induced = sugar::calls(p, reading, cr / (p.reserve_half + cr));
-    let relay = hi[3] + p.relay_diffusion * g.spread[3] + p.relay_made * induced * competent * volume
+    // Under the skin, the repressor it sends keeps the relay from being made (`skin_represses`).
+    let kept = if p.skin_represses > 0.0 {
+        let cq = me.repressor / volume;
+        p.repress_half / (p.repress_half + cq)
+    } else {
+        1.0
+    };
+    let relay = hi[3] + p.relay_diffusion * g.spread[3] + p.relay_made * induced * competent * volume * kept
         - p.relay_decay * hi[3];
+    // The skin makes that repressor as far as it is skin; it wanders a short way.
+    let repressor = me.repressor + p.repress_diffusion * g.repressed + p.skin_represses * me.skin * volume
+        - p.repress_decay * me.repressor;
     // A cell of the skin that holds relay makes the restraint signal, which goes back to where
     // the relay is made (`centre::makes_restraint`: which cells, at which dose).
     let restraint =
@@ -623,6 +636,7 @@ pub fn finish(me: &Cell, g: &Gathered, p: &Params) -> Cell {
         sap,
         meristem,
         axis: follow_axis(me, p),
+        repressor,
     }
 }
 
@@ -791,6 +805,7 @@ pub fn divide(cells: &mut Cells, p: &Params, epoch: u32) -> usize {
         sap[VEIN] = cells.sap[i][VEIN];
         let meristem = cells.meristem[i];
         let axis = cells.axis[i];
+        let repressor = cells.repressor[i] * 0.5;
         for (k, side) in [(i, -1.0), (j, 1.0)] {
             let (pr, shape, lost) = half(&m, &s, &d, side);
             dropped += lost;
@@ -808,6 +823,7 @@ pub fn divide(cells: &mut Cells, p: &Params, epoch: u32) -> usize {
                     sap,
                     meristem,
                     axis,
+                    repressor,
                 },
             );
         }
@@ -1044,6 +1060,7 @@ mod tests {
             meristem: 1.0,
             sap: [0.0; 4],
             axis: [0.0; 3],
+            repressor: 0.0,
         }
     }
 
@@ -1996,6 +2013,39 @@ mod tests {
         assert_eq!(made(0.0, 0.0), made(0.0, 1.0));
         assert_eq!(made(1.0, 0.0), 0.0);
         assert_eq!(made(1.0, 1.0), made(0.0, 1.0));
+    }
+
+    /// Gruel et al. 2016: the skin sends a repressor that keeps the relay out of the layers under
+    /// it. A cell that holds it at `repress_half` makes half the relay; the skin makes it, an inner
+    /// cell does not; off, a cell holding some makes the relay as before.
+    #[test]
+    fn the_skin_makes_a_repressor_that_halves_the_relay_at_repress_half() {
+        let p = Params {
+            relay_decay: 0.0,
+            repress_decay: 0.0,
+            ..bare()
+        };
+        let on = Params {
+            skin_represses: 0.1,
+            ..p
+        };
+        let run = |p: &Params, skin: f32, repressor: f32| {
+            let mut c = cell([0.0, p.surface + 20.0, 0.0], 1.0, [0.0, 3.0]);
+            (c.skin, c.repressor) = (skin, repressor);
+            finish(&c, &Gathered::default(), p)
+        };
+        let free = run(&on, 0.0, 0.0).h[3];
+        assert!(free > 0.0);
+        // A unit cell holding the half dose makes half the relay.
+        let half = run(&on, 0.0, on.repress_half).h[3];
+        assert!((half / free - 0.5).abs() < 1e-5, "{half} {free}");
+        // The skin makes the repressor in proportion to how far it is skin; inside, none.
+        assert!((run(&on, 1.0, 0.0).repressor - 0.1).abs() < 1e-6);
+        assert!((run(&on, 0.5, 0.0).repressor - 0.05).abs() < 1e-6);
+        assert_eq!(run(&on, 0.0, 0.0).repressor, 0.0);
+        // Off: nothing is made, and what a cell holds does not hold its relay back.
+        assert_eq!(run(&p, 1.0, 0.0).repressor, 0.0);
+        assert_eq!(run(&p, 0.0, 5.0).h[3], run(&p, 0.0, 0.0).h[3]);
     }
 
     #[test]

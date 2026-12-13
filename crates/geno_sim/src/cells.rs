@@ -55,6 +55,9 @@ pub struct Cell {
     /// slowly where the pumps keep sitting (`rules::polarise`). Read only when `Params::pin_axis`
     /// is above zero.
     pub axis: [f32; 3],
+    /// Amount of the repressor the skin makes (`Params::skin_represses`), which keeps the relay
+    /// out of the layers under the skin. Zero while that rule is off.
+    pub repressor: f32,
 }
 
 /// A cell's index is its stable identifier (cells never die yet). Vectors are `capacity` long;
@@ -73,6 +76,7 @@ pub struct Cells {
     pub sap: Vec<[f32; 4]>,
     pub meristem: Vec<f32>,
     pub axis: Vec<[f32; 3]>,
+    pub repressor: Vec<f32>,
 }
 
 impl Cells {
@@ -91,6 +95,7 @@ impl Cells {
             sap: vec![[0.0; 4]; capacity],
             meristem: vec![1.0; capacity],
             axis: vec![[0.0; 3]; capacity],
+            repressor: vec![0.0; capacity],
         }
     }
 
@@ -143,6 +148,7 @@ impl Cells {
                 sap,
                 meristem: 1.0,
                 axis: g,
+                repressor: 0.0,
             },
         );
         cells
@@ -165,6 +171,7 @@ impl Cells {
             sap: self.sap[i],
             meristem: self.meristem[i],
             axis: self.axis[i],
+            repressor: self.repressor[i],
         }
     }
 
@@ -180,6 +187,7 @@ impl Cells {
         self.sap[i] = cell.sap;
         self.meristem[i] = cell.meristem;
         self.axis[i] = cell.axis;
+        self.repressor[i] = cell.repressor;
     }
 
     /// The living cells: positions with radius.

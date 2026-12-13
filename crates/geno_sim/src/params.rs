@@ -234,6 +234,19 @@ pub struct Params {
     /// CLV3 as a threshold, Perales et al. 2016; `centre::makes_restraint`). 0: the more relay,
     /// the more restraint. PROTOTYPE (2026-12-09), judge and card, off by default.
     pub restraint_dual: f32,
+    /// Repressor a cell makes per step, per unit of its volume, as far as it is skin (`Cell::skin`):
+    /// the epidermis of a shoot tip sends a short-range signal that keeps the relay out of the
+    /// layers under it, while its cytokinin reaches further, so that WUS is made only in a band
+    /// at some depth under the skin (Gruel et al. 2016, whose repressor is still unnamed). 0: none,
+    /// the relay is made wherever cytokinin calls. PROTOTYPE (2026-12-13), judge only until adopted.
+    pub skin_represses: f32,
+    /// Same as `diffusion`, for that repressor.
+    pub repress_diffusion: f32,
+    /// Fraction of the repressor lost per step: higher than for cytokinin, so that it reaches
+    /// less far.
+    pub repress_decay: f32,
+    /// Repressor concentration at which a cell makes only half of the relay it would.
+    pub repress_half: f32,
     /// Same as `diffusion`, for the relay.
     pub relay_diffusion: f32,
     /// Fraction of the relay lost per step.
@@ -462,6 +475,10 @@ impl Params {
             "relay_made" => &mut self.relay_made,
             "relay_diffusion" => &mut self.relay_diffusion,
             "relay_decay" => &mut self.relay_decay,
+            "skin_represses" => &mut self.skin_represses,
+            "repress_diffusion" => &mut self.repress_diffusion,
+            "repress_decay" => &mut self.repress_decay,
+            "repress_half" => &mut self.repress_half,
             "relay_half" => &mut self.relay_half,
             "restraint_made" => &mut self.restraint_made,
             "restraint_diffusion" => &mut self.restraint_diffusion,
@@ -602,6 +619,10 @@ impl Default for Params {
             relay_made: 0.15,
             relay_diffusion: 0.005,
             relay_decay: 0.01,
+            skin_represses: 0.0,
+            repress_diffusion: 0.05,
+            repress_decay: 0.1,
+            repress_half: 1.0,
             relay_half: 2.0,
             // BALANCE: sets the size of the shoot tip. Measured 2026-12-03 at 32768 cells, step
             // 20000, with the relay holding the auxin answer down (`relay_dulls`): 1800 to 2800

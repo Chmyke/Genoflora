@@ -1003,6 +1003,12 @@ pub struct Gap {
     /// Largest cell-to-cell gap in any entry of the sap, relative to the largest amount the judge
     /// holds in that entry (short horizon only).
     pub sap: f64,
+    /// Largest cell-to-cell gap in the repressor of the skin, relative to the largest amount the
+    /// judge holds (short horizon only).
+    pub repressor: f64,
+    /// Largest cell-to-cell gap in any hormone, relative to the largest amount the judge holds of
+    /// that hormone (short horizon only).
+    pub hormone: f64,
 }
 
 /// Same run (with divisions) on the judge and on `engine`, both started from `start`.
@@ -1066,11 +1072,33 @@ pub fn gap_to_judge(
                 / top.max(f64::MIN_POSITIVE)
         })
         .fold(0.0, f64::max);
+    let repressor = {
+        let top = (0..both)
+            .map(|i| f64::from(want.repressor[i].abs()))
+            .fold(0.0, f64::max);
+        (0..both)
+            .map(|i| f64::from((want.repressor[i] - got.repressor[i]).abs()))
+            .fold(0.0, f64::max)
+            / top.max(f64::MIN_POSITIVE)
+    };
+    let hormone = (0..4)
+        .map(|k| {
+            let top = (0..both)
+                .map(|i| f64::from(want.h[i][k].abs()))
+                .fold(0.0, f64::max);
+            (0..both)
+                .map(|i| f64::from((want.h[i][k] - got.h[i][k]).abs()))
+                .fold(0.0, f64::max)
+                / top.max(f64::MIN_POSITIVE)
+        })
+        .fold(0.0, f64::max);
     Ok(Gap {
         pin,
         youth,
         meristem,
         sap,
+        repressor,
+        hormone,
         skin,
         direction,
         felt,

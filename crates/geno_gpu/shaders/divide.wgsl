@@ -121,6 +121,7 @@ fn apply(@builtin(global_invocation_id) g: vec3<u32>) {
     var kept = life[i];
     // What the cell holds is shared; what it is (a vessel, d.y) is not (mirrors rules::divide).
     kept.d = vec4<f32>(kept.d.x * 0.5, kept.d.y, kept.d.zw * 0.5);
+    kept.c.z = kept.c.z * 0.5;
     life[i] = kept;
     life[j] = kept;
 }

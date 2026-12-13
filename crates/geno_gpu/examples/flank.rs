@@ -6,7 +6,10 @@
 //! holds and how it reads it (`reading`, what calls the relay), and the share of all the
 //! cytokinin the plant makes per step that the part makes.
 //! Usage: cargo run --release -p geno_gpu --example flank -- <steps> <snapshots>
-//!        [capacity=16384] [seed_relay=0] [any parameter of the genome, as name=value]
+//!        [capacity=16384] [seed_relay=0] [judge=1] [any parameter of the genome, as name=value]
+//! `judge=1` grows it on the judge instead of the card (slow: every pair at every step), for a
+//! rule the card does not have yet. Then the last column also gives the repressor of the skin
+//! the part holds (`Params::skin_represses`), as a concentration.
 //! `seed_relay` is the relay the seed cell holds at first (an embryo already carries its tip).
 
 use geno_gpu::{Adapter, GpuSim};
@@ -14,7 +17,7 @@ use geno_sim::cells::{RELAY, SUGAR};
 use geno_sim::checks::run;
 use geno_sim::params::YOUNG;
 use geno_sim::rules::{answering, ck_heard, heard};
-use geno_sim::{Cells, Engine, Params, soil, sugar};
+use geno_sim::{Cells, Engine, Params, Reference, soil, sugar};
 
 /// Depth of the summit, in dividing radii.
 const SUMMIT: f32 = 4.0;
@@ -28,19 +31,25 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut p = Params::default();
     let mut capacity = 1 << 14;
     let mut seed_relay = 0.0_f32;
+    let mut on_judge = false;
     for arg in args.iter().skip(3) {
         let (key, value) = arg.split_once('=').ok_or("expected key=value")?;
         match key {
             "capacity" => capacity = value.parse()?,
             "seed_relay" => seed_relay = value.parse()?,
+            "judge" => on_judge = value != "0",
             _ => p.set(key, value)?,
         }
     }
     let mut seed = Cells::seed(&p, capacity, 1.0);
     seed.h[0][RELAY] = seed_relay;
-    let mut sim = GpuSim::new(&p, &seed, Adapter::Hardware)?;
+    let mut sim: Box<dyn Engine> = if on_judge {
+        Box::new(Reference::new(&p, &seed))
+    } else {
+        Box::new(GpuSim::new(&p, &seed, Adapter::Hardware)?)
+    };
     for shot in 1..=shots {
-        run(&mut sim, steps / shots, Some(p.divide_every));
+        run(sim.as_mut(), steps / shots, Some(p.divide_every));
         let c = sim.snapshot()?;
         let in_air = |i: usize| soil::share(&p, &c.pr[i][..3]) < 0.5;
         let air: Vec<usize> = (0..c.count).filter(|&i| in_air(i)).collect();

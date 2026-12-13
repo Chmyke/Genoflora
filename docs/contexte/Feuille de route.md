@@ -4038,3 +4038,46 @@ choisie (une cellule d'ébauche éteint son identité de méristème) n'est pas 
 son effet serait nul et ne se mesurerait pas. Noté en route : dans le modèle, l'ébauche appelle
 l'identité de méristème (`fate::identity` lit `bud`), l'inverse du réel. Cause en amont, toujours
 désignée : rien ne place le relais. Choix présenté à Mickaël.
+
+Décision de Mickaël (2026-12-13, A1) : donner un lieu au relais par un repère venu de la peau
+(Gruel et al. 2016) : la peau fait un répresseur à courte portée, la cytokinine vient de la peau
+jeune (`ck_skin=1`), le relais ne se fait qu'à distance de la peau.
+
+Règle neuve (`skin_represses`, `repress_diffusion` 0,05, `repress_decay` 0,1, `repress_half` 1 ;
+juge et carte, éteinte) : un état neuf par cellule, `Cell::repressor` (case `c.z` de `Life` sur la
+carte), fait par chaque cellule selon son identité de peau, partagé avec les voisines comme une
+hormone, coupé en deux à la division ; une cellule qui en tient `repress_half` fait moitié moins
+de relais. Test `the_skin_makes_a_repressor_that_halves_the_relay_at_repress_half` ; carte contre
+juge `the_skin_represses_the_relay_like_on_the_judge`, qui échoue avec une erreur de 1 % glissée
+dans le shader. La comparaison mesure désormais aussi l'écart cellule par cellule des hormones
+(`Gap::hormone` ; jusque-là seule leur masse totale l'était). Noté en route : un relais semé
+autour du seuil de son interrupteur raide fait dériver l'adaptateur logiciel de 2e-3 (arrondi
+amplifié), pas au-dessus.
+
+Critère fixé avant : au pas 8000, une tige et pas un dôme (carte non pleine, intérieur du flanc
+à moins de 0,2 de cellules jeunes, relais sous le sommet seulement). Plantule de banc de `main`
+plus `ck_skin=1`, carte, sonde `flank` :
+
+| Essai | Cellules (à l'air) | Hauteur | Peau du flanc jeune | Intérieur du flanc jeune | Relais de l'intérieur | Lecture de la cytokinine / sucre (intérieur) |
+|---|---|---|---|---|---|---|
+| avant (sans `ck_skin`) | 16 384 (14 214) | 37 | 0,83 | 0,53 | 0,46 | 0,30 / 0,04 |
+| 1 : `skin_represses=1` | 1 653 (141) | 8 | 0,00 | 0,20 | 0,19 | 0,01 / 0,15 |
+| 2 : idem, `repress_decay=0.02` (portée longue) | 9, ne germe pas | | | | | |
+| 3 : idem, `repress_decay=0.5` (la peau seule) | 9 196 (7 645) | 35 | 0,36 | 0,46 | 0,37 | 0,11 / 0,10 |
+
+Lecture.
+- Essai 1 : la pointe est petite (rayon de trois cellules environ) et le répresseur la couvre
+  toute ; plus de relais nulle part, la pointe mûrit en entier dès le pas 4000. Chez Gruel, la
+  bande du relais demande une pointe plus large que la portée du répresseur : une pointe de
+  plantule ne l'est pas.
+- Essai 3 : à l'image (`sorties/films/planche_repere_peau.png`, GIF `repere_peau_jeunesse.gif`),
+  au pas 4000, le relais se rassemble au sommet en un foyer, pour la première fois sous le ciel
+  (peau du flanc jeune 0,16) ; ensuite il s'élargit, et au pas 8000 la plante, plus haute que
+  large, porte encore une calotte jeune. La cytokinine n'y appelle presque plus le relais (0,11) :
+  c'est le sucre, par TOR (`tor_relay=1`), qui l'entretient au cœur du flanc (0,10).
+- Critère non atteint ; rien d'adopté, `skin_represses` reste éteint, sur le juge et la carte.
+  Cause suivante désignée par la mesure : le sucre appelle le relais seul, partout où il y en a
+  (`sugar::calls`, `tor_relay=1`). Pfeiffer et al. 2016 lisent le sucre comme une énergie qui
+  converge avec la lumière sur TOR, pas comme un appel à lui seul ; le couper empêche aujourd'hui
+  la graine de germer (rien n'allume le relais sous terre), ce qui renvoie à l'embryon qui porte
+  déjà sa pointe (`seed_relay`). Choix présenté à Mickaël.
