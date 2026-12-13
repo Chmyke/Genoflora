@@ -31,3 +31,4 @@
 | Fontaine reprise sur une racine qui vit : ce qui tire les pompes couche par couche (sonde `root`), pompes qui suivent ce qui sort (`pin_leaves`, `Gathered::leaving`), essais | Feuille de route, « Fontaine de la racine, sur une racine qui vit » (fin du journal) |
 | Identité de méristème distincte de la jeunesse (`geno_sim::fate::identity`, `Cell::meristem`), essais | Feuille de route, « Identité de méristème » (fin du journal) |
 | Audit de réalisme : chaque décision du modèle face au réel, les cinq à corriger d'abord | `docs/Audit de réalisme.md` |
+| Ombre propre : ce qui tient le flanc jeune (sonde `flank`), diagnostic | Feuille de route, « Ombre propre : ce qui tient le flanc jeune » (fin du journal) |

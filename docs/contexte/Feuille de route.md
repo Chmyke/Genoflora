@@ -208,7 +208,9 @@ Le reste de ce fichier est le journal des mesures : n'y chercher qu'une section 
   de 3 à 1,5 : sa tige reposait sur des flancs faussement noirs. Renforcer la nouvelle ombre (6,
   12) n'y change rien. `ck_skin=1` (porté sur la carte, comparé au juge) réduit le dôme du
   défaut (7606 cellules, largeur 25) sans rendre la tige. Cause manquante à trouver (A1 de
-  Mickaël) : ce qui, dans le réel, empêche un flanc éclairé et nourri de proliférer.
+  Mickaël) : ce qui, dans le réel, empêche un flanc éclairé et nourri de proliférer. Mesurée le
+  2026-12-13 (sonde `flank`, fin du journal) : rien ne situe le relais ; il s'entretient dans
+  toute cellule jeune qui reçoit un peu de cytokinine ou de sucre. Choix présenté à Mickaël.
 - Auxine de la tige mûre (2026-12-11) : `made_cytoplasm` (juge et carte, éteint) fait passer la
   pointe de 10 à 15-20 % de l'auxine, sans orienter le flux de la tige ; cause désignée, les
   pompes de la tige n'ont pas d'axe hérité vers la racine (état neuf de cellule, décision soumise).
@@ -3668,3 +3670,57 @@ apesanteur. Le modèle n'a pas cet axe : la graine naît avec ses pompes vers la
 pas. Un axe qui dure demande un état neuf pour chaque cellule (format des cellules, juge et
 carte) : choix d'architecture présenté à Mickaël, les deux essais restants ne sont pas utilisés.
 `made_cytoplasm` : adoption dans la plantule de banc présentée à Mickaël.
+
+### Ombre propre : ce qui tient le flanc jeune, mesuré (2026-12-13, branche `ombre-propre`)
+
+Décision de Mickaël (A1) : trouver la vraie cause qui empêche un flanc éclairé et nourri de
+proliférer, en mesurant les pistes (auxine de la pointe qui descend, perte de compétence des
+cellules mûres, cytokinine de la peau jeune) plutôt qu'en les supposant.
+
+Sonde ajoutée : `flank` (geno_gpu), qui sépare à chaque relevé le sommet (4 rayons de division
+sous la cellule la plus haute), la peau du flanc et l'intérieur du flanc, et donne pour chacun :
+part jeune, jeunesse, identité de méristème, lumière reçue, les quatre termes qui appellent une
+cellule jeune (auxine, relais, sucre, organe), la cytokinine tenue, sa lecture (ce qui appelle le
+relais) et la part de la cytokinine de la plante faite là. `seed_relay=` part d'un embryon qui
+porte déjà sa pointe.
+
+    cargo run --release -p geno_gpu --example flank -- 8000 8 <plantule de banc> [paramètre=valeur]
+
+Avant (plantule de banc, carte, sonde `report`, pas 8000) : 16 384 cellules, carte pleine ; dès
+le pas 4000, les 1749 cellules à l'air forment un seul foyer jeune ; au pas 8000, 7990.
+
+Sonde `flank`, plantule de banc, pas 8000 (relais et auxine comme part de leur demi-dose) :
+
+| Essai | Intérieur du flanc : jeunes / identité / lumière | Relais | Auxine | Sucre | Lecture de la cytokinine | Cellules |
+|---|---|---|---|---|---|---|
+| plantule | 0,54 / 0,66 / 0,02 | 0,46 | 0,02 | 0,04 | 0,30 | 16 384 |
+| `ck_skin=1` | 0,41 / 0,60 / 0,01 | 0,34 | 0,02 | 0,04 | 0,15 | 16 384 |
+| `ck_light=0.03` | 0,56 / 0,93 / 0,03 | 0,39 | 0,01 | 0,14 | 0,01 | 7 563 |
+| `tor_relay=0` | 0,44 / 0,57 / 0,01 | 0,38 | 0,02 | 0,03 | 0,25 | 16 384 |
+| `tor_relay=0 ck_light=0.03` ou `ck_skin=1` | la graine ne germe pas (5 cellules) | | | | | 5 |
+| `tor_relay=0 ck_skin=1 seed_relay=10` ou `40` | 0,38 / 0,50 / 0,01 | 0,28 | 0,01 | 0,05 | 0,14 | 12 333 à 12 579 |
+
+Lecture.
+- La jeunesse du flanc est tenue par le relais, partout, jusqu'au cœur qui ne reçoit que 2 % de
+  la lumière. L'auxine n'y est pour rien (0,01 à 0,06) : la piste de l'auxine de la pointe qui
+  descend ne peut pas agir, il n'y en a presque pas dans le flanc. La perte de compétence ne
+  commence jamais : les cellules du flanc ne mûrissent pas, le relais les en empêche, et la
+  compétence à faire le relais est la jeunesse (`relay_young`) : une boucle fermée.
+- Le relais a deux entrées, toutes deux sans lieu : la cytokinine, faite par toute cellule
+  éclairée (le flanc en fait 60 %, le sommet 10 à 30 %), et le sucre par TOR, présent partout.
+  Couper l'une laisse l'autre tenir le flanc ; couper les deux empêche la graine de germer, et
+  un embryon qui porte sa pointe refait le dôme dès que la peau jeune du flanc fait la
+  cytokinine (62 % de toute celle de la plante).
+- À l'image (`sorties/films/planche_ombre_avant.png`, GIF `ombre_jeunesse.gif`) : une calotte
+  jeune de 8 à 10 cellules d'épaisseur sur toute la surface éclairée, le relais dessous partout,
+  seul le cœur ombré mûrit. C'est le schéma de Gruel et al. 2016 (cytokinine venue de la peau,
+  relais à profondeur fixe sous elle), mais sous toute la surface au lieu du seul sommet :
+  l'ancienne ombre tenait le rôle du repère, comme le notait `docs/Modèles scientifiques de
+  plantes.md` (« l'ombre celui du repère de profondeur »).
+
+Cause désignée : rien, dans le modèle, ne distingue la peau du sommet de celle du flanc ; le
+relais s'entretient dans toute cellule jeune qui reçoit un peu de cytokinine ou de sucre. Dans le
+réel, le flanc de la pointe quitte le méristème en devenant organe (une cellule d'ébauche éteint
+les gènes du méristème, AS1 et AS2 sur KNOX, Byrne et al. 2000) et le relais ne se fait que dans
+le centre organisateur. Les ébauches sont en chantier sur `main` (7 commits que cette branche n'a
+pas, conflits dans les shaders). Aucune règle ajoutée : choix présenté à Mickaël.

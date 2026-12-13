@@ -46,3 +46,9 @@ d'elle était presque dans le noir. Renforcer la nouvelle ombre (6, 12) n'y chan
 flancs éclairés suffisent à faire proliférer toute la surface. La cause manquante est donc ce
 qui, dans le réel, empêche un flanc éclairé de proliférer. Travail sur la branche `ombre-propre`,
 non fusionné tant que ce n'est pas tranché.
+
+Mesure de la cause (2026-12-13, sonde `flank`) : le flanc est tenu jeune par le relais, appelé
+par la cytokinine de toute cellule éclairée et par le sucre (TOR), partout ; ni l'auxine (absente
+du flanc) ni la perte de compétence (jamais amorcée) n'agissent. Rien ne distingue la peau du
+sommet de celle du flanc. Détail dans la Feuille de route, « Ombre propre : ce qui tient le flanc
+jeune ».
