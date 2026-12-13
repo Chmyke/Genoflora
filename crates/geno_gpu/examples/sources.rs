@@ -38,7 +38,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             _ => p.set(key, value)?,
         }
     }
-    let seed = Cells::seed(&p, capacity, 1.0);
+    let seed = Cells::start(&p, capacity, 1.0)?;
     let mut sim: Box<dyn Engine> = if on_judge {
         Box::new(Reference::new(&p, &seed))
     } else {

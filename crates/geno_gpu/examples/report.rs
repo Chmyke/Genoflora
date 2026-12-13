@@ -43,7 +43,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             _ => p.set(key, value)?,
         }
     }
-    let mut seed = Cells::seed(&p, capacity, 1.0);
+    let mut seed = Cells::start(&p, capacity, 1.0)?;
     seed.h[0][geno_sim::cells::RELAY] = seed_relay;
     let mut sim = GpuSim::new(&p, &seed, Adapter::Hardware)?;
     println!(
