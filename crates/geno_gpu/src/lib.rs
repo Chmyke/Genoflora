@@ -124,7 +124,6 @@ pub struct Drawn<'a> {
 /// The first rule switched on in `p` that only the judge has, if any.
 fn judge_only(p: &Params) -> Option<&'static str> {
     [
-        ("pin_steep", p.pin_steep),
         ("pin_sat", p.pin_sat),
         ("ck_skin", p.ck_skin),
         ("starve_holds", p.starve_holds),
@@ -244,7 +243,7 @@ fn params_bytes(p: &Params, grid: &Grid, capacity: usize) -> Vec<u8> {
         f(p.axis_rate),
         f(p.skin_axis),
         f(p.skin_flat),
-        f(0.0),
+        f(p.pin_steep),
     ]
     .concat()
 }

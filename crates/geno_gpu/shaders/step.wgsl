@@ -165,7 +165,11 @@ fn step(@builtin(global_invocation_id) g: vec3<u32>) {
                         - hi.x * faced / max(P.polar * facing_now[i], 1.0);
                     facing += faced;
                     pumped += moved;
-                    let cj = t.h.x / vj;
+                    // Steeply toward the neighbour that holds more (mirrors rules::steep_pull).
+                    var cj = t.h.x / vj;
+                    if (P.pin_steep > 0.0) {
+                        cj = exp(min(P.pin_steep * (t.h.x / vj - hi.x / vi), 30.0));
+                    }
                     richer -= cj * u;
                     richness += cj;
                     let sent = P.diffusion * gap.x + P.polar * moved;

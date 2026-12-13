@@ -266,7 +266,7 @@ pub fn interact(me: &Cell, other: &Cell, p: &Params, g: &mut Gathered) {
 /// most critical part of the model that makes spots of auxin apart on a shoot tip (Smith et al.
 /// 2006). Only the shares between neighbours count (the pull is normalised), so the exponent is
 /// read against the cell itself and kept below what a float holds.
-/// PROTOTYPE (2026-12-09), judge only until adopted, off in the default genome.
+/// PROTOTYPE (2026-12-09), judge and card, off in the default genome.
 #[inline]
 pub fn steep_pull(p: &Params, ahead: f32) -> f32 {
     (p.pin_steep * ahead).min(STEEPEST).exp()

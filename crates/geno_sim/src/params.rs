@@ -55,7 +55,7 @@ pub struct Params {
     pub pin_fair: f32,
     /// How steeply the pumps of a cell follow its richer neighbours, per unit of how much more
     /// auxin a neighbour holds than the cell (`rules::steep_pull`). 0: in proportion to what each
-    /// neighbour holds. PROTOTYPE (2026-12-09), judge only until adopted.
+    /// neighbour holds. PROTOTYPE (2026-12-09), judge and card since 2026-12-13.
     pub pin_steep: f32,
     /// How much what is pumped toward a cell saturates with the auxin it holds
     /// (`rules::takes_in`). 0: not at all. PROTOTYPE (2026-12-09), judge only until adopted.

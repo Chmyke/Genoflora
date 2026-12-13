@@ -210,9 +210,15 @@ Le reste de ce fichier est le journal des mesures : n'y chercher qu'une section 
   tor_young=1 relay_young=1 tor_relay=1 commit_half=0.3 commit_steep=4 restraint_dual=1
   plastid_young=0.2 identity_rate=0.01 identity_self=0.2 vein_rate=0.01 vein_half=0.3
   vein_pumps=2 sugar_flow=0.1 sap_rounds=8 made_cytoplasm=1 pin_axis=1`, sur la carte.
+- Pompes raides sur la carte (2026-12-13) : `pin_steep` porté sur la carte ; à 100, pics de
+  l'anneau au-dessus du seuil sur quatre graines, `bud` jusqu'à 0,4 avec la règle des organes,
+  plafonné par la cytokinine entendue et le relais ; premières bosses jeunes sur les flancs, surtout
+  près du sol ; rien d'adopté, décision soumise.
 - Pics sur l'anneau (2026-12-13) : `skin_axis` réfuté pour la tige (au banc, une seule plage au
   sommet) ; `skin_flat` (pompes de la peau dans son plan, juge et carte, éteint) met les pics sur
-  l'anneau, sous le seuil des organes ; adoption soumise.
+  l'anneau, sous le seuil des organes. Adopté avec `skin_takes=2` dans la plantule de banc par
+  Mickaël (2026-12-13, A1), qui décide aussi de porter `pin_steep` sur la carte. Plantule de
+  banc, à ce jour : la précédente plus `skin_flat=1 skin_takes=2`.
 - Pics de la peau sans organe (2026-12-12) : ils se rassemblent au sommet, où le relais retient
   la réponse ; les flancs restent pauvres ; renvoi au chantier des taches de la pointe.
 - Ébauches de la pointe (2026-12-12) : la plantule n'en a jamais fait (règle `bud` jamais
@@ -3894,3 +3900,50 @@ au-dessus de 2, à l'essai 3), et aucun foyer jeune ne revient. Le peu d'auxine 
 0,04) tient à ce qu'elle a peu de voisines de peau (2,5, blocage du 2026-12-09) et à ce que les
 pompes qui rassemblent (`pin_steep`, vert au banc) ne sont pas sur la carte. Aucun essai adopté ;
 `skin_flat` reste, éteint ; adoption soumise à Mickaël.
+
+### Pompes raides sur la carte : les pics de l'anneau passent le seuil (2026-12-13)
+
+Décision de Mickaël (« oui, A1 ») : `skin_flat=1 skin_takes=2` entrent dans la plantule de banc,
+et `pin_steep` (pompes qui suivent la voisine la plus riche de façon exponentielle, vert au banc
+de surface) est porté sur la carte. Recopié dans `step.wgsl`, retiré de la liste des règles
+réservées au juge ; `the_bench_seedling_lives_like_on_the_judge` l'allume (`pin_steep=3`), et une
+erreur glissée exprès dans le shader la fait échouer.
+
+Critère, le même qu'au lot précédent : pics de la peau sur les flancs au-dessus de `bud_half` = 2,
+foyers jeunes de flanc revenus, flux de la tige vers le bas au moins 0,5, pointe vivante.
+Plantule de banc (avec `skin_flat` et `skin_takes`), carte, pas 24000 :
+
+| Essai | Auxine de la peau, médiane / 9e décile / max | Pompes de la peau vers le dedans | Flux de la tige vers le bas | Peau jeune sous le sommet | `bud` max |
+|---|---|---|---|---|---|
+| plantule adoptée | 0,04 / 0,10 à 0,14 / 1,0 à 2,2 | 0,01 à 0,06 | 0,97 | 202 à 255 | (règle éteinte) |
+| 1 : `pin_steep=10` (graines 1 et 2, lot interrompu) | 0,03 / 0,09 / 0,7 à 1,1 | 0,22 | 0,98 | 225 à 230 | (éteinte) |
+| 2 : `pin_steep=100` | 0,07 à 0,09 / 0,40 à 0,54 / 1,5 à 18 | -0,11 | 0,82 à 0,85 | 181 à 211 | (éteinte) |
+| 3 : `pin_steep=100 bud_rate=0.01` | 0,07 à 0,10 / 0,43 à 0,52 / 2,0 à 10,7 | | 0,85 à 0,86 | 195 à 219 | 0,17 à 0,40 |
+
+Aucune cellule cassée, hauteur 121 à 124 partout. Planches `sorties/films/planche_raide_auxine.png`,
+`planche_raide_jeunesse.png`, GIF `raide_graine4.gif`.
+
+Lecture.
+- À 10, la valeur verte au banc, la règle ne fait rien de bon : elle lit l'écart d'auxine en
+  valeur absolue, et la peau de la plante tient dix fois moins d'auxine que le banc (0,03 contre
+  0,35) ; l'exposant y reste sous 1, la règle ne rassemble pas, elle ne mord que sur le dedans.
+  À 100, la raideur rendue à la peau rassemble l'auxine en pics : le 9e décile quadruple, et à
+  l'essai 3 les quatre graines ont un pic au-dessus de 2 sur les flancs (2 à 8 sous le sommet).
+  Le prix : la règle vaut pour toutes les cellules, et le dedans de la tige suit un peu moins
+  son axe (0,85 contre 0,97). La sensibilité au niveau absolu d'auxine est une faiblesse connue
+  de cette forme (Smith et al. 2006 la règlent sur leur échelle) ; elle n'est pas corrigée ici.
+- Les ébauches s'allument pour la première fois (`bud` 0,17 à 0,40), mais plafonnent : au pic le
+  plus fort (10,7, graine 4), la dose est pleine (1,00), la peau et la jeunesse aussi, mais la
+  cytokinine n'y est entendue qu'à 0,63 et le relais n'y laisse répondre qu'à 0,54 ; la cible de
+  `bud` est leur produit (0,32 environ).
+- À l'image (planche de jeunesse), l'essai 3 fait pourtant les premières ébauches visibles de la
+  plantule : des bosses jeunes sortent des flancs sur les quatre graines, surtout bas sur la
+  tige, près du sol, et quelques-unes près du sommet (graines 2 et 3). L'essai 2 (sans la règle
+  des organes) en montre une sur la graine 4. La sonde ne les voyait pas : son compte de peau
+  jeune sous le sommet est dominé par la frange du sommet ; une mesure des ébauches (bosses
+  jeunes détachées du sommet, leur hauteur) manque.
+- Critère : pics au-dessus du seuil, oui (essai 3, quatre graines sur quatre) ; foyers jeunes
+  sur les flancs, oui à l'image, mais surtout loin de la pointe, là où une feuille ne naît pas ;
+  flux de la tige, oui ; pointe vivante, oui. Aucun essai adopté ; `pin_steep` reste éteint
+  par défaut, sur le juge et la carte. Cause suivante désignée par la mesure : ce qui retient la
+  réponse d'une cellule de pic (cytokinine entendue, relais). Choix présenté à Mickaël.
