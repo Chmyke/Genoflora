@@ -4013,9 +4013,12 @@ Ce qui existe :
 Trouvé en route, corrigé : sur l'embryon, une cellule de vaisseau de l'hypocotyle aux pompes
 saturées (1,08) envoyait toute son auxine en un pas, la diffusion en prenait encore, l'auxine
 passait sous zéro et la cellule cassait neuf pas plus loin (`seed_reserve=8`) ; le même régime
-écartait la carte du juge (pompes 1,33). Les pompes n'envoient plus qu'au plus la moitié de ce
-que la cellule tient en un pas (`rules::SEND`, juge et carte) : borne du pas de temps, pas une
-règle de la cellule. Test `the_embryo_never_drives_auxin_below_zero`.
+écartait la carte du juge (pompes 1,33). Les pompes n'envoient plus qu'au plus 90 % de ce que
+la cellule tient en un pas (`rules::SEND`, juge et carte) : borne du pas de temps, pas une règle
+de la cellule. Essayé d'abord à 50 % : la plante de référence en change (deux longs tests
+d'émergence échouent, tige couchée à 0,54 au lieu de 0,7, pointe qui ne remplit plus la carte) ;
+à 90 %, seules les cellules au bord de tout envoyer sont touchées. Test
+`the_embryo_never_drives_auxin_below_zero`.
 
 Ce que les règles actuelles en font (plantule de banc, carte 131 072, quatre graines, pas 24000,
 planche `sorties/films/planche_embryon_jeunesse.png`, GIF `sorties/films/embryon_graine1.gif`) :

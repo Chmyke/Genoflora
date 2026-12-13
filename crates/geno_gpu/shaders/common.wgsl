@@ -226,7 +226,7 @@ fn cell_index(c: vec3<u32>) -> u32 {
 
 const FREE_FACE: f32 = 0.5e30;
 // Most of what a cell holds that its pumps send in one step (mirrors rules::SEND).
-const SEND: f32 = 0.5;
+const SEND: f32 = 0.9;
 
 fn face_n(s: Shape, k: u32) -> vec4<f32> {
     if (k == 0u) { return s.f; }

@@ -314,7 +314,7 @@ pub fn takes_in(p: &Params, auxin: f32) -> f32 {
 /// seedling, `seed_reserve=8`): a hypocotyl cell of a vessel whose pumps faced its neighbours
 /// past saturation (1.08) sent all it held, diffusion took a little more, its auxin went below
 /// zero and its shape broke nine steps later. A bound of the time step, not a rule of the cell.
-pub const SEND: f32 = 0.5;
+pub const SEND: f32 = 0.9;
 
 /// By how much a cell divides what its pumps send to each neighbour, so that it never sends more
 /// than `SEND` of what it holds: one, unless its pumps face its neighbours so squarely that it
