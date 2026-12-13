@@ -296,6 +296,32 @@ pub struct Params {
     /// How the seed lies in the soil: the angle, in degrees, between its root end and the way
     /// heavy things fall (environment). 0: root end down; 90: the seed lies on its side.
     pub seed_tilt: f32,
+    /// Whether the seed holds an organised embryo (`embryo::lay`) rather than one round cell: 0
+    /// for the round seed, above 0 for the embryo. A seed comes from the mother plant with its
+    /// embryo already made: root, hypocotyl, two cotyledons, both tips and a vessel strand.
+    /// Sizes below are in laid cell diameters (`embryo::CELL` dividing radii each), chosen for
+    /// the card, never copied from a species.
+    pub embryo: f32,
+    /// Length of the embryonic root (radicle), root tip included.
+    pub embryo_root: f32,
+    /// Length of the hypocotyl, shoot tip included.
+    pub embryo_hypocotyl: f32,
+    /// Radius of the embryo's axis (radicle and hypocotyl).
+    pub embryo_radius: f32,
+    /// Depth of each tip from its end of the axis: the cells that are meristem.
+    pub embryo_tip: f32,
+    /// Length of a cotyledon.
+    pub embryo_cotyledon: f32,
+    /// Width of a cotyledon.
+    pub embryo_cotyledon_width: f32,
+    /// Thickness of a cotyledon.
+    pub embryo_cotyledon_thick: f32,
+    /// Angle between a cotyledon and the axis, in degrees.
+    pub embryo_cotyledon_angle: f32,
+    /// Radius of the vessel strand (procambium), along the axis and the middle of the cotyledons.
+    pub embryo_strand: f32,
+    /// How deep under the soil surface the highest cell of the embryo lies.
+    pub embryo_depth: f32,
     /// Reserve concentration that keeps a cell half young and makes it grow at half its pace.
     pub reserve_half: f32,
     /// Share of the way a cell moves per step toward being skin or not, as its place says: a cell
@@ -478,6 +504,17 @@ impl Params {
             "reserve_half" => &mut self.reserve_half,
             "seed_polarity" => &mut self.seed_polarity,
             "seed_tilt" => &mut self.seed_tilt,
+            "embryo" => &mut self.embryo,
+            "embryo_root" => &mut self.embryo_root,
+            "embryo_hypocotyl" => &mut self.embryo_hypocotyl,
+            "embryo_radius" => &mut self.embryo_radius,
+            "embryo_tip" => &mut self.embryo_tip,
+            "embryo_cotyledon" => &mut self.embryo_cotyledon,
+            "embryo_cotyledon_width" => &mut self.embryo_cotyledon_width,
+            "embryo_cotyledon_thick" => &mut self.embryo_cotyledon_thick,
+            "embryo_cotyledon_angle" => &mut self.embryo_cotyledon_angle,
+            "embryo_strand" => &mut self.embryo_strand,
+            "embryo_depth" => &mut self.embryo_depth,
             "seed_axis" => &mut self.seed_axis,
             "max_half_length" => &mut self.max_half_length,
             "skin_rate" => &mut self.skin_rate,
@@ -629,6 +666,17 @@ impl Default for Params {
             reserve_half: 1.0,
             seed_polarity: 1.0,
             seed_tilt: 0.0,
+            embryo: 0.0,
+            embryo_root: 6.0,
+            embryo_hypocotyl: 12.0,
+            embryo_radius: 3.0,
+            embryo_tip: 2.0,
+            embryo_cotyledon: 6.0,
+            embryo_cotyledon_width: 4.0,
+            embryo_cotyledon_thick: 2.0,
+            embryo_cotyledon_angle: 30.0,
+            embryo_strand: 1.0,
+            embryo_depth: 1.0,
             seed_axis: 1.0,
             max_half_length: 2.25,
             // BALANCE: cells take on the skin identity (measured 2026-12-03 on the card: without it

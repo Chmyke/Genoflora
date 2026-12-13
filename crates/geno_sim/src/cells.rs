@@ -17,6 +17,24 @@ pub const VEIN: usize = 1;
 
 use crate::shape::{Shape, sphere};
 
+/// The root end of the seed: straight down, turned by `seed_tilt` toward a direction that lies
+/// flat (across gravity). Gives that direction and the flat one (both unit length).
+pub fn root_end(p: &crate::Params) -> ([f32; 3], [f32; 3]) {
+    let down = p.gravity;
+    let flat = if down[0].abs() < 0.9 {
+        [1.0, 0.0, 0.0]
+    } else {
+        [0.0, 1.0, 0.0]
+    };
+    let along: f32 = (0..3).map(|k| flat[k] * down[k]).sum();
+    let flat = [0, 1, 2].map(|k| flat[k] - along * down[k]);
+    let len = flat.iter().map(|v| v * v).sum::<f32>().sqrt();
+    let (sin, cos) = p.seed_tilt.to_radians().sin_cos();
+    // WHY this order: the round seed keeps the same bits as before the embryo existed.
+    let g = [0, 1, 2].map(|k| cos * down[k] + sin * flat[k] / len);
+    (g, flat.map(|v| v / len))
+}
+
 /// One cell, as the rules see it.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Cell {
@@ -109,19 +127,7 @@ impl Cells {
     pub fn seed(p: &crate::Params, capacity: usize, hormone: f32) -> Self {
         let mut cells = Self::empty(capacity.max(1));
         cells.count = 1;
-        // The root end of the seed: straight down, turned by the tilt toward a direction that
-        // lies flat (across gravity).
-        let down = p.gravity;
-        let flat = if down[0].abs() < 0.9 {
-            [1.0, 0.0, 0.0]
-        } else {
-            [0.0, 1.0, 0.0]
-        };
-        let along: f32 = (0..3).map(|k| flat[k] * down[k]).sum();
-        let flat = [0, 1, 2].map(|k| flat[k] - along * down[k]);
-        let len = flat.iter().map(|v| v * v).sum::<f32>().sqrt();
-        let (sin, cos) = p.seed_tilt.to_radians().sin_cos();
-        let g = [0, 1, 2].map(|k| cos * down[k] + sin * flat[k] / len);
+        let g = root_end(p).0;
         // Its growth direction: drawn from the seed of the run, or its own root-to-shoot axis as
         // far as the embryo comes with its cells already lengthened along it.
         let drawn = crate::hash::axis(p.seed, 0, u32::MAX);
@@ -153,6 +159,16 @@ impl Cells {
             },
         );
         cells
+    }
+
+    /// The state a plant starts from: the organised embryo when the genome has one
+    /// (`Params::embryo` above 0, `embryo::lay`), the round seed otherwise.
+    pub fn start(p: &crate::Params, capacity: usize, hormone: f32) -> Result<Self, String> {
+        if p.embryo > 0.0 {
+            crate::embryo::lay(p, capacity, hormone)
+        } else {
+            Ok(Self::seed(p, capacity, hormone))
+        }
     }
 
     pub fn capacity(&self) -> usize {

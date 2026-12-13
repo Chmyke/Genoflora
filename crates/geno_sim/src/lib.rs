@@ -13,6 +13,7 @@ pub mod cells;
 pub mod centre;
 pub mod checks;
 pub mod cut;
+pub mod embryo;
 pub mod engine;
 pub mod fate;
 pub mod hash;

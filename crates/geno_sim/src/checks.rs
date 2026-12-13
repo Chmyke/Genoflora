@@ -46,6 +46,36 @@ pub fn bare() -> Params {
     }
 }
 
+/// The bench seedling: the default genome plus what Mickael adopted for it, lot by lot (Feuille
+/// de route, « État actuel », last updated 2026-12-13 with `skin_flat` and `skin_takes`).
+/// Probes and films grow it on the card; it is the genome the embryo is judged with.
+pub fn seedling() -> Params {
+    Params {
+        photo: 0.004,
+        growth_cost: 0.12,
+        sugar_spread: 0.01,
+        tor_young: 1.0,
+        relay_young: 1.0,
+        tor_relay: 1.0,
+        commit_half: 0.3,
+        commit_steep: 4.0,
+        restraint_dual: 1.0,
+        plastid_young: 0.2,
+        identity_rate: 0.01,
+        identity_self: 0.2,
+        vein_rate: 0.01,
+        vein_half: 0.3,
+        vein_pumps: 2.0,
+        sugar_flow: 0.1,
+        sap_rounds: 8.0,
+        made_cytoplasm: 1.0,
+        pin_axis: 1.0,
+        skin_flat: 1.0,
+        skin_takes: 2.0,
+        ..Params::default()
+    }
+}
+
 /// Test tissue: `n` cells on a noisy cubic lattice, the lattice points closest to the origin.
 pub fn lattice(n: usize, capacity: usize, p: &Params) -> Cells {
     const SPACING: f32 = 1.9;
