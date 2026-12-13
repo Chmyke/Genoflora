@@ -161,8 +161,8 @@ fn step(@builtin(global_invocation_id) g: vec3<u32>) {
                     // A cell of a vessel carries more pumps (mirrors vessels::pumps).
                     let faced = max(-dot(qi, u), 0.0) * carry_i * (1.0 + P.vein_pumps * mine.d.y);
                     let moved = t.h.x * (max(dot(qj, u), 0.0) * carry_j * (1.0 + P.vein_pumps * theirs.d.y))
-                        / max(P.polar * facing_now[t.id], 1.0)
-                        - hi.x * faced / max(P.polar * facing_now[i], 1.0);
+                        / max(P.polar * facing_now[t.id] / SEND, 1.0)
+                        - hi.x * faced / max(P.polar * facing_now[i] / SEND, 1.0);
                     facing += faced;
                     pumped += moved;
                     // Steeply toward the neighbour that holds more (mirrors rules::steep_pull).

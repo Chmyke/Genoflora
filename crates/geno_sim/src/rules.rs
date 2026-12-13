@@ -309,12 +309,20 @@ pub fn takes_in(p: &Params, auxin: f32) -> f32 {
     1.0 / (1.0 + p.pin_sat * auxin * auxin)
 }
 
+/// Most of what a cell holds that its pumps send in one step. WHY not all: in the same step the
+/// cell also loses auxin to diffusion and breakdown; measured 2026-12-13 (embryo, bench
+/// seedling, `seed_reserve=8`): a hypocotyl cell of a vessel whose pumps faced its neighbours
+/// past saturation (1.08) sent all it held, diffusion took a little more, its auxin went below
+/// zero and its shape broke nine steps later. A bound of the time step, not a rule of the cell.
+pub const SEND: f32 = 0.5;
+
 /// By how much a cell divides what its pumps send to each neighbour, so that it never sends more
-/// than it holds: one, unless its pumps face its neighbours so squarely that it would. Reads the
-/// facing of this step, which the engine writes before the cells exchange anything (`facing`).
+/// than `SEND` of what it holds: one, unless its pumps face its neighbours so squarely that it
+/// would. Reads the facing of this step, which the engine writes before the cells exchange
+/// anything (`facing`).
 #[inline]
 pub fn shared(c: &Cell, p: &Params) -> f32 {
-    (p.polar * c.shape[OUTFLOW]).max(1.0)
+    (p.polar * c.shape[OUTFLOW] / SEND).max(1.0)
 }
 
 /// How much of its pumps `me` turns toward a neighbour lying along `toward` (a unit vector from
@@ -1698,15 +1706,17 @@ mod tests {
         };
         // A cell may send all it holds, down to the last rounding digit (amounts are below one).
         assert!(lowest(&strong) >= -1e-6, "{}", lowest(&strong));
-        // Unbounded (as if no cell had read anything), the same pumps drive auxin below zero.
-        let mut blind = read.clone();
-        for i in 0..blind.count {
-            blind.shape[i][OUTFLOW] = 0.0;
-        }
-        let mut sim = crate::Reference::new(&strong, &blind);
+        // In one step a cell keeps at least what its pumps may not send (`SEND`), and the bound
+        // bites: some cell sends just that much.
+        let mut sim = crate::Reference::new(&strong, &read);
         sim.step();
-        let c = sim.snapshot().unwrap_or(blind);
-        assert!((0..c.count).any(|i| c.h[i][0] < 0.0));
+        let c = sim.snapshot().unwrap_or_else(|_| read.clone());
+        let kept: Vec<f32> = (0..c.count)
+            .filter(|&i| read.h[i][0] > 0.0)
+            .map(|i| c.h[i][0] / read.h[i][0])
+            .collect();
+        assert!(kept.iter().all(|&k| k >= 1.0 - SEND - 1e-5), "{kept:?}");
+        assert!(kept.iter().any(|&k| k <= 1.0 - SEND + 1e-3), "{kept:?}");
     }
 
     #[test]

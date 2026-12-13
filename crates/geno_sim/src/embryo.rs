@@ -515,6 +515,25 @@ mod tests {
         );
     }
 
+    // Measured 2026-12-13: with a smaller reserve, a vessel cell of the hypocotyl sent all its
+    // auxin at step 18, went below zero and broke at step 27 (`rules::SEND`).
+    #[test]
+    fn the_embryo_never_drives_auxin_below_zero() {
+        use crate::Engine;
+        for reserve in [8.0, 64.0] {
+            let p = Params {
+                seed_reserve: reserve,
+                ..embryo()
+            };
+            let mut sim = crate::Reference::new(&p, &laid(&p));
+            crate::checks::run(&mut sim, 60, Some(p.divide_every));
+            let c = sim.snapshot().unwrap_or_else(|e| panic!("{e}"));
+            let low = (0..c.count).map(|i| c.h[i][0]).fold(f32::MAX, f32::min);
+            assert!(low >= -1e-6, "reserve {reserve}: auxin {low}");
+            assert!(c.pr[..c.count].iter().flatten().all(|v| v.is_finite()));
+        }
+    }
+
     #[test]
     fn no_two_cells_overlap_much() {
         let c = laid(&embryo());

@@ -462,6 +462,35 @@ fn the_bench_seedling_lives_like_on_the_judge() -> Result<(), EngineError> {
     })
 }
 
+// A plant that starts from the organised embryo (docs/Embryon de la graine.md) rather than the
+// round seed, grown by the bench seedling: the card stays with the judge cell by cell, parts of
+// the embryo included.
+#[test]
+fn the_embryo_lives_like_on_the_judge() -> Result<(), EngineError> {
+    on_each_adapter(|adapter| {
+        let p = Params {
+            embryo: 1.0,
+            ..geno_sim::checks::seedling()
+        };
+        let start = geno_sim::Cells::start(&p, 4096, 1.0).map_err(EngineError)?;
+        let mut gpu = GpuSim::new(&p, &start, adapter)?;
+        let gap = gap_to_judge(&mut gpu, &p, &start, exact_steps(adapter))?;
+        eprintln!("{adapter:?} {gap:?}");
+        assert_eq!(gap.counts.0, gap.counts.1, "{adapter:?} {gap:?}");
+        assert_eq!(gap.origin, 0, "{adapter:?} {gap:?}");
+        assert!(
+            gap.position <= 1e-3
+                && gap.mass <= 1e-4
+                && gap.sap <= 1e-4
+                && gap.youth <= 1e-4
+                && gap.meristem <= 1e-4
+                && gap.pin <= 1e-3,
+            "{adapter:?} {gap:?}"
+        );
+        Ok(())
+    })
+}
+
 // Cells that stretch faster in the dark: same shapes on the card as on the judge. The test tissue
 // straddles the soil surface, so some of its cells are lit and others not.
 #[test]
