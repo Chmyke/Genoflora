@@ -376,5 +376,6 @@ fn step(@builtin(global_invocation_id) g: vec3<u32>) {
         vec4<f32>(meristem, bud, 0.0, 0.0),
         vec4<f32>(sugar, vein, mine.d.zw),
         // The axis follows where the pumps sat, slowly (mirrors rules::follow_axis).
-        vec4<f32>(mine.e.xyz + P.axis_rate * (qi - mine.e.xyz), 0.0));
+        // e.w is the lineage tag (Cell::origin): kept as it is.
+        vec4<f32>(mine.e.xyz + P.axis_rate * (qi - mine.e.xyz), mine.e.w));
 }

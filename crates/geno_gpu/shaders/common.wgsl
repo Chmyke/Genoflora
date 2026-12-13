@@ -36,7 +36,8 @@ struct Tagged { h: vec4<f32>, id: u32 }
 // What a cell keeps besides its hormones and its pumps (80 bytes): a = (youth, how far it is skin,
 // stress felt xx, yy), b = (stress felt zz, xy, xz, yz), c = (meristem identity, how far it has
 // switched on a new organ, -, -), d = its sap (sugar, vessel, -, -), e = its own axis (xyz to
-// its root end, -). Mirrors Cell::felt, Cell::meristem, Cell::bud, Cell::sap and Cell::axis.
+// its root end, the part of the embryo it comes from as an exact whole number). Mirrors Cell::felt,
+// Cell::meristem, Cell::bud, Cell::sap, Cell::axis and Cell::origin.
 struct Life { a: vec4<f32>, b: vec4<f32>, c: vec4<f32>, d: vec4<f32>, e: vec4<f32> }
 
 // Cell shape, mirrors geno_sim::shape (same 112 bytes): the ellipsoid x^T N x = 1 and the growth

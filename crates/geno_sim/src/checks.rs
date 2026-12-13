@@ -1031,6 +1031,8 @@ pub struct Gap {
     /// Largest cell-to-cell gap in any entry of the sap, relative to the largest amount the judge
     /// holds in that entry (short horizon only).
     pub sap: f64,
+    /// How many cells carry another lineage tag than on the judge (short horizon only).
+    pub origin: usize,
 }
 
 /// Same run (with divisions) on the judge and on `engine`, both started from `start`.
@@ -1094,7 +1096,9 @@ pub fn gap_to_judge(
                 / top.max(f64::MIN_POSITIVE)
         })
         .fold(0.0, f64::max);
+    let origin = (0..both).filter(|&i| want.origin[i] != got.origin[i]).count();
     Ok(Gap {
+        origin,
         pin,
         youth,
         meristem,

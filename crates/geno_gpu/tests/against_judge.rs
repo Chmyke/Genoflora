@@ -433,11 +433,14 @@ fn the_bench_seedling_lives_like_on_the_judge() -> Result<(), EngineError> {
                 // Axes that point every way, more or less firmly held.
                 let t = i as f32 * 0.7;
                 start.axis[i] = [t.cos(), 0.3 * t.sin(), t.sin()].map(|v| v * (i % 4) as f32 / 3.0);
+                // Lineage tags of every part, handed down through the divisions.
+                start.origin[i] = (i % 6) as u32;
             }
             let mut gpu = GpuSim::new(&p, &start, adapter)?;
             let gap = gap_to_judge(&mut gpu, &p, &start, exact_steps(adapter))?;
             eprintln!("{adapter:?} {gap:?}");
             assert_eq!(gap.counts.0, gap.counts.1, "{adapter:?} {gap:?}");
+            assert_eq!(gap.origin, 0, "{adapter:?} {gap:?}");
             assert!(
                 gap.position <= 1e-3
                     && gap.mass <= 1e-4

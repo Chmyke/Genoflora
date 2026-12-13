@@ -103,7 +103,7 @@ pub struct GpuSim {
 const PARAMS_BYTES: usize = 448;
 /// Numbers kept side by side for one cell: its youth, how far it is skin, the stress it feels,
 /// its meristem identity, how far it has switched on a new organ, two unused, its sap, then its
-/// own axis and one unused (`Life` in `shaders/common.wgsl`).
+/// own axis and the part of the embryo it comes from (`Life` in `shaders/common.wgsl`).
 const LIFE_FLOATS: usize = 20;
 const YOUTH_BYTES: usize = 4 * LIFE_FLOATS;
 /// Bytes of one cell's hormones.
@@ -756,6 +756,9 @@ impl GpuSim {
             cells.bud[i] = life[9];
             cells.sap[i].copy_from_slice(&life[12..16]);
             cells.axis[i].copy_from_slice(&life[16..19]);
+            // The lineage tag rides as an exact float (small whole numbers): no rule computes
+            // on it.
+            cells.origin[i] = life[19] as u32;
         }
         Ok(cells)
     }
@@ -798,7 +801,7 @@ impl GpuSim {
                     axis[0],
                     axis[1],
                     axis[2],
-                    0.0,
+                    cells.origin[i] as f32,
                 ]
             })
             .collect();

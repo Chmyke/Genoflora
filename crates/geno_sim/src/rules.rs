@@ -621,6 +621,7 @@ pub fn finish(me: &Cell, g: &Gathered, p: &Params) -> Cell {
         sap,
         meristem,
         axis: follow_axis(me, p),
+        origin: me.origin,
     }
 }
 
@@ -789,6 +790,7 @@ pub fn divide(cells: &mut Cells, p: &Params, epoch: u32) -> usize {
         sap[VEIN] = cells.sap[i][VEIN];
         let meristem = cells.meristem[i];
         let axis = cells.axis[i];
+        let origin = cells.origin[i];
         for (k, side) in [(i, -1.0), (j, 1.0)] {
             let (pr, shape, lost) = half(&m, &s, &d, side);
             dropped += lost;
@@ -806,6 +808,7 @@ pub fn divide(cells: &mut Cells, p: &Params, epoch: u32) -> usize {
                     sap,
                     meristem,
                     axis,
+                    origin,
                 },
             );
         }
@@ -1042,6 +1045,7 @@ mod tests {
             meristem: 1.0,
             sap: [0.0; 4],
             axis: [0.0; 3],
+            origin: 0,
         }
     }
 
@@ -1918,6 +1922,21 @@ mod tests {
         // Its axis too: the seed's points to its root end, down.
         assert_eq!(cells.axis[0], p.gravity);
         assert_eq!(cells.axis[1], p.gravity);
+    }
+
+    #[test]
+    fn a_division_gives_both_daughters_the_origin_of_their_mother() {
+        let p = bare();
+        let mut cells = Cells::seed(&p, 4, 1.0);
+        cells.origin[0] = 3;
+        divide_now(&mut cells, &p, 0);
+        assert_eq!(cells.count, 2);
+        assert_eq!((cells.origin[0], cells.origin[1]), (3, 3));
+        // A step keeps it too: no rule reads or changes it.
+        let mut sim = crate::Reference::new(&p, &cells);
+        crate::checks::run(&mut sim, 3, None);
+        let after = crate::Engine::snapshot(&mut sim).map_or(vec![], |c| c.origin[..2].to_vec());
+        assert_eq!(after, vec![3, 3]);
     }
 
     #[test]

@@ -55,6 +55,10 @@ pub struct Cell {
     /// slowly where the pumps keep sitting (`rules::polarise`). Read only when `Params::pin_axis`
     /// is above zero.
     pub axis: [f32; 3],
+    /// Which part of the embryo the cell comes from (`embryo::ROOT` and the others; 0: none, the
+    /// round seed). A lineage tag handed to both daughters, read by no rule: only measures and
+    /// views read it, to tell a hypocotyl from a cotyledon once the plant has grown.
+    pub origin: u32,
 }
 
 /// A cell's index is its stable identifier (cells never die yet). Vectors are `capacity` long;
@@ -73,6 +77,7 @@ pub struct Cells {
     pub sap: Vec<[f32; 4]>,
     pub meristem: Vec<f32>,
     pub axis: Vec<[f32; 3]>,
+    pub origin: Vec<u32>,
 }
 
 impl Cells {
@@ -91,6 +96,7 @@ impl Cells {
             sap: vec![[0.0; 4]; capacity],
             meristem: vec![1.0; capacity],
             axis: vec![[0.0; 3]; capacity],
+            origin: vec![0; capacity],
         }
     }
 
@@ -143,6 +149,7 @@ impl Cells {
                 sap,
                 meristem: 1.0,
                 axis: g,
+                origin: 0,
             },
         );
         cells
@@ -165,6 +172,7 @@ impl Cells {
             sap: self.sap[i],
             meristem: self.meristem[i],
             axis: self.axis[i],
+            origin: self.origin[i],
         }
     }
 
@@ -180,6 +188,7 @@ impl Cells {
         self.sap[i] = cell.sap;
         self.meristem[i] = cell.meristem;
         self.axis[i] = cell.axis;
+        self.origin[i] = cell.origin;
     }
 
     /// The living cells: positions with radius.
