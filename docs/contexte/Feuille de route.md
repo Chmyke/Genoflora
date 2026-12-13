@@ -210,14 +210,41 @@ Le reste de ce fichier est le journal des mesures : n'y chercher qu'une section 
   défaut (7606 cellules, largeur 25) sans rendre la tige. Cause manquante à trouver (A1 de
   Mickaël) : ce qui, dans le réel, empêche un flanc éclairé et nourri de proliférer. Mesurée le
   2026-12-13 (sonde `flank`, fin du journal) : rien ne situe le relais ; il s'entretient dans
-  toute cellule jeune qui reçoit un peu de cytokinine ou de sucre. Choix présenté à Mickaël.
-- Auxine de la tige mûre (2026-12-11) : `made_cytoplasm` (juge et carte, éteint) fait passer la
-  pointe de 10 à 15-20 % de l'auxine, sans orienter le flux de la tige ; cause désignée, les
-  pompes de la tige n'ont pas d'axe hérité vers la racine (état neuf de cellule, décision soumise).
+  toute cellule jeune qui reçoit un peu de cytokinine ou de sucre. Décision de Mickaël (A1) :
+  fusionner `main` et faire quitter le méristème au flanc par ses ébauches.
+- Auxine de la tige mûre (2026-12-11) : `made_cytoplasm` (juge et carte, éteint par défaut) fait
+  passer la pointe de 10 à 15-20 % de l'auxine, sans orienter le flux de la tige ; adopté dans la
+  plantule de banc par Mickaël (2026-12-11). Plantule de banc, à ce jour : la précédente plus
+  `made_cytoplasm=1`. Cause désignée du flux qui tourne : les pompes de la tige n'ont pas d'axe
+  hérité vers la racine ; l'axe est ajouté (décision de Mickaël, même jour, voir le journal).
+- Axe propre de la cellule (2026-12-11) : fixe (`pin_axis=1`), il fait descendre 98 % du flux de
+  la tige, sans vaisseau dans la tige ; adopté dans la plantule de banc par Mickaël
+  (2026-12-11). Plantule de banc, à ce jour : `photo=0.004 growth_cost=0.12 sugar_spread=0.01
+  tor_young=1 relay_young=1 tor_relay=1 commit_half=0.3 commit_steep=4 restraint_dual=1
+  plastid_young=0.2 identity_rate=0.01 identity_self=0.2 vein_rate=0.01 vein_half=0.3
+  vein_pumps=2 sugar_flow=0.1 sap_rounds=8 made_cytoplasm=1 pin_axis=1`, sur la carte.
+- Pompes raides sur la carte (2026-12-13) : `pin_steep` porté sur la carte ; à 100, pics de
+  l'anneau au-dessus du seuil sur quatre graines, `bud` jusqu'à 0,4 avec la règle des organes,
+  plafonné par la cytokinine entendue et le relais ; premières bosses jeunes sur les flancs, surtout
+  près du sol ; rien d'adopté, décision soumise.
+- Pics sur l'anneau (2026-12-13) : `skin_axis` réfuté pour la tige (au banc, une seule plage au
+  sommet) ; `skin_flat` (pompes de la peau dans son plan, juge et carte, éteint) met les pics sur
+  l'anneau, sous le seuil des organes. Adopté avec `skin_takes=2` dans la plantule de banc par
+  Mickaël (2026-12-13, A1), qui décide aussi de porter `pin_steep` sur la carte. Plantule de
+  banc, à ce jour : la précédente plus `skin_flat=1 skin_takes=2`.
+- Pics de la peau sans organe (2026-12-12) : ils se rassemblent au sommet, où le relais retient
+  la réponse ; les flancs restent pauvres ; renvoi au chantier des taches de la pointe.
+- Ébauches de la pointe (2026-12-12) : la plantule n'en a jamais fait (règle `bud` jamais
+  adoptée) ; `skin_axis` (juge et carte, éteint) rend à la peau ses pics d'auxine, sans faire
+  d'organe ; décision soumise.
+- Auxine négative après une division (2026-12-11) : corrigée (le partage lit les voisines du pas
+  même) ; avec elle, un défaut ancien de la carte (contact vu d'un seul côté à la limite).
+- Brins posés jeunes (2026-12-11) : deux essais sur l'axe fixe, aucun adopté ; aucun brin dans
+  la tige, faute de foyer d'auxine dans la pointe (aucune ébauche d'organe) ; décision soumise.
 - Vaisseaux en brins (2026-12-11) : trois essais, aucun adopté ; les vaisseaux sont des
   plaques (alignement 0,58 à 0,60, comme le tissu) parce que l'auxine tourne en rond dans la tige
   (flux net vers le bas 0,05 à 0,25 du flux). `vein_young` et `vein_steep` restent éteints
-  (le second fait des brins fins dans la racine, à l'image) ; `pin_inner` retiré. Défaut ancien révélé : auxine négative après une division (non corrigé).
+  (le second fait des brins fins dans la racine, à l'image) ; `pin_inner` retiré. Défaut ancien révélé : auxine négative après une division (corrigé le même jour).
 - Sous-pas de la sève (2026-12-11) : `sap_rounds` (juge et carte, éteint) ; avec les vaisseaux,
   le sucre atteint le bout de la racine, rapport racine / tige 0,43 à 0,45 (8 tours), 0,40 à
   0,48 (24) ; le transport ne limite plus, la plante entière manque de sucre. Adopté dans la
@@ -3671,6 +3698,269 @@ pas. Un axe qui dure demande un état neuf pour chaque cellule (format des cellu
 carte) : choix d'architecture présenté à Mickaël, les deux essais restants ne sont pas utilisés.
 `made_cytoplasm` : adoption dans la plantule de banc présentée à Mickaël.
 
+Décisions de Mickaël (2026-12-11) : `made_cytoplasm=1` adopté dans la plantule de banc ; l'axe
+de cellule est ajouté (A1).
+
+### L'axe propre de la cellule (2026-12-11)
+
+État neuf : `Cell::axis` (xyz vers le bout racine de la cellule, longueur au plus 1), sur la
+carte `Life.e` (le relevé d'une cellule passe de 64 à 80 octets, la vue suit). La graine naît
+avec son axe vers sa racine ; les filles héritent l'axe de leur mère ; l'axe suit lentement le
+côté où les pompes se tiennent (`axis_rate`, `rules::follow_axis`) ; les pompes d'une cellule
+intérieure sont tirées vers le bout racine de son axe (`pin_axis`, multiplié par `1 - skin`,
+l'identité de peau : la peau d'une pointe pompe vers la pointe, Reinhardt et al. 2003). Tests
+`the_pumps_of_an_inner_cell_turn_to_the_root_end_of_its_axis_and_the_axis_follows_slowly` et
+division ; carte contre juge avec axes quelconques. Sonde : colonne « axis down ».
+
+Essais (plantule de banc avec `made_cytoplasm=1`, carte, pas 24000, quatre graines ; planches
+`sorties/films/planche_axe_vaisseaux.png` et `planche_axe_auxine.png`, GIF `axe_graine2.gif`).
+Critère fixé avant : flux net vers le bas d'au moins 0,5 dans la tige, vaisseaux en brins
+(alignement 0,75 au moins), pointe et racine vivantes.
+
+| Essai | Flux net vers le bas, tige | Axe vers le bas, tige | Vaisseaux | Plante |
+|---|---|---|---|---|
+| actuel | 0,18 à 0,24 | (sans axe) | plaques, alignement 0,59 à 0,61 | tige 121 à 124 |
+| 1 : `pin_axis=1` (axe fixe) | 0,98 | 1,00 | aucun dans la tige ; brins fins dans la racine, à l'image | colonne nette, racine plus longue, auxine égale dans la tige |
+| 2 : `pin_axis=1 axis_rate=0.001` | 0,45 à 0,55 | −0,16 à 0,14 : l'axe oublie | rares (tranche la plus large 0,06 à 0,16) | racine en boule sur deux graines |
+| 3 : `pin_axis=0.3 axis_rate=0.0001` | 0,44 à 0,49 | 0,04 à 0,44 | quelques brins obliques dans la tige, à l'image | une graine cassée au pas 24000 (défaut de division connu) |
+
+Lecture. L'axe est bien la cause du flux qui tourne : fixe, il fait descendre toute l'auxine de
+la tige (0,98). Mais un flux égal partout ne fait aucun canal : aucune cellule de la tige n'y
+voit assez de flux pour devenir vaisseau (`vein_half=0.3`). Dans le réel, les brins se posent
+tôt, dans la pointe jeune, puis la tige mûre les garde (Scarpella et al. 2006) : c'est
+`vein_young`, bloqué jusqu'ici parce que la pointe faisait des boucles, et que l'axe fixe rend
+maintenant essayable. Un axe qui suit les pompes, même lentement, l'oublie (essais 2 et 3) : les
+pompes de la tige tournent encore assez pour l'emporter. Aucun essai adopté ; `pin_axis` et
+`axis_rate` restent, éteints. Choix de Mickaël présenté : adopter l'axe fixe, puis essayer les
+brins posés jeunes.
+
+Décision de Mickaël (2026-12-11, « oui, adopte ») : `pin_axis=1` (axe fixe) adopté dans la
+plantule de banc ; suite, les brins posés jeunes.
+
+### Brins posés jeunes, sur l'axe fixe (2026-12-11)
+
+Plantule de banc avec l'axe fixe, carte, pas 24000, quatre graines ; planches
+`sorties/films/planche_brins_jeunes_vaisseaux.png` et `planche_brins_jeunes_jeunesse.png`, GIF
+`brins_jeunes_graine2.gif`. Critère : celui des vaisseaux en brins (alignement 0,75 au moins,
+tranche la plus large 0,25 au plus, brins qui joignent).
+
+| Essai | Vaisseaux de la tige | Racine | Pointe |
+|---|---|---|---|
+| axe fixe (adopté) | aucun | brins fins | 0,17 à 0,20 de l'auxine |
+| 1 : `vein_young=1` | aucun | toute vaisseau (médiane 1,00) | 0,18 à 0,20 |
+| 2 : plus `vein_steep=4` | 1 % de la tranche la plus large | toute vaisseau | 0,12 à 0,15 ; flancs en bosse sur deux graines, à l'image |
+
+Mesure : même dans la pointe jeune, aucune cellule ne voit un flux fort (part des flux forts 0,00
+de la pointe au collet) et la pointe ne tient presque pas d'auxine (0,00 à 0,01 par volume) ni
+aucune ébauche d'organe (`organ` 0,00). Un flux égal ne se creuse en canal que s'il part d'un
+point : dans le réel, les brins naissent sous les ébauches de feuilles, où l'auxine converge
+(Reinhardt et al. 2003 ; Scarpella et al. 2006), et le brin rejoint celui d'en dessous. La
+plantule de banc n'a plus de foyer latéral depuis l'adoption des vaisseaux (constaté à l'image le
+2026-12-11, non mesuré). Troisième essai non utilisé : baisser `vein_half` ne fait pas de brin
+dans un flux égal. Aucun essai adopté ; `vein_young` et `vein_steep` restent éteints. Cause
+désignée : la pointe ne fait pas d'ébauches ; choix présenté à Mickaël.
+
+### L'auxine négative après une division, corrigée (2026-12-11)
+
+Décision de Mickaël (« vas-y, corrige le défaut »). Cause (mesurée le 2026-12-11 par
+`first_nan`, voir « Vaisseaux en brins ») : une cellule partageait ce qu'elle tient entre ses
+voisines d'après les voisines du pas d'avant (`shape[OUTFLOW]`) ; une division lui en apportait
+une neuve, elle envoyait plus qu'elle ne tenait, devenait négative, puis sa forme cassait.
+
+Correction : le moteur compte d'abord, à chaque pas, combien les pompes de chaque cellule font
+face à ses voisines du moment (`rules::facing`, `rules::pumps_toward` ; juge, plante immobile et
+carte, passe `facing.wgsl` avant la passe des pas), puis les cellules échangent. Test
+`a_cell_that_meets_new_neighbours_sends_no_more_auxin_than_it_holds` : sans la passe, la cellule
+finit à −2,8 ; avec, à zéro (plus ce qu'elle fabrique).
+
+Défaut ancien de la carte révélé en chemin : deux cellules exactement à la limite du contact
+pouvaient se voir l'une l'autre différemment, la portée de chacune étant arrondie d'un bit de
+façon différente selon l'endroit du shader qui la calcule ; l'une prenait de l'auxine que l'autre
+n'envoyait jamais (essai de conservation, pas 971 : +0,27 d'auxine, dérive 1,4e-4). Désormais la
+portée et l'encombrement d'une paire sont calculés au même endroit du code des deux côtés, dans
+l'ordre des indices (`pair_reach`, `pair_bound`, dans les pas, la sève et la passe neuve) ; la
+carte suit ensuite le juge rejoué pas à pas sur 975 pas sans écart.
+
+Vérifié (carte, pas 24000) : les deux graines qui cassaient (ancien génome avec `vein_young=1`,
+graine 1 ; axe doux, graine 4) ne cassent plus, aucune cellule négative ; plantule de banc
+inchangée aux chiffres et à l'image (`sorties/films/planche_garde_auxine.png`,
+`garde_graine2.gif`).
+
+### Pourquoi la pointe ne fait plus d'ébauches (2026-12-12)
+
+Décision de Mickaël (« go »). Sonde `sources`, ligne neuve « shoot skin » : peau de la pointe
+(identité de peau au-dessus de 0,5, huit rayons sous le sommet), auxine par volume (médiane, 9e
+décile, maximum), ce que la cellule entendrait d'un appel d'organe (`ck_heard` × `answering`),
+cellules de peau jeunes sous le sommet, `bud` maximal.
+
+Mesure le long des adoptions (carte, graine 2, pas 24000) :
+
+| Plantule | Auxine de la peau, 9e décile / max | Peau jeune sous le sommet |
+|---|---|---|
+| sans vaisseaux | 0,94 / 3,1 | 721 |
+| avec vaisseaux | 0,53 / 1,6 | 159 |
+| avec la sève en tours | 0,53 / 3,2 | 168 |
+| avec le cytoplasme | 0,58 / 1,6 | 188 |
+| avec l'axe (actuelle) | 0,06 / 0,26 | 258 |
+
+Lecture. La plantule de banc n'a jamais fait d'ébauche : la règle des organes (`bud_rate`) n'a
+jamais été adoptée (« attend qu'un organe sorte », voir plus haut). Les foyers de flanc vus avant
+étaient des taches gardées jeunes par des pics d'auxine dans la peau ; ces pics ont fondu, avec
+les vaisseaux puis surtout avec l'axe, l'intérieur de la tige emportant toute l'auxine vers la
+racine. Dans le réel la peau pompe dans l'autre sens que l'intérieur : vers le sommet dans la tige
+(PIN1 de la couche externe, Reinhardt et al. 2003), vers la tige dans la racine (PIN2, Müller et
+al. 1998 ; Blilou et al. 2005) ; c'est elle qui ramène l'auxine à la pointe. Ici la peau n'a
+aucune direction rapportée à son axe.
+
+Règle neuve : `skin_axis` (juge et carte, éteinte) : les pompes d'une cellule de peau sont tirées
+vers le bout tige de son axe, autant que la cellule est peau (`rules::polarise`, même terme que
+`pin_axis`, de signe opposé). Test dans
+`the_pumps_of_an_inner_cell_turn_to_the_root_end_of_its_axis_and_the_axis_follows_slowly`, carte
+contre juge. Critère fixé avant : pics d'auxine de la peau revenus (maximum au-dessus de
+`bud_half` = 2), foyers jeunes de flanc revenus, flux de la tige vers le bas au moins 0,5,
+pointe et racine vivantes.
+
+| Essai (plantule de banc, quatre graines) | Auxine de la peau, max | Peau jeune sous le sommet | Flux de la tige vers le bas | Hauteur |
+|---|---|---|---|---|
+| actuel | 0,13 à 0,28 | 246 à 271 | 0,98 | 121 à 124 |
+| 1 : `skin_axis=1` | 9 à 28 | 142 à 209 | 0,86 à 0,87 | 115 à 118, racine plus courte et large, à l'image |
+| 2 : `skin_axis=0.3` | 2,8 à 9 | 163 à 218 | 0,91 à 0,94 | 121 à 122 |
+| 3 : `skin_axis=0.3 bud_rate=0.01` | 2,2 à 14 | 171 à 235 | 0,92 à 0,93 | 121 à 123 ; `bud` au plus 0,05 à 0,32 |
+
+Planches `sorties/films/planche_peau_auxine.png`, `planche_peau_jeunesse.png`, GIF
+`peau_graine2.gif`. La peau ramène bien l'auxine à la pointe (pics 10 à 100 fois plus hauts),
+mais aucun foyer jeune ne revient sur les flancs et aucune ébauche ne sort : à l'image la
+jeunesse reste au sommet seul. Aucun essai adopté ; `skin_axis` reste, éteint (bloqué, pas
+réfuté). Cause restante : ce qui fait d'un pic d'auxine de la peau un organe (la règle `bud`,
+jamais adoptée) ; choix présenté à Mickaël.
+
+### Ce qui manque aux pics de la peau pour faire un organe (2026-12-12)
+
+Suite décidée par Mickaël (« tu peux faire la suite »). Sonde `sources`, tableau neuf « richest
+skin » : les huit cellules de peau de la pointe les plus riches en auxine, avec chacun des
+facteurs de la cible de `bud` dans `finish` (peau × jeunesse × dose en interrupteur × entendu ×
+`answering`). Génome de l'essai 3 ci-dessus (`skin_axis=0.3 bud_rate=0.01`), graines 1 et 2,
+pas 24000.
+
+- Les pics sont au sommet même (0 à 7 unités sous la cellule la plus haute), presque tous d'une
+  cellule ; un seul dépasse nettement `bud_half` (13,7 sur la graine 1, 2,9 sur la graine 2).
+- Leur peau et leur jeunesse sont pleines (0,8 à 1), la cytokinine y est entendue (0,5 à 0,8),
+  mais le relais y retient la réponse (`answering` 0,24 à 0,48) : c'est le centre de la pointe,
+  où le relais vit et où, comme dans le réel, aucun organe ne naît (Reinhardt et al. 2003). La
+  cible de `bud` y plafonne à 0,3, et `bud` l'atteint (0,32).
+- Sur les flancs, où le relais laisserait répondre, la peau reste pauvre (médiane 0,1).
+
+Cause désignée : la peau ramène l'auxine au sommet, au centre muet, au lieu de la rassembler en
+pics sur l'anneau autour, là où le relais laisse répondre. C'est le chantier des taches de la
+pointe (« Banc de surface de la pointe », `docs/Banc de surface.md`) : rien n'est essayé ici ;
+choix présenté à Mickaël.
+
+### Pics sur l'anneau de la pointe : la peau garde ses pompes dans son plan (2026-12-13)
+
+Décision de Mickaël (« oui, ouvre-le ») : lot « pics sur l'anneau de la pointe », au banc de
+surface puis sur la plante.
+
+1. Banc de surface (`surface_bench`, dôme 6 sur 4, 6000 pas, graines 1 et 2). Les cellules du
+   banc ont désormais un axe, bout racine vers le bas (`checks::skin_dome`), sans effet tant que
+   `pin_axis` et `skin_axis` sont éteints.
+
+   | Réglage | Plages | Profondeur sous le sommet | Critère du palier 1 |
+   |---|---|---|---|
+   | référence | 9 à 10 | 2 à 16 | non |
+   | `pin_steep=10` | 7 à 9 | 1 à 16 | oui, deux graines sur deux |
+   | `pin_steep=10 skin_axis=0.3` | 1 à 2 | 0,5 (une seule grande plage) | non |
+   | `pin_steep=10 skin_axis=1` | 1 à 2 | 0,4 | non |
+   | `skin_axis=0.3` | 1 | 0,8 à 1 | non |
+
+   Une peau tirée vers le sommet, même douce, ramasse toute l'auxine en une plage au sommet :
+   c'est ce que la plante montrait au lot précédent. `skin_axis` est réfutée comme cause des
+   pics de l'anneau. Dans le réel, la direction des pompes de la peau d'une pointe de tige naît du
+   motif lui-même (Reinhardt et al. 2003, Heisler et al. 2005) ; une direction fixe vers le sommet
+   ne vaut que pour la peau de la racine (PIN2). La règle reste, éteinte : elle servira à la peau
+   de la racine.
+
+2. Pourquoi la peau de la plante reste pauvre. Sonde `sources`, ligne neuve « skin pumps of the
+   tip » : part des pompes de la peau tournée vers le tissu (vers le centre des cellules
+   voisines), part couchée le long de la peau. Plantule de banc, graine 2 : 0,41 vers le dedans,
+   0,65 le long. La peau verse son auxine dans l'intérieur, que l'axe emporte vers la racine. Dans
+   le réel, les pompes de la peau d'une pointe sont sur ses parois de côté et déplacent l'auxine
+   dans la peau, pas vers la couche du dessous (Reinhardt et al. 2003).
+
+   Règle neuve : `skin_flat` (juge et carte, éteinte) : la cellule de peau retire de la cible de
+   ses pompes la part qui pointe vers le dedans (à l'opposé de `around`), autant qu'elle est peau.
+   Test dans `the_pumps_of_an_inner_cell_turn_to_the_root_end_of_its_axis_and_the_axis_follows_slowly` ;
+   carte contre juge 28 sur 28, et une erreur glissée exprès dans le shader fait échouer
+   `the_bench_seedling_lives_like_on_the_judge`.
+
+Critère fixé avant : pics de la peau sur les flancs (sous le sommet) au-dessus de `bud_half` = 2,
+foyers jeunes de flanc revenus, flux de la tige vers le bas au moins 0,5, pointe vivante.
+Plantule de banc, carte, quatre graines, pas 24000 :
+
+| Essai | Pompes de la peau vers le dedans | Auxine de la peau, médiane / max | Profondeur des plus riches | Peau jeune sous le sommet | Flux de la tige vers le bas | Hauteur |
+|---|---|---|---|---|---|---|
+| actuel | 0,41 | 0,02 / 0,13 à 0,28 | au sommet | 246 à 271 | 0,98 | 121 à 124 |
+| 1 : `skin_takes=2` (reprise AUX1) | 0,45 | 0,02 / 0,30 à 0,42 | 1 à 8 | 194 à 263 | 0,98 | 122 à 123 |
+| 2 : `skin_flat=1` | 0,03 à 0,05 | 0,04 / 0,37 à 1,7 | 4 à 8 | 209 à 253 | 0,96 à 0,98 | 120 à 123 |
+| 3 : `skin_flat=1 skin_takes=2` | 0,01 à 0,06 | 0,04 / 1,0 à 2,2 | 4,5 à 7,5 | 202 à 255 | 0,97 | 123 à 124 |
+
+Aucune cellule cassée. Planches `sorties/films/planche_anneau_auxine.png`,
+`planche_anneau_jeunesse.png`, GIF `anneau_graine2.gif`.
+
+Lecture. La cause est juste : la peau garde ses pompes dans son plan, son auxine double, et ses
+pics se placent sur l'anneau, 4 à 8 sous le sommet, là où le relais laisse répondre, sans rien
+coûter à la tige ni à la racine. Mais ils restent sous le seuil des organes (une graine sur quatre
+au-dessus de 2, à l'essai 3), et aucun foyer jeune ne revient. Le peu d'auxine de la peau (médiane
+0,04) tient à ce qu'elle a peu de voisines de peau (2,5, blocage du 2026-12-09) et à ce que les
+pompes qui rassemblent (`pin_steep`, vert au banc) ne sont pas sur la carte. Aucun essai adopté ;
+`skin_flat` reste, éteint ; adoption soumise à Mickaël.
+
+### Pompes raides sur la carte : les pics de l'anneau passent le seuil (2026-12-13)
+
+Décision de Mickaël (« oui, A1 ») : `skin_flat=1 skin_takes=2` entrent dans la plantule de banc,
+et `pin_steep` (pompes qui suivent la voisine la plus riche de façon exponentielle, vert au banc
+de surface) est porté sur la carte. Recopié dans `step.wgsl`, retiré de la liste des règles
+réservées au juge ; `the_bench_seedling_lives_like_on_the_judge` l'allume (`pin_steep=3`), et une
+erreur glissée exprès dans le shader la fait échouer.
+
+Critère, le même qu'au lot précédent : pics de la peau sur les flancs au-dessus de `bud_half` = 2,
+foyers jeunes de flanc revenus, flux de la tige vers le bas au moins 0,5, pointe vivante.
+Plantule de banc (avec `skin_flat` et `skin_takes`), carte, pas 24000 :
+
+| Essai | Auxine de la peau, médiane / 9e décile / max | Pompes de la peau vers le dedans | Flux de la tige vers le bas | Peau jeune sous le sommet | `bud` max |
+|---|---|---|---|---|---|
+| plantule adoptée | 0,04 / 0,10 à 0,14 / 1,0 à 2,2 | 0,01 à 0,06 | 0,97 | 202 à 255 | (règle éteinte) |
+| 1 : `pin_steep=10` (graines 1 et 2, lot interrompu) | 0,03 / 0,09 / 0,7 à 1,1 | 0,22 | 0,98 | 225 à 230 | (éteinte) |
+| 2 : `pin_steep=100` | 0,07 à 0,09 / 0,40 à 0,54 / 1,5 à 18 | -0,11 | 0,82 à 0,85 | 181 à 211 | (éteinte) |
+| 3 : `pin_steep=100 bud_rate=0.01` | 0,07 à 0,10 / 0,43 à 0,52 / 2,0 à 10,7 | | 0,85 à 0,86 | 195 à 219 | 0,17 à 0,40 |
+
+Aucune cellule cassée, hauteur 121 à 124 partout. Planches `sorties/films/planche_raide_auxine.png`,
+`planche_raide_jeunesse.png`, GIF `raide_graine4.gif`.
+
+Lecture.
+- À 10, la valeur verte au banc, la règle ne fait rien de bon : elle lit l'écart d'auxine en
+  valeur absolue, et la peau de la plante tient dix fois moins d'auxine que le banc (0,03 contre
+  0,35) ; l'exposant y reste sous 1, la règle ne rassemble pas, elle ne mord que sur le dedans.
+  À 100, la raideur rendue à la peau rassemble l'auxine en pics : le 9e décile quadruple, et à
+  l'essai 3 les quatre graines ont un pic au-dessus de 2 sur les flancs (2 à 8 sous le sommet).
+  Le prix : la règle vaut pour toutes les cellules, et le dedans de la tige suit un peu moins
+  son axe (0,85 contre 0,97). La sensibilité au niveau absolu d'auxine est une faiblesse connue
+  de cette forme (Smith et al. 2006 la règlent sur leur échelle) ; elle n'est pas corrigée ici.
+- Les ébauches s'allument pour la première fois (`bud` 0,17 à 0,40), mais plafonnent : au pic le
+  plus fort (10,7, graine 4), la dose est pleine (1,00), la peau et la jeunesse aussi, mais la
+  cytokinine n'y est entendue qu'à 0,63 et le relais n'y laisse répondre qu'à 0,54 ; la cible de
+  `bud` est leur produit (0,32 environ).
+- À l'image (planche de jeunesse), l'essai 3 fait pourtant les premières ébauches visibles de la
+  plantule : des bosses jeunes sortent des flancs sur les quatre graines, surtout bas sur la
+  tige, près du sol, et quelques-unes près du sommet (graines 2 et 3). L'essai 2 (sans la règle
+  des organes) en montre une sur la graine 4. La sonde ne les voyait pas : son compte de peau
+  jeune sous le sommet est dominé par la frange du sommet ; une mesure des ébauches (bosses
+  jeunes détachées du sommet, leur hauteur) manque.
+- Critère : pics au-dessus du seuil, oui (essai 3, quatre graines sur quatre) ; foyers jeunes
+  sur les flancs, oui à l'image, mais surtout loin de la pointe, là où une feuille ne naît pas ;
+  flux de la tige, oui ; pointe vivante, oui. Aucun essai adopté ; `pin_steep` reste éteint
+  par défaut, sur le juge et la carte. Cause suivante désignée par la mesure : ce qui retient la
+  réponse d'une cellule de pic (cytokinine entendue, relais). Choix présenté à Mickaël.
+
 ### Ombre propre : ce qui tient le flanc jeune, mesuré (2026-12-13, branche `ombre-propre`)
 
 Décision de Mickaël (A1) : trouver la vraie cause qui empêche un flanc éclairé et nourri de
@@ -3724,3 +4014,6 @@ réel, le flanc de la pointe quitte le méristème en devenant organe (une cellu
 les gènes du méristème, AS1 et AS2 sur KNOX, Byrne et al. 2000) et le relais ne se fait que dans
 le centre organisateur. Les ébauches sont en chantier sur `main` (7 commits que cette branche n'a
 pas, conflits dans les shaders). Aucune règle ajoutée : choix présenté à Mickaël.
+
+Décision de Mickaël (2026-12-13, A1) : fusionner `main` dans la branche, puis qu'une cellule
+d'ébauche éteigne son identité de méristème.

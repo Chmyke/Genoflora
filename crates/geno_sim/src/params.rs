@@ -55,7 +55,7 @@ pub struct Params {
     pub pin_fair: f32,
     /// How steeply the pumps of a cell follow its richer neighbours, per unit of how much more
     /// auxin a neighbour holds than the cell (`rules::steep_pull`). 0: in proportion to what each
-    /// neighbour holds. PROTOTYPE (2026-12-09), judge only until adopted.
+    /// neighbour holds. PROTOTYPE (2026-12-09), judge and card since 2026-12-13.
     pub pin_steep: f32,
     /// How much what is pumped toward a cell saturates with the auxin it holds
     /// (`rules::takes_in`). 0: not at all. PROTOTYPE (2026-12-09), judge only until adopted.
@@ -103,6 +103,22 @@ pub struct Params {
     /// How far a cell past dividing size makes no more than its cytoplasm, which stops growing
     /// (`rules::cytoplasm`). PROTOTYPE (2026-12-11), judge and card, off by default.
     pub made_cytoplasm: f32,
+    /// How strongly the pumps of a cell inside the plant are drawn to the root end of its own
+    /// axis (`Cell::axis`, `rules::polarise`). PROTOTYPE (2026-12-11), judge and card, off by
+    /// default.
+    pub pin_axis: f32,
+    /// How fast the axis of a cell follows where its pumps sit (`rules::polarise`). PROTOTYPE
+    /// (2026-12-11), judge and card, off by default.
+    pub axis_rate: f32,
+    /// How strongly the pumps of a skin cell are drawn to the shoot end of its own axis
+    /// (`rules::polarise`). PROTOTYPE (2026-12-12), judge and card, off by default.
+    pub skin_axis: f32,
+    /// How far the pumps of a skin cell keep off its inner wall, as far as the cell is skin: the
+    /// pull toward the inside of the tissue leaves their target, the pull along the skin stays
+    /// (`rules::polarise`). In a shoot tip the pumps of the skin sit on its side walls and move
+    /// auxin within the skin, not into the cells under it (Reinhardt et al. 2003). PROTOTYPE
+    /// (2026-12-13), judge and card, off by default.
+    pub skin_flat: f32,
     /// How far the heavy grains settled on the lower side of a cell pull its pumps down (0: the
     /// cell does not sense gravity).
     pub gravisense: f32,
@@ -405,6 +421,10 @@ impl Params {
             "vein_young" => &mut self.vein_young,
             "vein_steep" => &mut self.vein_steep,
             "made_cytoplasm" => &mut self.made_cytoplasm,
+            "pin_axis" => &mut self.pin_axis,
+            "axis_rate" => &mut self.axis_rate,
+            "skin_axis" => &mut self.skin_axis,
+            "skin_flat" => &mut self.skin_flat,
             "flux_half" => &mut self.flux_half,
             "pin_leaves" => &mut self.pin_leaves,
             "gravisense" => &mut self.gravisense,
@@ -522,6 +542,10 @@ impl Default for Params {
             vein_young: 0.0,
             vein_steep: 0.0,
             made_cytoplasm: 0.0,
+            pin_axis: 0.0,
+            axis_rate: 0.0,
+            skin_axis: 0.0,
+            skin_flat: 0.0,
             flux_half: 0.01,
             pin_leaves: 0.0,
             gravisense: 0.3,

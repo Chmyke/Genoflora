@@ -14,7 +14,7 @@ use wgpu::{Buffer, BufferUsages as U, ComputePipeline};
 
 const COMMON: &str = include_str!("../shaders/common.wgsl");
 /// Storage buffers bound by the busiest shader (`step`).
-const STORAGE_BUFFERS: u32 = 16;
+const STORAGE_BUFFERS: u32 = 17;
 /// Queued steps are handed to the GPU in batches of this size, so the command list stays short.
 const SUBMIT_EVERY: u32 = 16;
 /// Bytes of one cell shape (`geno_sim::shape::Shape`).
@@ -85,6 +85,7 @@ pub struct GpuSim {
     p_sky_reset: ComputePipeline,
     p_sky_deposit: ComputePipeline,
     p_sky_sweep: ComputePipeline,
+    p_face: ComputePipeline,
     /// Rounds of the sap along the vessels within one step (`geno_sim::vessels::rounds`).
     sap_rounds: usize,
     p_scan: [ComputePipeline; 5],
@@ -103,16 +104,17 @@ pub struct GpuSim {
     g_sky_sweep: [wgpu::BindGroup; canopy::DIRECTIONS],
     /// Workgroups of one sweep: one thread per line of voxels.
     sky_lines: u32,
+    g_face: [wgpu::BindGroup; 2],
     scan_grid: Scan,
     scan_div: Scan,
 }
 
-/// Size of the uniform block: 160 four-byte fields.
-const PARAMS_BYTES: usize = 640;
+/// Size of the uniform block: 164 four-byte fields.
+const PARAMS_BYTES: usize = 656;
 /// Numbers kept side by side for one cell: its youth, how far it is skin, the stress it feels,
-/// its meristem identity, how far it has switched on a new organ, two unused, then its sap
-/// (`Life` in `shaders/common.wgsl`).
-const LIFE_FLOATS: usize = 16;
+/// its meristem identity, how far it has switched on a new organ, two unused, its sap, then its
+/// own axis and one unused (`Life` in `shaders/common.wgsl`).
+const LIFE_FLOATS: usize = 20;
 const YOUTH_BYTES: usize = 4 * LIFE_FLOATS;
 /// Bytes of one cell's hormones.
 const HORMONE_BYTES: usize = 16;
@@ -125,14 +127,13 @@ pub struct Drawn<'a> {
     pub shape: &'a Buffer,
     pub hormones: &'a Buffer,
     pub pin: &'a Buffer,
-    /// Sixteen floats per cell (`Life` in `shaders/common.wgsl`).
+    /// Twenty floats per cell (`Life` in `shaders/common.wgsl`).
     pub youth: &'a Buffer,
 }
 
 /// The first rule switched on in `p` that only the judge has, if any.
 fn judge_only(p: &Params) -> Option<&'static str> {
     [
-        ("pin_steep", p.pin_steep),
         ("pin_sat", p.pin_sat),
         ("starve_holds", p.starve_holds),
         ("restraint_inner", p.restraint_inner),
@@ -247,6 +248,11 @@ fn params_bytes(p: &Params, grid: &Grid, sky: &Lattice, capacity: usize) -> Vec<
         f(p.vein_young),
         f(p.vein_steep),
         f(p.made_cytoplasm),
+        f(p.pin_axis),
+        f(p.axis_rate),
+        f(p.skin_axis),
+        f(p.skin_flat),
+        f(p.pin_steep),
         f(sky.inv_width),
         u(sky.g1),
         f(sky.units),
@@ -254,7 +260,7 @@ fn params_bytes(p: &Params, grid: &Grid, sky: &Lattice, capacity: usize) -> Vec<
     ]
     .into_iter()
     .chain(sky.frame.iter().flatten().map(|&v| f(v)))
-    .chain([f(sky.near), f(sky.near_depth), f(p.ck_skin), f(0.0)])
+    .chain([f(sky.near), f(sky.near_depth), f(p.ck_skin)])
     .chain(sky.rays.iter().flat_map(|r| [f(r[0]), f(r[1]), f(r[2]), f(0.0)]))
     .collect::<Vec<_>>()
     .concat()
@@ -428,6 +434,12 @@ impl GpuSim {
         let p_sky_reset = pipeline(&m_sky, "sky_reset");
         let p_sky_deposit = pipeline(&m_sky, "sky_deposit");
         let p_sky_sweep = pipeline(&m_sky, "sky_sweep");
+        let m_face = module(
+            "facing",
+            format!("{COMMON}{}", include_str!("../shaders/facing.wgsl")),
+        );
+        let p_face = pipeline(&m_face, "face");
+        let facing = buffer("facing", capacity * 4, U::STORAGE);
         let p_scan = ["reduce1", "reduce2", "scan_top", "down1", "down0"].map(|e| pipeline(&m_scan, e));
 
         let scan = |a: &Buffer, out: &Buffer, n0: usize| {
@@ -506,6 +518,7 @@ impl GpuSim {
                     (14, &youth[c]),
                     (15, &youth[1 - c]),
                     (16, &tissue),
+                    (17, &facing),
                 ],
             )
         });
@@ -561,6 +574,25 @@ impl GpuSim {
             )
         });
         let g_sap_apply = both(&|c| group(&p_sap_apply, &[(1, &state), (15, &youth[c]), (16, &moved)]));
+        let g_face = both(&|c| {
+            group(
+                &p_face,
+                &[
+                    (0, &params),
+                    (1, &state),
+                    (2, &pos[c]),
+                    (3, &hh[c]),
+                    (4, &spos),
+                    (5, &shid),
+                    (6, &offsets),
+                    (9, &shape[c]),
+                    (10, &sshape),
+                    (12, &pin[c]),
+                    (14, &youth[c]),
+                    (16, &facing),
+                ],
+            )
+        });
 
         let g_sky_deposit = both(&|c| {
             group(
@@ -626,6 +658,7 @@ impl GpuSim {
             p_sky_reset,
             p_sky_deposit,
             p_sky_sweep,
+            p_face,
             sap_rounds: geno_sim::vessels::rounds(p),
             p_scan,
             g_count,
@@ -641,6 +674,7 @@ impl GpuSim {
             g_sky_deposit,
             g_sky_sweep,
             sky_lines,
+            g_face,
             scan_grid,
             scan_div,
         };
@@ -789,6 +823,7 @@ impl GpuSim {
             cells.meristem[i] = life[8];
             cells.bud[i] = life[9];
             cells.sap[i].copy_from_slice(&life[12..16]);
+            cells.axis[i].copy_from_slice(&life[16..19]);
         }
         Ok(cells)
     }
@@ -810,6 +845,7 @@ impl GpuSim {
                 let f = cells.felt[i];
                 let (youth, skin) = (cells.youth[i], cells.skin[i]);
                 let sap = cells.sap[i];
+                let axis = cells.axis[i];
                 [
                     youth,
                     skin,
@@ -827,6 +863,10 @@ impl GpuSim {
                     sap[1],
                     sap[2],
                     sap[3],
+                    axis[0],
+                    axis[1],
+                    axis[2],
+                    0.0,
                 ]
             })
             .collect();
@@ -881,6 +921,10 @@ impl Engine for GpuSim {
             pass.set_bind_group(0, group, &[]);
             pass.dispatch_workgroups(self.sky_lines, 1, 1);
         }
+        // How squarely each cell faces the neighbours it has now (mirrors the judge).
+        pass.set_pipeline(&self.p_face);
+        pass.set_bind_group(0, &self.g_face[c], &[]);
+        pass.dispatch_workgroups_indirect(&self.indirect, 0);
         pass.set_pipeline(&self.p_step);
         pass.set_bind_group(0, &self.g_step[c], &[]);
         pass.dispatch_workgroups_indirect(&self.indirect, 0);

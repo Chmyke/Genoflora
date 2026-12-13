@@ -21,6 +21,13 @@
 | Canalisation de la tige : où drainent les cellules, ce qui fait le brin (sonde `vessel_bench`, colonne `toward`), essais | Feuille de route, « Canalisation de la tige » (fin du journal) |
 | Fontaine de la racine : la racine meurt de faim pendant la disette (`sugar::pace`, sonde `root` sur le juge), essais | Feuille de route, « Fontaine de la racine » (fin du journal) |
 | Cotylédons : du sucre fait par les cellules jeunes (`sugar::made`, `plastid_young`), la racine qui survit, essais | Feuille de route, « Cotylédons » (fin du journal) |
+| Pompes raides (`pin_steep`) sur la carte : pics de l'anneau au-dessus du seuil, ébauches plafonnées | Feuille de route, « Pompes raides sur la carte » (fin du journal) |
+| Pics sur l'anneau : pompes de la peau dans son plan (`skin_flat`), `skin_axis` réfuté pour la tige | Feuille de route, « Pics sur l'anneau de la pointe » (fin du journal) |
+| Pics de la peau sans organe : au sommet, sous le relais | Feuille de route, « Ce qui manque aux pics de la peau » (fin du journal) |
+| Ébauches de la pointe : peau qui pompe vers le sommet (`skin_axis`), pics revenus sans organe | Feuille de route, « Pourquoi la pointe ne fait plus d'ébauches » (fin du journal) |
+| Auxine négative après une division : passe de face avant les échanges ; contact symétrique sur la carte (`pair_reach`) | Feuille de route, « L'auxine négative après une division, corrigée » (fin du journal) |
+| Brins posés jeunes sur l'axe fixe : aucun brin, la pointe ne fait pas d'ébauche | Feuille de route, « Brins posés jeunes, sur l'axe fixe » (fin du journal) |
+| Axe propre de la cellule (`Cell::axis`, `pin_axis`, `axis_rate`) : fixe, il fait descendre l'auxine de la tige sans faire de brins | Feuille de route, « L'axe propre de la cellule » (fin du journal) |
 | Auxine de la tige mûre : fabrication par le cytoplasme (`made_cytoplasm`), pompes de la tige sans axe | Feuille de route, « La tige mûre fabrique moins d'auxine » (fin du journal) |
 | Vaisseaux en brins : plaques, auxine qui tourne en rond, `Strand::along`, sonde `first_nan`, auxine négative après division | Feuille de route, « Vaisseaux en brins » (fin du journal) |
 | Vaisseaux et sous-pas adoptés ; films et GIF (`geno_view --film`, `tools/Film.py`), ce que montrent les images | Feuille de route, « Adoption des vaisseaux et du sous-pas » (fin du journal) |

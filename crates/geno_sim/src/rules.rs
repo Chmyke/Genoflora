@@ -231,17 +231,10 @@ pub fn interact(me: &Cell, other: &Cell, p: &Params, g: &mut Gathered) {
     // Active transport: each cell pumps auxin out on the side its pumps sit, in proportion to how
     // squarely the neighbour faces that side. `u` points from `other` to `me`. Both cells compute
     // exact opposites, so what one pumps out is exactly what the other receives. A cell cannot send
-    // more than it holds: when its pumps faced its neighbours so squarely at the last step that it
-    // would have sent more, it shares what it holds between them.
-    let (qi, qj) = (&me.pin, &other.pin);
-    // Under the skin, a cell carries pumps as far as it answers auxin (`carries`).
-    // A cell of a vessel carries more pumps (`vessels::pumps`).
-    let mine = (-dot(qi, &u)).max(0.0)
-        * carries(p, me.skin, hi[0] / vi * answering(p, hi[3] / vi))
-        * vessels::pumps(p, me.sap[VEIN]);
-    let theirs = dot(qj, &u).max(0.0)
-        * carries(p, other.skin, hj[0] / vj * answering(p, hj[3] / vj))
-        * vessels::pumps(p, other.sap[VEIN]);
+    // more than it holds: when its pumps face its neighbours so squarely that it would send more,
+    // it shares what it holds between them (`shared`, from the facing of this step, `facing`).
+    let mine = pumps_toward(me, &toward, p);
+    let theirs = pumps_toward(other, &u, p);
     // What a cell takes in saturates with what it already holds (`takes_in`).
     let moved = hj[0] * theirs / shared(other, p) * takes_in(p, hi[0] / vi)
         - hi[0] * mine / shared(me, p) * takes_in(p, hj[0] / vj);
@@ -275,7 +268,7 @@ pub fn interact(me: &Cell, other: &Cell, p: &Params, g: &mut Gathered) {
 /// most critical part of the model that makes spots of auxin apart on a shoot tip (Smith et al.
 /// 2006). Only the shares between neighbours count (the pull is normalised), so the exponent is
 /// read against the cell itself and kept below what a float holds.
-/// PROTOTYPE (2026-12-09), judge only until adopted, off in the default genome.
+/// PROTOTYPE (2026-12-09), judge and card, off in the default genome.
 #[inline]
 pub fn steep_pull(p: &Params, ahead: f32) -> f32 {
     (p.pin_steep * ahead).min(STEEPEST).exp()
@@ -319,11 +312,45 @@ pub fn takes_in(p: &Params, auxin: f32) -> f32 {
 }
 
 /// By how much a cell divides what its pumps send to each neighbour, so that it never sends more
-/// than it holds: one, unless its pumps faced its neighbours so squarely at the last step that it
-/// would have.
+/// than it holds: one, unless its pumps face its neighbours so squarely that it would. Reads the
+/// facing of this step, which the engine writes before the cells exchange anything (`facing`).
 #[inline]
 pub fn shared(c: &Cell, p: &Params) -> f32 {
     (p.polar * c.shape[OUTFLOW]).max(1.0)
+}
+
+/// How much of its pumps `me` turns toward a neighbour lying along `toward` (a unit vector from
+/// `me` to it): as squarely as the pumps face it, as far as the cell carries pumps under the
+/// skin (`carries`), and more for a cell of a vessel (`vessels::pumps`).
+#[inline]
+pub fn pumps_toward(me: &Cell, toward: &[f32; 3], p: &Params) -> f32 {
+    let (h, v) = (me.h, me.pr[3] * me.pr[3] * me.pr[3]);
+    dot(&me.pin, toward).max(0.0)
+        * carries(p, me.skin, h[0] / v * answering(p, h[3] / v))
+        * vessels::pumps(p, me.sap[VEIN])
+}
+
+/// How much of its pumps `me` turns toward `other` if they touch as `interact` says, else zero:
+/// what `interact` adds to `Gathered::facing`. The engine sums it over the neighbours of a cell
+/// before the cells exchange anything, so that a cell shares what it holds between the
+/// neighbours it has now. WHY: measured 2026-12-11 (`first_nan`, bench seedling, seed 1, step
+/// 7315): read from the step before, the facing missed a neighbour a division had just brought;
+/// the cell sent more auxin than it held, went negative, and its shape broke a few steps later.
+pub fn facing(me: &Cell, other: &Cell, p: &Params) -> f32 {
+    let (pi, pj) = (&me.pr, &other.pr);
+    let dv = [pi[0] - pj[0], pi[1] - pj[1], pi[2] - pj[2]];
+    let d2 = dot(&dv, &dv);
+    let far = p.reach * (bound(&me.shape) + bound(&other.shape));
+    if d2 >= far * far || d2 <= 1e-12 {
+        return 0.0;
+    }
+    let d = d2.sqrt();
+    let u = dv.map(|v| v / d);
+    let toward = u.map(|v| -v);
+    if d >= p.reach * (reach(&me.shape, &toward) + reach(&other.shape, &u)) {
+        return 0.0;
+    }
+    pumps_toward(me, &toward, p)
 }
 
 /// The part of a cell of volume `volume` that makes things: all of it, or, as far as
@@ -595,7 +622,20 @@ pub fn finish(me: &Cell, g: &Gathered, p: &Params) -> Cell {
         bud,
         sap,
         meristem,
+        axis: follow_axis(me, p),
     }
+}
+
+/// The axis of a cell after one step: it moves toward where its pumps sit, as fast as
+/// `axis_rate` says, so that it keeps the side they have kept for long and forgets a side they
+/// visit for a while. A cell inherits the polarity of its tissue and keeps it through its
+/// divisions: the pumps of a daughter go back to the side of its mother (Kleine-Vehn and Friml
+/// 2008), and the inner cells of a stem pump auxin toward the root whatever the gravity (stems
+/// transport toward their base in orbit and upside down, Went and Thimann 1937). Pumps that sit
+/// long on another side (where a flow has carved a new path, Sauer et al. 2006) end by turning
+/// the axis.
+pub fn follow_axis(me: &Cell, p: &Params) -> [f32; 3] {
+    [0, 1, 2].map(|k| me.axis[k] + p.axis_rate * (me.pin[k] - me.axis[k]))
 }
 
 /// The flat faces of a cut cell after one step, for a cell of radius `r` (the radius of the
@@ -632,7 +672,14 @@ fn settle_faces(s: &Shape, g: &Gathered, p: &Params, r: f32) -> (Shape, [f32; 3]
 ///   that way; as far as `pin_leaves` says, along the auxin that leaves the cell only (a pump
 ///   sits on the wall auxin goes out through, and auxin coming in through a wall puts none on
 ///   the wall across);
-/// - toward the lower side, where the heavy grains of the cell settle (statoliths).
+/// - toward the lower side, where the heavy grains of the cell settle (statoliths);
+/// - toward the root end of the cell's own axis (`Cell::axis`), as far as `pin_axis` says and
+///   as far as the cell lies inside the plant: the inner cells of a stem carry their pumps on
+///   their lower side, toward the root (Benková et al. 2003);
+/// - toward the shoot end of that axis, as far as `skin_axis` says and as far as the cell is
+///   skin: the skin carries auxin the other way, toward the tip, in the shoot (PIN1 of the outer
+///   layer points to the summit, Reinhardt et al. 2003) as in the root (PIN2 of the root skin
+///   points to the shoot, Müller et al. 1998; Blilou et al. 2005).
 ///
 /// Pumps hold their place by themselves: a cell keeps taking them in and putting them back on
 /// the same side (Kleine-Vehn et al. 2011), and auxin itself holds them at the wall (Paciorek et
@@ -643,7 +690,15 @@ fn settle_faces(s: &Shape, g: &Gathered, p: &Params, r: f32) -> (Shape, [f32; 3]
 fn polarise(me: &Cell, g: &Gathered, p: &Params, auxin: f32) -> [f32; 4] {
     let [uphill, along, down] = pulls(g, p, auxin);
     let q = &me.pin;
-    let t = [0, 1, 2].map(|k| uphill[k] + along[k] + down[k]);
+    let basal = p.pin_axis * (1.0 - me.skin) - p.skin_axis * me.skin;
+    let mut t = [0, 1, 2].map(|k| uphill[k] + along[k] + down[k] + basal * me.axis[k]);
+    // The skin keeps its pumps off its inner wall (`skin_flat`): the part of the target that
+    // points into the tissue (against `around`, the way out) leaves it.
+    if p.skin_flat > 0.0 {
+        let out = g.around.map(|v| v / dot(&g.around, &g.around).sqrt().max(1e-12));
+        let into = dot(&t, &out).min(0.0) * p.skin_flat * me.skin;
+        t = [0, 1, 2].map(|k| t[k] - into * out[k]);
+    }
     // Share of its pumps the cell takes off the side they sit on: all of them when nothing holds
     // them there, only as many as the pulls move when they hold their place.
     let leaving = 1.0 - p.pin_hold + p.pin_hold * dot(&t, &t).sqrt();
@@ -735,6 +790,7 @@ pub fn divide(cells: &mut Cells, p: &Params, epoch: u32) -> usize {
         let mut sap = cells.sap[i].map(|v| v * 0.5);
         sap[VEIN] = cells.sap[i][VEIN];
         let meristem = cells.meristem[i];
+        let axis = cells.axis[i];
         for (k, side) in [(i, -1.0), (j, 1.0)] {
             let (pr, shape, lost) = half(&m, &s, &d, side);
             dropped += lost;
@@ -751,6 +807,7 @@ pub fn divide(cells: &mut Cells, p: &Params, epoch: u32) -> usize {
                     bud,
                     sap,
                     meristem,
+                    axis,
                 },
             );
         }
@@ -986,6 +1043,7 @@ mod tests {
             bud: 0.0,
             meristem: 1.0,
             sap: [0.0; 4],
+            axis: [0.0; 3],
         }
     }
 
@@ -1859,6 +1917,68 @@ mod tests {
         // Sugar is held, so it is shared; being a vessel is an identity, so both keep it.
         assert_eq!((cells.sap[0][SUGAR], cells.sap[1][SUGAR]), (4.0, 4.0));
         assert_eq!((cells.sap[0][VEIN], cells.sap[1][VEIN]), (0.75, 0.75));
+        // Its axis too: the seed's points to its root end, down.
+        assert_eq!(cells.axis[0], p.gravity);
+        assert_eq!(cells.axis[1], p.gravity);
+    }
+
+    #[test]
+    fn the_pumps_of_an_inner_cell_turn_to_the_root_end_of_its_axis_and_the_axis_follows_slowly() {
+        // A lone cell (nothing around: no gradient, no flow) whose axis points along x and whose
+        // pumps start nowhere.
+        let p = Params {
+            pin_axis: 1.0,
+            pin_rate: 0.1,
+            gravisense: 0.0,
+            ..bare()
+        };
+        let me = Cell {
+            axis: [1.0, 0.0, 0.0],
+            ..cell([0.0; 3], 1.0, [0.0; 2])
+        };
+        let g = Gathered::default();
+        let pumps = |c: &Cell, p: &Params| polarise(c, &g, p, 0.0);
+        assert!(pumps(&me, &p)[0] > 0.09, "{:?}", pumps(&me, &p));
+        // The skin keeps its pumps where they are, unless it is drawn to the shoot end.
+        let skin = Cell { skin: 1.0, ..me };
+        assert_eq!(pumps(&skin, &p)[0], 0.0);
+        let up = Params { skin_axis: 1.0, ..p };
+        assert!(pumps(&skin, &up)[0] < -0.09, "{:?}", pumps(&skin, &up));
+        assert_eq!(pumps(&me, &up), pumps(&me, &p));
+        // A skin cell whose way out is +y, its richer neighbour inside and to the side: with
+        // skin_flat its pumps turn only along the skin; an inner cell is not changed.
+        let skin_g = Gathered {
+            around: [0.0, 3.0, 0.0],
+            richer: [1.0, -1.0, 0.0],
+            richness: 1.0,
+            neighbours: 3.0,
+            ..Gathered::default()
+        };
+        let flat = Params {
+            skin_flat: 1.0,
+            pin_axis: 0.0,
+            ..p
+        };
+        let bare_axis = Params { pin_axis: 0.0, ..p };
+        let seen = |c: &Cell, p: &Params| polarise(c, &skin_g, p, 0.0);
+        let was = seen(&skin, &bare_axis);
+        assert!(was[1] < -0.01, "{was:?}");
+        let now = seen(&skin, &flat);
+        assert!(now[1].abs() < 1e-7 && (now[0] - was[0]).abs() < 1e-7, "{now:?}");
+        let inner = Cell { skin: 0.0, ..skin };
+        assert_eq!(seen(&inner, &flat), seen(&inner, &bare_axis));
+        // Off, the axis draws nothing.
+        let off = Params { pin_axis: 0.0, ..p };
+        assert_eq!(pumps(&me, &off)[0], 0.0);
+        // The axis follows the pumps as fast as axis_rate says, and not at all at zero.
+        let turned = Cell {
+            pin: [0.0, 1.0, 0.0, 0.0],
+            ..me
+        };
+        assert_eq!(follow_axis(&turned, &p), [1.0, 0.0, 0.0]);
+        let slow = Params { axis_rate: 0.01, ..p };
+        let a = follow_axis(&turned, &slow);
+        assert!((a[0] - 0.99).abs() < 1e-6 && (a[1] - 0.01).abs() < 1e-6, "{a:?}");
     }
 
     #[test]

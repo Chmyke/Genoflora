@@ -116,6 +116,8 @@ fn open_sky() -> f32 {
     }
     return sum / 9.0;
 }
+// How squarely each cell's pumps face the neighbours it has now (facing.wgsl), by cell id.
+@group(0) @binding(17) var<storage, read> facing_now: array<f32>;
 
 // The gap from face fk of cell (pi) to the face of neighbour (sq at q) that answers it, nearest
 // first; y is 1 when one does (mirrors rules::meet_faces).
@@ -195,7 +197,7 @@ fn step(@builtin(global_invocation_id) g: vec3<u32>) {
                     let dv = pi.xyz - q.xyz;
                     let d2 = dot(dv, dv);
                     measure_near(pi.xyz, q, sq);
-                    let far = P.reach * (bound(si) + bound(sq));
+                    let far = P.reach * pair_bound(si, sq, i < t.id);
                     if (d2 >= far * far || d2 <= 1e-12) { continue; }
                     let d = sqrt(d2);
                     let u = dv / d;
@@ -207,9 +209,9 @@ fn step(@builtin(global_invocation_id) g: vec3<u32>) {
                         if (m1.y > 0.0 && (met1 == 0.0 || abs(m1.x) < abs(gap1))) { gap1 = m1.x; met1 = 1.0; }
                     }
                     // Each cell reaches toward the other (mirrors interact).
-                    let ext_i = reach(si, -u);
-                    let ext_j = reach(sq, u);
-                    let rs = ext_i + ext_j;
+                    // Worked out alike on both sides of the pair (pair_reach).
+                    let ext = pair_reach(si, sq, u, i < t.id);
+                    let rs = ext.z;
                     let near = P.reach * rs;
                     if (d >= near) { continue; }
                     let s = rs - d;
@@ -258,11 +260,15 @@ fn step(@builtin(global_invocation_id) g: vec3<u32>) {
                     // A cell of a vessel carries more pumps (mirrors vessels::pumps).
                     let faced = max(-dot(qi, u), 0.0) * carry_i * (1.0 + P.vein_pumps * mine.d.y);
                     let moved = t.h.x * (max(dot(qj, u), 0.0) * carry_j * (1.0 + P.vein_pumps * theirs.d.y))
-                        / max(P.polar * sq.c.w, 1.0)
-                        - hi.x * faced / max(P.polar * si.c.w, 1.0);
+                        / max(P.polar * facing_now[t.id], 1.0)
+                        - hi.x * faced / max(P.polar * facing_now[i], 1.0);
                     facing += faced;
                     pumped += moved;
-                    let cj = t.h.x / vj;
+                    // Steeply toward the neighbour that holds more (mirrors rules::steep_pull).
+                    var cj = t.h.x / vj;
+                    if (P.pin_steep > 0.0) {
+                        cj = exp(min(P.pin_steep * (t.h.x / vj - hi.x / vi), 30.0));
+                    }
                     richer -= cj * u;
                     richness += cj;
                     let sent = P.diffusion * gap.x + P.polar * moved;
@@ -402,7 +408,15 @@ fn step(@builtin(global_invocation_id) g: vec3<u32>) {
         grains = ca / (P.statolith_half + ca);
     }
     let down = P.gravisense * grains * max(1.0 - P.grav_skin * skin, 0.0);
-    let goal = uphill * (richer + fair * around) + along * flow + down * vec3<f32>(P.gx, P.gy, P.gz);
+    // Inside the plant, toward the root end of the cell's own axis; in the skin, toward its shoot
+    // end (mirrors rules::polarise).
+    let basal = P.pin_axis * (1.0 - ski) - P.skin_axis * ski;
+    var goal = uphill * (richer + fair * around) + along * flow + down * vec3<f32>(P.gx, P.gy, P.gz)
+        + basal * mine.e.xyz;
+    // The skin keeps its pumps off its inner wall (mirrors rules::polarise).
+    if (P.skin_flat > 0.0) {
+        goal = goal - (min(dot(goal, outward), 0.0) * P.skin_flat * ski) * outward;
+    }
     // Pumps that hold their place only leave their side as far as they are pulled.
     let leaving = 1.0 - P.pin_hold + P.pin_hold * sqrt(dot(goal, goal));
     let n = qi + P.pin_rate * (goal - leaving * qi);
@@ -461,5 +475,7 @@ fn step(@builtin(global_invocation_id) g: vec3<u32>) {
             now_d.x, now_d.y),
         vec4<f32>(now_d.z, now_o),
         vec4<f32>(meristem, bud, 0.0, 0.0),
-        vec4<f32>(sugar, vein, mine.d.zw));
+        vec4<f32>(sugar, vein, mine.d.zw),
+        // The axis follows where the pumps sat, slowly (mirrors rules::follow_axis).
+        vec4<f32>(mine.e.xyz + P.axis_rate * (qi - mine.e.xyz), 0.0));
 }

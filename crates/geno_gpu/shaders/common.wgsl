@@ -24,13 +24,14 @@ struct Params {
     commit_half: f32, commit_steep: f32, identity_rate: f32, identity_self: f32,
     restraint_dual: f32, sugar_spread: f32, pin_leaves: f32, vein_rate: f32,
     vein_half: f32, vein_pumps: f32, sugar_flow: f32, vein_loads: f32,
-    vein_young: f32, vein_steep: f32, made_cytoplasm: f32, sky_inv_width: f32,
+    vein_young: f32, vein_steep: f32, made_cytoplasm: f32, pin_axis: f32,
+    axis_rate: f32, skin_axis: f32, skin_flat: f32, pin_steep: f32,
     // The sky (mirrors geno_sim::canopy::Lattice): its voxels, turned across, up, across, and
     // the unit vectors toward it.
-    sky_g1: u32, sky_units: f32, sky_far_depth: f32, sky_ax: f32,
-    sky_ay: f32, sky_az: f32, sky_ux: f32, sky_uy: f32,
-    sky_uz: f32, sky_bx: f32, sky_by: f32, sky_bz: f32,
-    sky_near: f32, sky_near_depth: f32, ck_skin: f32, pad_s1: f32,
+    sky_inv_width: f32, sky_g1: u32, sky_units: f32, sky_far_depth: f32,
+    sky_ax: f32, sky_ay: f32, sky_az: f32, sky_ux: f32,
+    sky_uy: f32, sky_uz: f32, sky_bx: f32, sky_by: f32,
+    sky_bz: f32, sky_near: f32, sky_near_depth: f32, ck_skin: f32,
     sky_rays: array<vec4<f32>, 9>,
 }
 struct State { count: u32, epoch: u32, pad0: u32, pad1: u32 }
@@ -39,11 +40,11 @@ struct Tagged { h: vec4<f32>, id: u32 }
 
 @group(0) @binding(0) var<uniform> P: Params;
 
-// What a cell keeps besides its hormones and its pumps (64 bytes): a = (youth, how far it is skin,
+// What a cell keeps besides its hormones and its pumps (80 bytes): a = (youth, how far it is skin,
 // stress felt xx, yy), b = (stress felt zz, xy, xz, yz), c = (meristem identity, how far it has
-// switched on a new organ, -, -), d = its sap (sugar, vessel, -, -). Mirrors Cell::felt,
-// Cell::meristem, Cell::bud and Cell::sap.
-struct Life { a: vec4<f32>, b: vec4<f32>, c: vec4<f32>, d: vec4<f32> }
+// switched on a new organ, -, -), d = its sap (sugar, vessel, -, -), e = its own axis (xyz to
+// its root end, -). Mirrors Cell::felt, Cell::meristem, Cell::bud, Cell::sap and Cell::axis.
+struct Life { a: vec4<f32>, b: vec4<f32>, c: vec4<f32>, d: vec4<f32>, e: vec4<f32> }
 
 // Cell shape, mirrors geno_sim::shape (same 112 bytes): the ellipsoid x^T N x = 1 and the growth
 // direction. a = (n00, n11, n22, n01), b = (n02, n12, dir x, dir y), c = (dir z, half-length, -,
@@ -178,6 +179,43 @@ fn soil_share(at: vec3<f32>) -> f32 {
 fn light(at: vec3<f32>) -> f32 {
     let height = -dot(at, vec3<f32>(P.gx, P.gy, P.gz));
     return exp(-max(P.surface - height, 0.0) / P.light_depth);
+}
+
+// Whether two cells touch must come out the same on both sides of the pair, to the last bit:
+// otherwise one cell takes in what the other never sends. The shader compiler may round the same
+// formula differently at two places of the code, so what each cell of the pair brings (its
+// bound, its reach toward the other) is worked out at one place for the cell of lower index and
+// at another for the other, whichever of the two runs it, and added in that order.
+// WHY: measured 2026-12-11 (conservation test, step 971): two cells exactly at the edge of reach
+// read reaches one rounding apart from each side; one took in 0.27 of auxin the other never sent.
+// `mine_first`: the cell that runs has the lower index. `u` points from the other cell to it.
+// Gives (its reach, the other's reach, their sum in index order).
+fn pair_reach(si: Shape, sq: Shape, u: vec3<f32>, mine_first: bool) -> vec3<f32> {
+    var sa = sq;
+    var va = u;
+    var sb = si;
+    var vb = -u;
+    if (mine_first) {
+        sa = si;
+        va = -u;
+        sb = sq;
+        vb = u;
+    }
+    let ea = reach(sa, va);
+    let eb = reach(sb, vb);
+    if (mine_first) { return vec3<f32>(ea, eb, ea + eb); }
+    return vec3<f32>(eb, ea, ea + eb);
+}
+
+// The bounds of two cells, added in index order (see pair_reach).
+fn pair_bound(si: Shape, sq: Shape, mine_first: bool) -> f32 {
+    var sa = sq;
+    var sb = si;
+    if (mine_first) {
+        sa = si;
+        sb = sq;
+    }
+    return bound(sa) + bound(sb);
 }
 
 fn cell_coord(p: vec3<f32>) -> vec3<u32> {

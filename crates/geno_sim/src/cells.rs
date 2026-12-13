@@ -49,6 +49,12 @@ pub struct Cell {
     /// (`youth`) it is, that it keeps and hands to its daughters (`fate::identity`). Read only
     /// when `Params::identity_rate` is above zero.
     pub meristem: f32,
+    /// The cell's own root-to-shoot axis: xyz points to its root end (its lower, basal side),
+    /// its length (at most 1) how firmly the cell holds it. A memory apart from where its pumps
+    /// sit: it comes from the embryo, the daughters of a cell inherit it, and it follows only
+    /// slowly where the pumps keep sitting (`rules::polarise`). Read only when `Params::pin_axis`
+    /// is above zero.
+    pub axis: [f32; 3],
 }
 
 /// A cell's index is its stable identifier (cells never die yet). Vectors are `capacity` long;
@@ -66,6 +72,7 @@ pub struct Cells {
     pub bud: Vec<f32>,
     pub sap: Vec<[f32; 4]>,
     pub meristem: Vec<f32>,
+    pub axis: Vec<[f32; 3]>,
 }
 
 impl Cells {
@@ -83,6 +90,7 @@ impl Cells {
             bud: vec![0.0; capacity],
             sap: vec![[0.0; 4]; capacity],
             meristem: vec![1.0; capacity],
+            axis: vec![[0.0; 3]; capacity],
         }
     }
 
@@ -90,7 +98,8 @@ impl Cells {
     /// Its growth direction is drawn from the run's seed, so it is aligned with nothing in
     /// particular, and it is young. It holds the reserve of the genome (`seed_reserve`). Its auxin
     /// pumps point toward its root end as much as `seed_polarity` says (an embryo comes polarised
-    /// from the mother plant); the seed lies root end down, or tilted by `seed_tilt`.
+    /// from the mother plant), and its own axis points there whatever its pumps do; the seed lies
+    /// root end down, or tilted by `seed_tilt`.
     pub fn seed(p: &crate::Params, capacity: usize, hormone: f32) -> Self {
         let mut cells = Self::empty(capacity.max(1));
         cells.count = 1;
@@ -133,6 +142,7 @@ impl Cells {
                 bud: 0.0,
                 sap,
                 meristem: 1.0,
+                axis: g,
             },
         );
         cells
@@ -154,6 +164,7 @@ impl Cells {
             bud: self.bud[i],
             sap: self.sap[i],
             meristem: self.meristem[i],
+            axis: self.axis[i],
         }
     }
 
@@ -168,6 +179,7 @@ impl Cells {
         self.bud[i] = cell.bud;
         self.sap[i] = cell.sap;
         self.meristem[i] = cell.meristem;
+        self.axis[i] = cell.axis;
     }
 
     /// The living cells: positions with radius.

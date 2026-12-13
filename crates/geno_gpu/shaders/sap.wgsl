@@ -41,11 +41,11 @@ fn sap_round(@builtin(global_invocation_id) g: vec3<u32>) {
                         let sq = sshape[k];
                         let dv = pi.xyz - q.xyz;
                         let d2 = dot(dv, dv);
-                        let far = P.reach * (bound(si) + bound(sq));
+                        let far = P.reach * pair_bound(si, sq, i < t.id);
                         if (d2 >= far * far || d2 <= 1e-12) { continue; }
                         let d = sqrt(d2);
                         let u = dv / d;
-                        if (d >= P.reach * (reach(si, -u) + reach(sq, u))) { continue; }
+                        if (d >= P.reach * pair_reach(si, sq, u, i < t.id).z) { continue; }
                         let vj = q.w * q.w * q.w;
                         let level = 2.0 * vi * vj / (vi + vj);
                         let sj_sugar = theirs.d.x / (1.0 + P.vein_loads * theirs.d.y);

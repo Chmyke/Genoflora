@@ -25,7 +25,7 @@ struct Shape { a: vec4<f32>, b: vec4<f32>, c: vec4<f32>, d: vec4<f32>, e: vec4<f
 @group(0) @binding(4) var<storage, read> hh: array<vec4<f32>>;
 @group(0) @binding(5) var<storage, read> pin: array<vec4<f32>>;
 // Mirrors Life in geno_gpu/shaders/common.wgsl: a.x is the youth.
-struct Life { a: vec4<f32>, b: vec4<f32>, c: vec4<f32>, d: vec4<f32> }
+struct Life { a: vec4<f32>, b: vec4<f32>, c: vec4<f32>, d: vec4<f32>, e: vec4<f32> }
 @group(0) @binding(6) var<storage, read> life: array<Life>;
 
 struct Out {
