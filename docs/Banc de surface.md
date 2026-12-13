@@ -109,3 +109,10 @@ Lecture : sur une vraie feuille, les règles de la référence font déjà des p
 qui ne tiennent pas en place. Les pompes réparties de façon exponentielle (`pin_steep` de 10 ou
 plus, sous un seuil entre 5 et 10) les tiennent : le palier 1 est vert sur huit graines sur huit.
 C'est l'élément que Smith 2006 dit critique. La saturation (`pin_sat`) n'apporte rien.
+
+## La peau tirée vers le sommet (2026-12-13)
+
+Les cellules du banc portent un axe, bout racine vers le bas. Avec `skin_axis` (pompes de la peau
+tirées vers le sommet, 0,3 ou 1, avec ou sans `pin_steep=10`), toute l'auxine se ramasse en une
+plage au sommet (1 à 2 plages au lieu de 7 à 9). Réfuté comme cause des pics de l'anneau ; détail
+dans la Feuille de route, « Pics sur l'anneau de la pointe ».

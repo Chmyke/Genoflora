@@ -323,7 +323,8 @@ const DART_MISSES: u32 = 4000;
 
 /// A single layer of skin cells of radius `r`, darts thrown evenly over the dome (a half sphere of
 /// radius `big` centred at height `centre`) and the cylinder under it (`tall` high), kept when no
-/// other cell lies closer than `gap`. Nearly even auxin, a hair of noise drawn from the seed.
+/// other cell lies closer than `gap`. Nearly even auxin, a hair of noise drawn from the seed; each
+/// cell's own axis points down, to the root end.
 pub fn skin_dome(p: &Params, gap: f32, r: f32, big: f32, tall: f32, centre: f32) -> Cells {
     let dome = 2.0 * std::f32::consts::PI * big * big;
     let side = 2.0 * std::f32::consts::PI * big * tall;
@@ -358,6 +359,8 @@ pub fn skin_dome(p: &Params, gap: f32, r: f32, big: f32, tall: f32, centre: f32)
         cells.pr[i] = [a[0], a[1], a[2], r];
         cells.skin[i] = 1.0;
         cells.youth[i] = 0.0;
+        // The root end of a shoot tip lies straight down.
+        cells.axis[i] = [0.0, -1.0, 0.0];
         let noise = 1.0 + 0.01 * (2.0 * unit(hash(p.seed, i as u32, 7)) - 1.0);
         cells.h[i][crate::cells::AUXIN] = noise * volume;
     }

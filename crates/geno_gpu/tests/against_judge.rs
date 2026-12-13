@@ -419,6 +419,7 @@ fn the_bench_seedling_lives_like_on_the_judge() -> Result<(), EngineError> {
             pin_axis: 0.5,
             axis_rate: 0.01,
             skin_axis: 0.7,
+            skin_flat: 0.8,
             ..veined
         };
         for p in [bench, committed, veined, rounds] {

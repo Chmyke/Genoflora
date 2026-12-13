@@ -313,14 +313,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     );
     // What the richest skin cells of the tip lack to start an organ: the target of `bud` in
     // finish is skin x youth x switched (the auxin dose, as a switch) x answers.
-    println!("richest skin: height | auxin | skin youth | switched heard answering | bud");
+    println!("richest skin: depth under the top | auxin | skin youth | switched heard answering | bud");
     for &i in skin.iter().rev().take(8) {
         let v = c.pr[i][3].powi(3);
         let (ca, cc, cw) = (c.h[i][0] / v, c.h[i][1] / v, c.h[i][3] / v);
         let peak = ca.max(0.0).powf(p.bud_steep);
         println!(
             "{:6.1} | {:.3} | {:.2} {:.2} | {:.2} {:.2} {:.2} | {:.3}",
-            height(i) - p.surface,
+            hi - height(i),
             ca,
             c.skin[i],
             c.youth[i],
@@ -330,6 +330,38 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             c.bud[i],
         );
     }
+    // Which way the pumps of the tip's skin face: into the tissue (toward the centre of the cells
+    // around them) or along the skin. In a shoot tip the pumps of the skin sit on its side walls
+    // and send auxin along the skin, not into the cells under it (Reinhardt et al. 2003).
+    let (mut inward, mut along, mut n) = (0.0_f32, 0.0_f32, 0);
+    for &i in &skin {
+        let me = c.pr[i];
+        let mut sum = [0.0_f32; 3];
+        let mut k = 0;
+        for j in 0..c.count {
+            let d = [0, 1, 2].map(|a| c.pr[j][a] - me[a]);
+            let reach = 1.2 * (me[3] + c.pr[j][3]);
+            if j != i && d.iter().map(|x| x * x).sum::<f32>() < reach * reach {
+                (0..3).for_each(|a| sum[a] += d[a]);
+                k += 1;
+            }
+        }
+        let len = sum.iter().map(|x| x * x).sum::<f32>().sqrt();
+        if k == 0 || len < 1e-6 {
+            continue;
+        }
+        let q = c.pin[i];
+        let into = (0..3).map(|a| q[a] * sum[a] / len).sum::<f32>();
+        let total = (0..3).map(|a| q[a] * q[a]).sum::<f32>().sqrt();
+        inward += into;
+        along += (total * total - into * into).max(0.0).sqrt();
+        n += 1;
+    }
+    println!(
+        "skin pumps of the tip: into the tissue {:.3}, along the skin {:.3} (mean over {n} cells)",
+        inward / n.max(1) as f32,
+        along / n.max(1) as f32
+    );
     Ok(())
 }
 

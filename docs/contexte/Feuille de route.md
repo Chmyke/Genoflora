@@ -210,6 +210,9 @@ Le reste de ce fichier est le journal des mesures : n'y chercher qu'une section 
   tor_young=1 relay_young=1 tor_relay=1 commit_half=0.3 commit_steep=4 restraint_dual=1
   plastid_young=0.2 identity_rate=0.01 identity_self=0.2 vein_rate=0.01 vein_half=0.3
   vein_pumps=2 sugar_flow=0.1 sap_rounds=8 made_cytoplasm=1 pin_axis=1`, sur la carte.
+- Pics sur l'anneau (2026-12-13) : `skin_axis` réfuté pour la tige (au banc, une seule plage au
+  sommet) ; `skin_flat` (pompes de la peau dans son plan, juge et carte, éteint) met les pics sur
+  l'anneau, sous le seuil des organes ; adoption soumise.
 - Pics de la peau sans organe (2026-12-12) : ils se rassemblent au sommet, où le relais retient
   la réponse ; les flancs restent pauvres ; renvoi au chantier des taches de la pointe.
 - Ébauches de la pointe (2026-12-12) : la plantule n'en a jamais fait (règle `bud` jamais
@@ -3832,3 +3835,62 @@ Cause désignée : la peau ramène l'auxine au sommet, au centre muet, au lieu d
 pics sur l'anneau autour, là où le relais laisse répondre. C'est le chantier des taches de la
 pointe (« Banc de surface de la pointe », `docs/Banc de surface.md`) : rien n'est essayé ici ;
 choix présenté à Mickaël.
+
+### Pics sur l'anneau de la pointe : la peau garde ses pompes dans son plan (2026-12-13)
+
+Décision de Mickaël (« oui, ouvre-le ») : lot « pics sur l'anneau de la pointe », au banc de
+surface puis sur la plante.
+
+1. Banc de surface (`surface_bench`, dôme 6 sur 4, 6000 pas, graines 1 et 2). Les cellules du
+   banc ont désormais un axe, bout racine vers le bas (`checks::skin_dome`), sans effet tant que
+   `pin_axis` et `skin_axis` sont éteints.
+
+   | Réglage | Plages | Profondeur sous le sommet | Critère du palier 1 |
+   |---|---|---|---|
+   | référence | 9 à 10 | 2 à 16 | non |
+   | `pin_steep=10` | 7 à 9 | 1 à 16 | oui, deux graines sur deux |
+   | `pin_steep=10 skin_axis=0.3` | 1 à 2 | 0,5 (une seule grande plage) | non |
+   | `pin_steep=10 skin_axis=1` | 1 à 2 | 0,4 | non |
+   | `skin_axis=0.3` | 1 | 0,8 à 1 | non |
+
+   Une peau tirée vers le sommet, même douce, ramasse toute l'auxine en une plage au sommet :
+   c'est ce que la plante montrait au lot précédent. `skin_axis` est réfutée comme cause des
+   pics de l'anneau. Dans le réel, la direction des pompes de la peau d'une pointe de tige naît du
+   motif lui-même (Reinhardt et al. 2003, Heisler et al. 2005) ; une direction fixe vers le sommet
+   ne vaut que pour la peau de la racine (PIN2). La règle reste, éteinte : elle servira à la peau
+   de la racine.
+
+2. Pourquoi la peau de la plante reste pauvre. Sonde `sources`, ligne neuve « skin pumps of the
+   tip » : part des pompes de la peau tournée vers le tissu (vers le centre des cellules
+   voisines), part couchée le long de la peau. Plantule de banc, graine 2 : 0,41 vers le dedans,
+   0,65 le long. La peau verse son auxine dans l'intérieur, que l'axe emporte vers la racine. Dans
+   le réel, les pompes de la peau d'une pointe sont sur ses parois de côté et déplacent l'auxine
+   dans la peau, pas vers la couche du dessous (Reinhardt et al. 2003).
+
+   Règle neuve : `skin_flat` (juge et carte, éteinte) : la cellule de peau retire de la cible de
+   ses pompes la part qui pointe vers le dedans (à l'opposé de `around`), autant qu'elle est peau.
+   Test dans `the_pumps_of_an_inner_cell_turn_to_the_root_end_of_its_axis_and_the_axis_follows_slowly` ;
+   carte contre juge 28 sur 28, et une erreur glissée exprès dans le shader fait échouer
+   `the_bench_seedling_lives_like_on_the_judge`.
+
+Critère fixé avant : pics de la peau sur les flancs (sous le sommet) au-dessus de `bud_half` = 2,
+foyers jeunes de flanc revenus, flux de la tige vers le bas au moins 0,5, pointe vivante.
+Plantule de banc, carte, quatre graines, pas 24000 :
+
+| Essai | Pompes de la peau vers le dedans | Auxine de la peau, médiane / max | Profondeur des plus riches | Peau jeune sous le sommet | Flux de la tige vers le bas | Hauteur |
+|---|---|---|---|---|---|---|
+| actuel | 0,41 | 0,02 / 0,13 à 0,28 | au sommet | 246 à 271 | 0,98 | 121 à 124 |
+| 1 : `skin_takes=2` (reprise AUX1) | 0,45 | 0,02 / 0,30 à 0,42 | 1 à 8 | 194 à 263 | 0,98 | 122 à 123 |
+| 2 : `skin_flat=1` | 0,03 à 0,05 | 0,04 / 0,37 à 1,7 | 4 à 8 | 209 à 253 | 0,96 à 0,98 | 120 à 123 |
+| 3 : `skin_flat=1 skin_takes=2` | 0,01 à 0,06 | 0,04 / 1,0 à 2,2 | 4,5 à 7,5 | 202 à 255 | 0,97 | 123 à 124 |
+
+Aucune cellule cassée. Planches `sorties/films/planche_anneau_auxine.png`,
+`planche_anneau_jeunesse.png`, GIF `anneau_graine2.gif`.
+
+Lecture. La cause est juste : la peau garde ses pompes dans son plan, son auxine double, et ses
+pics se placent sur l'anneau, 4 à 8 sous le sommet, là où le relais laisse répondre, sans rien
+coûter à la tige ni à la racine. Mais ils restent sous le seuil des organes (une graine sur quatre
+au-dessus de 2, à l'essai 3), et aucun foyer jeune ne revient. Le peu d'auxine de la peau (médiane
+0,04) tient à ce qu'elle a peu de voisines de peau (2,5, blocage du 2026-12-09) et à ce que les
+pompes qui rassemblent (`pin_steep`, vert au banc) ne sont pas sur la carte. Aucun essai adopté ;
+`skin_flat` reste, éteint ; adoption soumise à Mickaël.

@@ -689,7 +689,14 @@ fn polarise(me: &Cell, g: &Gathered, p: &Params, auxin: f32) -> [f32; 4] {
     let [uphill, along, down] = pulls(g, p, auxin);
     let q = &me.pin;
     let basal = p.pin_axis * (1.0 - me.skin) - p.skin_axis * me.skin;
-    let t = [0, 1, 2].map(|k| uphill[k] + along[k] + down[k] + basal * me.axis[k]);
+    let mut t = [0, 1, 2].map(|k| uphill[k] + along[k] + down[k] + basal * me.axis[k]);
+    // The skin keeps its pumps off its inner wall (`skin_flat`): the part of the target that
+    // points into the tissue (against `around`, the way out) leaves it.
+    if p.skin_flat > 0.0 {
+        let out = g.around.map(|v| v / dot(&g.around, &g.around).sqrt().max(1e-12));
+        let into = dot(&t, &out).min(0.0) * p.skin_flat * me.skin;
+        t = [0, 1, 2].map(|k| t[k] - into * out[k]);
+    }
     // Share of its pumps the cell takes off the side they sit on: all of them when nothing holds
     // them there, only as many as the pulls move when they hold their place.
     let leaving = 1.0 - p.pin_hold + p.pin_hold * dot(&t, &t).sqrt();
@@ -1936,6 +1943,28 @@ mod tests {
         let up = Params { skin_axis: 1.0, ..p };
         assert!(pumps(&skin, &up)[0] < -0.09, "{:?}", pumps(&skin, &up));
         assert_eq!(pumps(&me, &up), pumps(&me, &p));
+        // A skin cell whose way out is +y, its richer neighbour inside and to the side: with
+        // skin_flat its pumps turn only along the skin; an inner cell is not changed.
+        let skin_g = Gathered {
+            around: [0.0, 3.0, 0.0],
+            richer: [1.0, -1.0, 0.0],
+            richness: 1.0,
+            neighbours: 3.0,
+            ..Gathered::default()
+        };
+        let flat = Params {
+            skin_flat: 1.0,
+            pin_axis: 0.0,
+            ..p
+        };
+        let bare_axis = Params { pin_axis: 0.0, ..p };
+        let seen = |c: &Cell, p: &Params| polarise(c, &skin_g, p, 0.0);
+        let was = seen(&skin, &bare_axis);
+        assert!(was[1] < -0.01, "{was:?}");
+        let now = seen(&skin, &flat);
+        assert!(now[1].abs() < 1e-7 && (now[0] - was[0]).abs() < 1e-7, "{now:?}");
+        let inner = Cell { skin: 0.0, ..skin };
+        assert_eq!(seen(&inner, &flat), seen(&inner, &bare_axis));
         // Off, the axis draws nothing.
         let off = Params { pin_axis: 0.0, ..p };
         assert_eq!(pumps(&me, &off)[0], 0.0);

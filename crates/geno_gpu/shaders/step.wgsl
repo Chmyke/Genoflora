@@ -306,8 +306,12 @@ fn step(@builtin(global_invocation_id) g: vec3<u32>) {
     // Inside the plant, toward the root end of the cell's own axis; in the skin, toward its shoot
     // end (mirrors rules::polarise).
     let basal = P.pin_axis * (1.0 - ski) - P.skin_axis * ski;
-    let goal = uphill * (richer + fair * around) + along * flow + down * vec3<f32>(P.gx, P.gy, P.gz)
+    var goal = uphill * (richer + fair * around) + along * flow + down * vec3<f32>(P.gx, P.gy, P.gz)
         + basal * mine.e.xyz;
+    // The skin keeps its pumps off its inner wall (mirrors rules::polarise).
+    if (P.skin_flat > 0.0) {
+        goal = goal - (min(dot(goal, outward), 0.0) * P.skin_flat * ski) * outward;
+    }
     // Pumps that hold their place only leave their side as far as they are pulled.
     let leaving = 1.0 - P.pin_hold + P.pin_hold * sqrt(dot(goal, goal));
     let n = qi + P.pin_rate * (goal - leaving * qi);

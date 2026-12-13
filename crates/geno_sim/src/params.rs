@@ -113,6 +113,12 @@ pub struct Params {
     /// How strongly the pumps of a skin cell are drawn to the shoot end of its own axis
     /// (`rules::polarise`). PROTOTYPE (2026-12-12), judge and card, off by default.
     pub skin_axis: f32,
+    /// How far the pumps of a skin cell keep off its inner wall, as far as the cell is skin: the
+    /// pull toward the inside of the tissue leaves their target, the pull along the skin stays
+    /// (`rules::polarise`). In a shoot tip the pumps of the skin sit on its side walls and move
+    /// auxin within the skin, not into the cells under it (Reinhardt et al. 2003). PROTOTYPE
+    /// (2026-12-13), judge and card, off by default.
+    pub skin_flat: f32,
     /// How far the heavy grains settled on the lower side of a cell pull its pumps down (0: the
     /// cell does not sense gravity).
     pub gravisense: f32,
@@ -418,6 +424,7 @@ impl Params {
             "pin_axis" => &mut self.pin_axis,
             "axis_rate" => &mut self.axis_rate,
             "skin_axis" => &mut self.skin_axis,
+            "skin_flat" => &mut self.skin_flat,
             "flux_half" => &mut self.flux_half,
             "pin_leaves" => &mut self.pin_leaves,
             "gravisense" => &mut self.gravisense,
@@ -538,6 +545,7 @@ impl Default for Params {
             pin_axis: 0.0,
             axis_rate: 0.0,
             skin_axis: 0.0,
+            skin_flat: 0.0,
             flux_half: 0.01,
             pin_leaves: 0.0,
             gravisense: 0.3,
