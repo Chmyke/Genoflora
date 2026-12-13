@@ -4081,3 +4081,8 @@ Lecture.
   converge avec la lumière sur TOR, pas comme un appel à lui seul ; le couper empêche aujourd'hui
   la graine de germer (rien n'allume le relais sous terre), ce qui renvoie à l'embryon qui porte
   déjà sa pointe (`seed_relay`). Choix présenté à Mickaël.
+
+Vérification complète (2026-12-13) : rouge, sept tests longs d'émergence (`emergence.rs` : la
+tige qui sort du sommet éclairé, la pointe qui tient sa taille, la graine couchée…). Les mêmes
+sept échouent au commit qui a apporté le ciel (76276f1), avant ce lot : ils mesurent la tige que
+faisait l'ancienne ombre, et la branche ne se fusionne pas tant qu'ils ne repassent pas.
