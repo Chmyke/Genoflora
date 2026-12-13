@@ -16,3 +16,21 @@ physiques, comme dans la nature, où c'est la sélection qui a donné leur forme
 - Ordre retenu (A1) : d'abord l'ombre que la plante se fait à elle-même et le coût des
   cellules, puis la boucle d'évolution. Viendront ensuite la concurrence entre plantes voisines,
   la mécanique (poids contre rigidité), le sol, puis les accidents et les herbivores.
+
+## La graine porte un embryon déjà organisé (2026-12-13)
+
+Constat : après deux semaines de lots sur l'auxine et les organes, la plante reste un cylindre
+trapu (hauteur sur largeur environ 3), enfoui aux trois quarts. Une vraie plantule est un fil.
+
+Choix de Mickaël (A2, entre trois pistes : allongement d'abord, embryon organisé, feuille ou
+branche) : la plante part d'un embryon déjà organisé, comme une vraie graine. La mère a fait
+l'embryon : hypocotyle, cotylédons, radicule, pointe de tige et pointe de racine sont posés,
+et la germination est d'abord un allongement de ce qui existe déjà (Gendreau 1997).
+
+- Ce qui reste émergent : tout ce qui pousse après la graine (tige, feuilles, racines,
+  tropismes). La forme de l'embryon est un état de départ, pas une règle de croissance.
+- But lointain inchangé : l'embryon devra un jour émerger lui-même de cellules germinales
+  (« Après les graines », Feuille de route).
+- Reste à concevoir avec Mickaël : ce que l'embryon porte (positions, identités de cellules,
+  polarité, réserves), à quelle taille, et la mesure de silhouette qui jugera les lots.
+- Comment annuler : revenir à la graine boule (`seed_*` actuels) ; rien n'est encore codé.
