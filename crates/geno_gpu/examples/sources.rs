@@ -357,6 +357,50 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         along += (total * total - into * into).max(0.0).sqrt();
         n += 1;
     }
+    // The young outgrowths away from the tip (`checks::outgrowths`): where they sit and what
+    // keeps them young, a bud (`bud`) or auxin alone, meristem identity, skin.
+    let grown = geno_sim::checks::outgrowths(&c, &p);
+    println!(
+        "outgrowths: {} (size | height above soil | depth under the top | auxin | bud | meristem | skin | youth | relay | sugar)",
+        grown.len()
+    );
+    for g in grown.iter().take(8) {
+        let mean = |f: &dyn Fn(usize) -> f32| g.iter().map(|&i| f(i)).sum::<f32>() / g.len() as f32;
+        let y = mean(&|i| height(i));
+        println!(
+            "  {:4} | {:6.1} | {:6.1} | {:.3} | {:.2} | {:.2} | {:.2} | {:.2} | {:.3} | {:.3}",
+            g.len(),
+            y - p.surface,
+            hi - y,
+            mean(&|i| conc(i)),
+            mean(&|i| c.bud[i]),
+            mean(&|i| c.meristem[i]),
+            mean(&|i| c.skin[i]),
+            mean(&|i| c.youth[i]),
+            mean(&|i| c.h[i][3] / c.pr[i][3].powi(3)),
+            mean(&|i| c.sap[i][geno_sim::cells::SUGAR] / c.pr[i][3].powi(3)),
+        );
+    }
+    // The same reading over the stem's young-free skin, to compare.
+    {
+        let stem_skin: Vec<usize> = (0..c.count)
+            .filter(|&i| {
+                c.skin[i] > 0.5 && c.youth[i] < 0.5 && height(i) > p.surface + 5.0 && height(i) < hi - 30.0
+            })
+            .collect();
+        let mean = |f: &dyn Fn(usize) -> f32| {
+            stem_skin.iter().map(|&i| f(i)).sum::<f32>() / stem_skin.len().max(1) as f32
+        };
+        println!(
+            "  mature stem skin ({}): auxin {:.3}, meristem {:.2}, youth {:.2}, relay {:.3}, sugar {:.3}",
+            stem_skin.len(),
+            mean(&|i| conc(i)),
+            mean(&|i| c.meristem[i]),
+            mean(&|i| c.youth[i]),
+            mean(&|i| c.h[i][3] / c.pr[i][3].powi(3)),
+            mean(&|i| c.sap[i][geno_sim::cells::SUGAR] / c.pr[i][3].powi(3)),
+        );
+    }
     println!(
         "skin pumps of the tip: into the tissue {:.3}, along the skin {:.3} (mean over {n} cells)",
         inward / n.max(1) as f32,

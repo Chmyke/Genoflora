@@ -441,6 +441,59 @@ pub fn spots(c: &Cells, p: &Params, keep: impl Fn(usize) -> bool) -> (f32, Vec<S
     (mean, out)
 }
 
+/// The cells of `among` gathered in groups of cells that touch (`rules::interact` finds them
+/// neighbours), each group in the order of `among`, the groups in the order of their first cell.
+pub fn touching_groups(c: &Cells, p: &Params, among: &[usize]) -> Vec<Vec<usize>> {
+    let touching = |a: usize, b: usize| {
+        let mut g = crate::rules::Gathered::default();
+        crate::rules::interact(&c.get(a), &c.get(b), p, &mut g);
+        g.neighbours > 0.0
+    };
+    let mut taken = vec![false; among.len()];
+    let mut out = Vec::new();
+    for start in 0..among.len() {
+        if taken[start] {
+            continue;
+        }
+        taken[start] = true;
+        let mut members = vec![start];
+        let mut k = 0;
+        while k < members.len() {
+            let a = among[members[k]];
+            for (m, &b) in among.iter().enumerate() {
+                if !taken[m] && touching(a, b) {
+                    taken[m] = true;
+                    members.push(m);
+                }
+            }
+            k += 1;
+        }
+        members.sort_unstable();
+        out.push(members.iter().map(|&m| among[m]).collect());
+    }
+    out
+}
+
+/// The young outgrowths of a plant, buds or not: groups of touching cells younger than `YOUNG`
+/// (youth above it)
+/// above the soil, apart from the group that holds the highest cell (the shoot tip). Each is read
+/// as its cells; the biggest first.
+pub fn outgrowths(c: &Cells, p: &Params) -> Vec<Vec<usize>> {
+    let above = |i: usize| c.pr[i][1] > p.surface;
+    let top = (0..c.count)
+        .filter(|&i| above(i))
+        .max_by(|&a, &b| c.pr[a][1].total_cmp(&c.pr[b][1]));
+    let young: Vec<usize> = (0..c.count)
+        .filter(|&i| above(i) && c.youth[i] > crate::params::YOUNG)
+        .collect();
+    let mut out: Vec<Vec<usize>> = touching_groups(c, p, &young)
+        .into_iter()
+        .filter(|g| top.is_none_or(|t| !g.contains(&t)))
+        .collect();
+    out.sort_by_key(|a| std::cmp::Reverse(a.len()));
+    out
+}
+
 /// The auxin patches of the sheet made of the cells `keep` retains: groups of neighbouring cells
 /// that each hold more than `PEAK_OVER_SKIN` times the mean of the sheet, the biggest first. Each
 /// is read as a `Spot`: its richest cell, its centre (the mean of its cells weighted by their
@@ -458,37 +511,14 @@ pub fn patches(c: &Cells, p: &Params, keep: impl Fn(usize) -> bool) -> (f32, Vec
         .copied()
         .filter(|&i| auxin(i) > PEAK_OVER_SKIN * mean)
         .collect();
-    let touching = |a: usize, b: usize| {
-        let mut g = crate::rules::Gathered::default();
-        crate::rules::interact(&c.get(a), &c.get(b), p, &mut g);
-        g.neighbours > 0.0
-    };
-    let mut group = vec![usize::MAX; rich.len()];
     let mut out = Vec::new();
-    for start in 0..rich.len() {
-        if group[start] != usize::MAX {
-            continue;
-        }
-        group[start] = start;
-        let mut members = vec![start];
-        let mut k = 0;
-        while k < members.len() {
-            let a = rich[members[k]];
-            for (m, &b) in rich.iter().enumerate() {
-                if group[m] == usize::MAX && touching(a, b) {
-                    group[m] = start;
-                    members.push(m);
-                }
-            }
-            k += 1;
-        }
-        let cells: Vec<usize> = members.iter().map(|&m| rich[m]).collect();
+    for cells in touching_groups(c, p, &rich) {
         let total: f32 = cells.iter().map(|&i| auxin(i)).sum();
         let richest = cells
             .iter()
             .copied()
             .max_by(|&a, &b| auxin(a).total_cmp(&auxin(b)))
-            .unwrap_or(rich[start]);
+            .unwrap_or(cells[0]);
         out.push(Spot {
             cell: richest,
             at: [0, 1, 2].map(|d| cells.iter().map(|&i| c.pr[i][d] * auxin(i)).sum::<f32>() / total),
@@ -1272,6 +1302,38 @@ mod tests {
         let wander = held(&before, &after, 1.5);
         assert!(wander < 0.8, "{wander}");
         Ok(())
+    }
+
+    #[test]
+    fn outgrowths_are_the_young_groups_apart_from_the_tip() {
+        let p = Params::default();
+        let h = p.surface + 30.0;
+        // A column of five cells 1.9 apart, the top two young (the tip); a young pair beside the
+        // middle, touching each other but not the column; one young cell under the soil; one
+        // young cell alone, high up the side.
+        let at: [([f32; 3], f32); 10] = [
+            ([0.0, h, 0.0], 0.0),
+            ([0.0, h + 1.9, 0.0], 0.0),
+            ([0.0, h + 3.8, 0.0], 0.0),
+            ([0.0, h + 5.7, 0.0], 1.0),
+            ([0.0, h + 7.6, 0.0], 1.0),
+            ([6.0, h + 1.9, 0.0], 1.0),
+            ([7.9, h + 1.9, 0.0], 1.0),
+            ([0.0, p.surface - 5.0, 0.0], 1.0),
+            ([-6.0, h + 5.7, 0.0], 1.0),
+            ([0.0, h - 1.9, 0.0], 0.0),
+        ];
+        let mut cells = Cells::empty(at.len());
+        cells.count = at.len();
+        for (i, (x, youth)) in at.iter().enumerate() {
+            cells.pr[i] = [x[0], x[1], x[2], 1.0];
+            cells.youth[i] = *youth;
+        }
+        assert_eq!(outgrowths(&cells, &p), vec![vec![5, 6], vec![8]]);
+        // Mature, the pair is no outgrowth.
+        cells.youth[5] = 0.4;
+        cells.youth[6] = 0.4;
+        assert_eq!(outgrowths(&cells, &p), vec![vec![8]]);
     }
 
     #[test]
