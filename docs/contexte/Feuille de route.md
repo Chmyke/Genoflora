@@ -4017,3 +4017,24 @@ pas, conflits dans les shaders). Aucune règle ajoutée : choix présenté à Mi
 
 Décision de Mickaël (2026-12-13, A1) : fusionner `main` dans la branche, puis qu'une cellule
 d'ébauche éteigne son identité de méristème.
+
+Fusion faite (2026-12-13) : `main` dans `ombre-propre` (ébauches, axe de cellule, pompes de la
+peau). Le bloc de paramètres met les cinq champs de `main` après `made_cytoplasm`, puis le ciel ;
+le tampon des faces passe en liaison 17, le pas lie 17 tampons. Carte contre juge 29/29.
+
+Plantule de banc de `main` (la précédente plus `made_cytoplasm=1 pin_axis=1 skin_flat=1
+skin_takes=2`), sous le ciel, carte, pas 8000 (sondes `flank` et `report`) :
+
+| Essai | Cellules | Intérieur du flanc : jeunes / identité | Relais du flanc | Organe, peau du flanc | Pics de peau au-dessus de `bud_half` (2) |
+|---|---|---|---|---|---|
+| plantule de `main` | 16 384 | 0,53 / 0,65 | 0,46 à 0,70 | 0,00 | |
+| avec `pin_steep=100 bud_rate=0.01` (l'essai 3 du lot des pompes raides) | 16 384 | 0,53 / 0,64 | 0,46 à 0,70 | 0,00 à 0,01 | aucun (peau 0,19 en moyenne, plus forts 1,4 à 1,6) |
+
+Lecture : sous l'ancienne ombre, ces réglages faisaient des pics au-dessus du seuil sur quatre
+graines ; sous le ciel, l'auxine de la peau se dilue sur une surface jeune bien plus grande, et
+le relais, présent sur tout le flanc, retient la réponse à l'auxine (`answering`). L'ébauche est
+en aval de la cause : elle ne peut pas vider le flanc tant que le relais le couvre. La règle
+choisie (une cellule d'ébauche éteint son identité de méristème) n'est pas codée : sans ébauche,
+son effet serait nul et ne se mesurerait pas. Noté en route : dans le modèle, l'ébauche appelle
+l'identité de méristème (`fate::identity` lit `bud`), l'inverse du réel. Cause en amont, toujours
+désignée : rien ne place le relais. Choix présenté à Mickaël.
