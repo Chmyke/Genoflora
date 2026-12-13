@@ -332,6 +332,7 @@ fn step(@builtin(global_invocation_id) g: vec3<u32>) {
     let competent = 1.0 - P.relay_young + P.relay_young * mine.a.x;
     var induced = reading;
     if (P.tor_relay > 0.0) { induced = min(reading + P.tor_relay * fill, 1.0); }
+    if (P.tor_gates > 0.0) { induced = induced * (1.0 - P.tor_gates + P.tor_gates * fill); }
     // Under the skin, the repressor it sends keeps the relay from being made (mirrors finish).
     var kept = 1.0;
     if (P.skin_represses > 0.0) { kept = P.repress_half / (P.repress_half + mine.c.z / vi); }

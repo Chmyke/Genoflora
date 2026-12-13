@@ -57,3 +57,7 @@ Décisions de Mickaël (2026-12-13) : fusionner `main` (les ébauches ne naissen
 le relais retient la réponse du flanc), puis un repère de peau (Gruel 2016, `skin_represses`,
 juge et carte, éteint). Trois essais, aucun adopté : un premier foyer de relais au sommet au pas
 4000, puis le sucre (TOR) entretient le relais au cœur du flanc.
+
+Décision de Mickaël (2026-12-13) : le sucre converge avec la cytokinine sur TOR (`tor_gates`,
+juge et carte, éteint). Deux essais, aucun adopté : la pointe vit de la réserve de la graine, puis
+meurt de faim ; aucun organe source ne la nourrit à la germination.

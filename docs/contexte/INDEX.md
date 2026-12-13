@@ -39,3 +39,4 @@
 | Identité de méristème distincte de la jeunesse (`geno_sim::fate::identity`, `Cell::meristem`), essais | Feuille de route, « Identité de méristème » (fin du journal) |
 | Audit de réalisme : chaque décision du modèle face au réel, les cinq à corriger d'abord | `docs/Audit de réalisme.md` |
 | Ombre propre : ce qui tient le flanc jeune (sonde `flank`), diagnostic, repère de peau (`skin_represses`), essais | Feuille de route, « Ombre propre : ce qui tient le flanc jeune » (fin du journal) |
+| Le sucre en porte du relais (`tor_gates`) : la pointe meurt quand la réserve s'épuise, essais | Feuille de route, « Le sucre en porte du relais » (fin du journal) |

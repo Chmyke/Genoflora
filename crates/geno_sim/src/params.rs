@@ -213,6 +213,12 @@ pub struct Params {
     /// How strongly the sugar a cell holds calls the relay through TOR, beside cytokinin
     /// (`sugar::calls`). 0: only cytokinin does. PROTOTYPE (2026-12-09), judge and card.
     pub tor_relay: f32,
+    /// How far the sugar a cell holds gates the call of cytokinin on the relay instead of adding to
+    /// it, from 0 to 1 (`sugar::calls`): light, through cytokinin, and sugar converge on TOR, and
+    /// WUS needs both, sugar as energy rather than as a signal of its own (Pfeiffer et al. 2016).
+    /// 1: a cell with no sugar makes no relay, however much cytokinin it reads. PROTOTYPE
+    /// (2026-12-13), judge and card, off by default.
+    pub tor_gates: f32,
     /// Youth at which a cell has lost half its competence to be called young (`fate::competence`).
     /// PROTOTYPE (2026-12-09), judge and card, off by default.
     pub commit_half: f32,
@@ -458,6 +464,7 @@ impl Params {
             "tor_young" => &mut self.tor_young,
             "starve_holds" => &mut self.starve_holds,
             "tor_relay" => &mut self.tor_relay,
+            "tor_gates" => &mut self.tor_gates,
             "commit_half" => &mut self.commit_half,
             "commit_steep" => &mut self.commit_steep,
             "identity_rate" => &mut self.identity_rate,
@@ -597,6 +604,7 @@ impl Default for Params {
             tor_young: 0.0,
             starve_holds: 0.0,
             tor_relay: 0.0,
+            tor_gates: 0.0,
             commit_half: 0.3,
             commit_steep: 0.0,
             identity_rate: 0.0,

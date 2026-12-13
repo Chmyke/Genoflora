@@ -66,12 +66,18 @@ pub fn pace(p: &Params, fill: f32) -> f32 {
 /// How strongly the relay is called in a cell that reads cytokinin as `reading` (0 to 1) and
 /// holds sugar enough to fill `fed` of TOR (0 to 1): light through cytokinin and sugar through
 /// TOR each switch WUS on alone (Pfeiffer et al. 2016), as far as `tor_relay` says; at most 1.
+/// As far as `tor_gates` says, sugar gates that call instead: what is called is scaled by `fed`.
 #[inline]
 pub fn calls(p: &Params, reading: f32, fed: f32) -> f32 {
-    if p.tor_relay > 0.0 {
+    let called = if p.tor_relay > 0.0 {
         (reading + p.tor_relay * fed).min(1.0)
     } else {
         reading
+    };
+    if p.tor_gates > 0.0 {
+        called * (1.0 - p.tor_gates + p.tor_gates * fed)
+    } else {
+        called
     }
 }
 
@@ -125,6 +131,25 @@ mod tests {
         assert_eq!(calls(&p, 0.0, 0.4), 0.4);
         assert_eq!(calls(&p, 0.8, 0.4), 1.0);
         assert_eq!(calls(&Params::default(), 0.3, 0.9), 0.3);
+    }
+
+    /// Pfeiffer et al. 2016: light (through cytokinin) and sugar converge on TOR, and WUS needs
+    /// both. Gated, no sugar means no call and no cytokinin means no call.
+    #[test]
+    fn gated_by_sugar_the_relay_needs_both_cytokinin_and_sugar() {
+        let p = Params {
+            tor_gates: 1.0,
+            ..Params::default()
+        };
+        assert_eq!(calls(&p, 0.8, 0.0), 0.0);
+        assert_eq!(calls(&p, 0.0, 0.9), 0.0);
+        assert!((calls(&p, 0.8, 0.5) - 0.4).abs() < 1e-6);
+        // Half gated: half of the call stays without sugar.
+        let half = Params {
+            tor_gates: 0.5,
+            ..Params::default()
+        };
+        assert!((calls(&half, 0.8, 0.0) - 0.4).abs() < 1e-6);
     }
 
     #[test]

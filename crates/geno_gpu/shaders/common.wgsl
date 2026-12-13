@@ -33,6 +33,7 @@ struct Params {
     sky_uy: f32, sky_uz: f32, sky_bx: f32, sky_by: f32,
     sky_bz: f32, sky_near: f32, sky_near_depth: f32, ck_skin: f32,
     skin_represses: f32, repress_diffusion: f32, repress_decay: f32, repress_half: f32,
+    tor_gates: f32, pad_t1: f32, pad_t2: f32, pad_t3: f32,
     sky_rays: array<vec4<f32>, 9>,
 }
 struct State { count: u32, epoch: u32, pad0: u32, pad1: u32 }

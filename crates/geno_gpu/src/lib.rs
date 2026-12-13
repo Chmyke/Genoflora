@@ -109,8 +109,8 @@ pub struct GpuSim {
     scan_div: Scan,
 }
 
-/// Size of the uniform block: 168 four-byte fields.
-const PARAMS_BYTES: usize = 672;
+/// Size of the uniform block: 172 four-byte fields.
+const PARAMS_BYTES: usize = 688;
 /// Numbers kept side by side for one cell: its youth, how far it is skin, the stress it feels,
 /// its meristem identity, how far it has switched on a new organ, the repressor of the skin, one
 /// unused, its sap, then its
@@ -267,6 +267,10 @@ fn params_bytes(p: &Params, grid: &Grid, sky: &Lattice, capacity: usize) -> Vec<
         f(p.repress_diffusion),
         f(p.repress_decay),
         f(p.repress_half),
+        f(p.tor_gates),
+        f(0.0),
+        f(0.0),
+        f(0.0),
     ])
     .chain(sky.rays.iter().flat_map(|r| [f(r[0]), f(r[1]), f(r[2]), f(0.0)]))
     .collect::<Vec<_>>()

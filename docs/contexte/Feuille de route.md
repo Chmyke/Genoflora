@@ -4086,3 +4086,35 @@ Vérification complète (2026-12-13) : rouge, sept tests longs d'émergence (`em
 tige qui sort du sommet éclairé, la pointe qui tient sa taille, la graine couchée…). Les mêmes
 sept échouent au commit qui a apporté le ciel (76276f1), avant ce lot : ils mesurent la tige que
 faisait l'ancienne ombre, et la branche ne se fusionne pas tant qu'ils ne repassent pas.
+
+### Le sucre en porte du relais : la pointe meurt de faim (2026-12-13, branche `ombre-propre`)
+
+Décision de Mickaël (A1) : que le sucre converge avec la cytokinine sur TOR au lieu d'appeler le
+relais seul (Pfeiffer et al. 2016 : la lumière, par la cytokinine, et le sucre, comme énergie,
+convergent sur TOR, et WUS demande les deux), avec un embryon qui porte déjà sa pointe.
+
+Règle neuve (`tor_gates`, juge et carte, éteinte) : ce qui appelle le relais est multiplié par le
+remplissage de TOR (`sugar::calls`). Test `gated_by_sugar_the_relay_needs_both_cytokinin_and_sugar` ;
+carte contre juge : une cinquième plantule dans `the_bench_seedling_lives_like_on_the_judge`, qui
+échoue avec une erreur glissée dans le shader. Bloc de paramètres : 172 champs.
+
+Même critère qu'au lot précédent. Base : plantule de banc de `main`, `ck_skin=1 tor_relay=0
+tor_gates=1 seed_relay=10`, carte, sonde `flank` :
+
+| Essai | Cellules au pas 8000 | Ce qui se passe |
+|---|---|---|
+| 1 : la base | 191 (62 à l'air, hauteur 6) | la pousse sort (27 cellules au pas 2000), puis toute la pointe mûrit avant le pas 3000 |
+| 2 : avec le repère de peau (`skin_represses=1 repress_decay=0.5`) | 7, ne germe pas | |
+
+Pas à pas (essai 1, sommet) : TOR rempli à 0,69 au pas 1000, 0,48 au pas 2000, 0,18 au pas
+2500, puis 0 ; le relais suit (0,26 à 0,35, puis 0,11, puis 0) et la pointe mûrit en entier.
+Elle vit de la réserve de la graine, puis rien ne la nourrit : à ce moment, toutes ses cellules
+sont jeunes et en font peu (`plastid_young`), et aucun tissu mûr éclairé ne lui en envoie.
+
+Lecture : la porte du sucre retire bien au flanc l'appel qui l'entretenait, mais elle le retire
+aussi à la pointe, qui n'a plus de quoi vivre. Le troisième essai n'est pas utilisé : la cause
+suivante est désignée. Dans le réel, la plantule se nourrit, entre la réserve et ses premières
+feuilles, de ses cotylédons, organes de l'embryon déjà formés, verts et mûrs, qui exportent leur
+sucre vers la pointe par le phloème. Le modèle n'a pas d'organe source à la germination (`Choix
+du projet`, sous-pas de la sève : « la plante entière manque de sucre »). Rien d'adopté ;
+`tor_gates` reste éteint. Choix présenté à Mickaël.
