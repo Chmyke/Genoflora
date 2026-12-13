@@ -210,6 +210,9 @@ Le reste de ce fichier est le journal des mesures : n'y chercher qu'une section 
   tor_young=1 relay_young=1 tor_relay=1 commit_half=0.3 commit_steep=4 restraint_dual=1
   plastid_young=0.2 identity_rate=0.01 identity_self=0.2 vein_rate=0.01 vein_half=0.3
   vein_pumps=2 sugar_flow=0.1 sap_rounds=8 made_cytoplasm=1 pin_axis=1`, sur la carte.
+- Des feuilles (2026-12-13) : `bud_leaves` (juge et carte, éteint) fait quitter le méristème à
+  l'ébauche : plus de branches, mais pas de feuille, `bud` plafonné sous 0,3 ne tient pas
+  l'ébauche jeune ; cause suivante : le plafond (cytokinine entendue, relais).
 - Ébauches (2026-12-13) : nées 10 à 20 sous le sommet, laissées en arrière par la tige ; elles
   gardent l'identité de méristème et leur relais, et deviennent des pointes (branches) plutôt
   que des feuilles ; la capacité de la carte change la plante (mesurer à celle des films).
@@ -3993,6 +3996,49 @@ Lecture.
   KNOX, dont STM, s'éteignent là où l'auxine fait son pic, Heisler et al. 2005, Hay et al. 2006) ;
   ici rien ne l'éteint. Choisir entre feuille (l'ébauche quitte le méristème) et branche (ce qui
   se passe) touche au comportement visible : soumis à Mickaël, aucun essai fait.
+
+### Des feuilles : l'ébauche quitte le méristème (2026-12-13)
+
+Décision de Mickaël (A1, « des feuilles ») : l'ébauche doit devenir un organe qui finit, pas une
+pointe. Ce qui en faisait une branche : `bud` appelait l'identité de méristème, et la jeunesse
+d'une cellule ne venait qu'à travers cette identité.
+
+Règle neuve : `bud_leaves` (juge et carte, éteinte). Une cellule qui répond en organe éteint son
+identité de méristème : la cible de `fate::identity` est multipliée par `1 - bud_leaves × bud`
+(dans le réel, MONOPTEROS allume les gènes de l'organe, et AS1 et AS2 font taire KNOX : Byrne et
+al. 2000, Hay et al. 2006, Heisler et al. 2005). Sa jeunesse vient alors de `bud` lui-même et non
+plus de l'identité (AINTEGUMENTA et PLETHORA font proliférer l'ébauche sans en faire un
+méristème). Test `a_new_organ_leaves_the_meristem_but_stays_young_as_far_as_bud_leaves_says` (et
+`identity_holds_under_weak_signals_and_falls_for_good_without_them` pour l'extinction) ; sur la
+carte, le bloc des paramètres passe à 116 nombres ;
+`the_bench_seedling_lives_like_on_the_judge` l'allume (`bud_leaves=2`, `bud` varié au départ),
+et chacune des deux lignes portées, faussée exprès, la fait échouer.
+
+Critère fixé avant : au moins une bosse jeune à moins de 30 sous le sommet dont l'identité tombe
+sous 0,5 (feuille) ; aucune bosse jeune à plus de 30 (les anciennes ont mûri) ; pointe vivante,
+flux de la tige vers le bas. Plantule de banc plus `pin_steep=100 bud_rate=0.01`, capacité des
+films (131 072), pas 24000, quatre graines :
+
+| Essai | Cellules | Bosses près de la pointe | Bosses loin (cellules en tout) | Identité de la peau mûre de la tige | `bud` max | Flux de la tige vers le bas |
+|---|---|---|---|---|---|---|
+| base | 19 674 à 24 582 | 1 à 4 cellules, méristème 0,97 à 0,99 | 27 à 167 | 0,03 à 0,05 | 0,25 à 0,33 | 0,84 à 0,86 |
+| 1 : `bud_leaves=1` | 16 757 à 20 937 | 0 à 2 cellules, méristème 0,83 | 0 à 1 | 0,00 | 0,08 à 0,20 | 0,83 à 0,86 |
+| 2 : `bud_leaves=3` | 18 601 à 20 807 | 0 à 1 cellule, méristème 0,75 à 0,85 | 0 à 5 | 0,00 | 0,14 à 0,25 | 0,85 à 0,88 |
+| 3 : `bud_leaves=10` | 16 022 à 18 816 | 0 à 2 cellules | 0 | 0,00 | 0,08 à 0,09 | 0,83 à 0,88 |
+
+Aucune cellule cassée ; hauteur 120 à 124 ; jeunesse du sommet 0,76 à 0,82. Planches
+`sorties/films/planche_feuille_auxine.png`, `planche_feuille_jeunesse.png`, GIF
+`feuille_graine4.gif`.
+
+Lecture. La règle fait ce qu'elle dit : les ébauches ne deviennent plus des pointes, il ne reste
+rien de jeune loin derrière, et la tige perd son reste d'identité de méristème. Mais aucune
+feuille ne pousse : les ébauches restent à une ou deux cellules et s'éteignent. Leur `bud` ne
+monte qu'à 0,1 à 0,25 : seul, il ne tient pas la cellule jeune (il faut plus de 0,5), et c'était
+l'identité de méristème qui faisait grandir les branches. Le plafond de `bud` est celui mesuré au
+lot des pompes raides : au pic, la cytokinine n'est entendue qu'à 0,6 et le relais laisse
+répondre à 0,5. Critère : pas de branche, oui ; feuilles, non. Aucun essai adopté ;
+`bud_leaves` reste, éteint. Cause suivante désignée : ce qui plafonne la réponse d'une cellule
+de pic (cytokinine entendue, relais). Choix présenté à Mickaël.
 
 ### L'embryon posé (2026-12-13)
 

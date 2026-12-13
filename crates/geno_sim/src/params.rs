@@ -341,6 +341,15 @@ pub struct Params {
     /// (AINTEGUMENTA and PLETHORA, switched on by auxin through MONOPTEROS: Prasad et al. 2011,
     /// Pinon et al. 2013). A cell that has them on stays young and grows. 0: no cell ever does.
     pub bud_rate: f32,
+    /// How far a cell that answers auxin as a new organ (`Cell::bud`) leaves the meristem: its
+    /// meristem identity is called down to `1 - bud_leaves * bud` of what it would be, and its
+    /// youth comes from the organ's own genes, not from the meristem. Where the auxin of a flank
+    /// peaks, MONOPTEROS switches on the genes of the organ, which switch the meristem genes off
+    /// (AS1 and AS2 silence KNOX, Byrne et al. 2000, Hay et al. 2006, Heisler et al. 2005), while
+    /// AINTEGUMENTA and PLETHORA keep its cells dividing: the primordium grows as an organ that
+    /// ends (a leaf), not as a new tip. 0: a bud keeps its cells meristematic (a branch).
+    /// PROTOTYPE (2026-12-13), judge and card, off by default.
+    pub bud_leaves: f32,
     /// Auxin concentration at which a young skin cell has those genes half on.
     pub bud_half: f32,
     /// How sharply it switches them on around `bud_half`, as the exponent of the dose.
@@ -521,6 +530,7 @@ impl Params {
             "skin_half" => &mut self.skin_half,
             "skin_steep" => &mut self.skin_steep,
             "bud_rate" => &mut self.bud_rate,
+            "bud_leaves" => &mut self.bud_leaves,
             "bud_half" => &mut self.bud_half,
             "bud_steep" => &mut self.bud_steep,
             "pin_half" => &mut self.pin_half,
@@ -690,6 +700,7 @@ impl Default for Params {
             // cells in the soil against 10 to 150 near the summit) and the plant swells into a
             // tuber. What tells the flank of a shoot tip from any young skin is still missing.
             bud_rate: 0.0,
+            bud_leaves: 0.0,
             bud_half: 2.0,
             bud_steep: 4.0,
             // Off in the default genome. Measured 2026-12-03 (night) on the card, four seeds, at 1

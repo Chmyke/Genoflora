@@ -99,8 +99,8 @@ pub struct GpuSim {
     scan_div: Scan,
 }
 
-/// Size of the uniform block: 112 four-byte fields.
-const PARAMS_BYTES: usize = 448;
+/// Size of the uniform block: 116 four-byte fields.
+const PARAMS_BYTES: usize = 464;
 /// Numbers kept side by side for one cell: its youth, how far it is skin, the stress it feels,
 /// its meristem identity, how far it has switched on a new organ, two unused, its sap, then its
 /// own axis and the part of the embryo it comes from (`Life` in `shaders/common.wgsl`).
@@ -244,6 +244,10 @@ fn params_bytes(p: &Params, grid: &Grid, capacity: usize) -> Vec<u8> {
         f(p.skin_axis),
         f(p.skin_flat),
         f(p.pin_steep),
+        f(p.bud_leaves),
+        f(0.0),
+        f(0.0),
+        f(0.0),
     ]
     .concat()
 }

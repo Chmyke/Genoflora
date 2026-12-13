@@ -32,15 +32,17 @@ use crate::params::Params;
 /// (Aida et al. 2004, Galinha et al. 2007), whatever their division does. Calling itself, the
 /// identity holds under signals too weak to set it up (memory), and falls for good once they
 /// stay too weak.
+/// A cell whose meristem genes are being silenced (`silenced`, 0 to 1: a new organ, see
+/// `Params::bud_leaves`) is called down to `1 - silenced` of that.
 #[inline]
-pub fn identity(p: &Params, meristem: f32, called: f32) -> f32 {
+pub fn identity(p: &Params, meristem: f32, called: f32, silenced: f32) -> f32 {
     let drive = (called + p.identity_self * meristem).min(1.0);
     let target = if p.commit_steep > 0.0 {
         let d = drive.max(0.0).powf(p.commit_steep);
         d / (p.commit_half.powf(p.commit_steep) + d)
     } else {
         drive
-    };
+    } * (1.0 - silenced);
     meristem + p.identity_rate * (target - meristem)
 }
 
@@ -71,7 +73,7 @@ mod tests {
         };
         let settle = |mut m: f32, called: f32| {
             for _ in 0..2000 {
-                m = identity(&p, m, called);
+                m = identity(&p, m, called, 0.0);
             }
             m
         };
@@ -85,7 +87,13 @@ mod tests {
         // A strong call sets it up.
         assert!(settle(0.0, 0.6) > 0.9);
         // Off: nothing moves.
-        assert_eq!(identity(&Params::default(), 0.4, 1.0), 0.4);
+        assert_eq!(identity(&Params::default(), 0.4, 1.0, 0.0), 0.4);
+        // Silenced by a new organ, a meristematic cell falls under the same strong call.
+        let mut m = 1.0;
+        for _ in 0..2000 {
+            m = identity(&p, m, 1.0, 0.9);
+        }
+        assert!(m < 0.11, "{m}");
     }
 
     #[test]

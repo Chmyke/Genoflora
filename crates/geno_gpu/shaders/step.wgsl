@@ -334,13 +334,19 @@ fn step(@builtin(global_invocation_id) g: vec3<u32>) {
         let yc = pow(max(mine.a.x, 0.0), P.commit_steep);
         held_in = yc / (pow(P.commit_half, P.commit_steep) + yc);
     }
-    let calls = min(ca / (P.youth_half + ca) + told + fed + mine.c.y, 1.0) * held_in;
+    var calls = min(ca / (P.youth_half + ca) + told + fed + mine.c.y, 1.0) * held_in;
+    // A new organ that leaves the meristem is kept young by its own genes (mirrors finish).
+    if (on && P.bud_leaves > 0.0) {
+        calls = min(min(ca / (P.youth_half + ca) + told + fed, 1.0) * held_in + mine.c.y, 1.0);
+    }
     let drive_id = min(min(ca / (P.youth_half + ca) + told + mine.c.y, 1.0) + P.identity_self * mine.c.x, 1.0);
     var target_id = drive_id;
     if (P.commit_steep > 0.0) {
         let dc = pow(max(drive_id, 0.0), P.commit_steep);
         target_id = dc / (pow(P.commit_half, P.commit_steep) + dc);
     }
+    // A new organ silences the meristem genes (mirrors fate::identity, Params::bud_leaves).
+    target_id = target_id * (1.0 - min(P.bud_leaves * mine.c.y, 1.0));
     let meristem = mine.c.x + P.identity_rate * (target_id - mine.c.x);
     // A young skin cell switches on a new organ where its auxin peaks (mirrors finish).
     // Only as far as the cell hears cytokinin, and held down by the relay (see `rules::finish`).
