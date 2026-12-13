@@ -39,3 +39,4 @@
 | Fontaine reprise sur une racine qui vit : ce qui tire les pompes couche par couche (sonde `root`), pompes qui suivent ce qui sort (`pin_leaves`, `Gathered::leaving`), essais | Feuille de route, « Fontaine de la racine, sur une racine qui vit » (fin du journal) |
 | Identité de méristème distincte de la jeunesse (`geno_sim::fate::identity`, `Cell::meristem`), essais | Feuille de route, « Identité de méristème » (fin du journal) |
 | Audit de réalisme : chaque décision du modèle face au réel, les cinq à corriger d'abord | `docs/Audit de réalisme.md` |
+| Embryon de la graine : design, plan, lot 1 (`geno_sim::embryo`, `Cells::start`, `Cell::origin`, `rules::SEND`) ; la réserve rajeunit l'embryon | `docs/Embryon de la graine.md`, `docs/Plan de l'embryon.md`, Feuille de route, « L'embryon posé » |

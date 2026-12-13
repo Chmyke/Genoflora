@@ -138,9 +138,10 @@ la lumière), coût en sucre de l'eau prise.
   une plante tordue ou couchée, et ses seuils feraient le verdict. Sur la graine boule (pas
   d'étiquette), la silhouette se réduit à la plante entière : hauteur et largeur au-dessus et
   au-dessous du sol. Coût : un tampon de plus sur la carte.
-- Position : la jonction hypocotyle-radicule sur l'origine, comme le centre de la graine boule,
-  et l'embryon entièrement sous le sol (un réglage `embryo_depth` pour la marge) : sinon les
-  cotylédons partiraient déjà dehors et la mesure ne prouverait rien.
+- Position : l'embryon entièrement sous le sol, sa cellule la plus haute à `embryo_depth`
+  diamètres sous la surface, quelle que soit sa pose : sinon les cotylédons partiraient déjà
+  dehors et la mesure ne prouverait rien. (Prévu d'abord : la jonction sur l'origine ; incompatible
+  avec un embryon enterré dès qu'il est plus long que la surface n'est haute, corrigé au lot 1.)
 - Base : le chantier part de `main` dans son propre worktree, sans le prototype `bud_leaves` non
   commité, qui reste dans le dossier principal en attendant ta décision.
 

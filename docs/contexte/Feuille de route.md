@@ -3993,3 +3993,40 @@ Lecture.
   KNOX, dont STM, s'éteignent là où l'auxine fait son pic, Heisler et al. 2005, Hay et al. 2006) ;
   ici rien ne l'éteint. Choisir entre feuille (l'ébauche quitte le méristème) et branche (ce qui
   se passe) touche au comportement visible : soumis à Mickaël, aucun essai fait.
+
+### L'embryon posé (2026-12-13)
+
+Décision de Mickaël : la graine porte un embryon déjà organisé (`docs/Embryon de la graine.md`,
+plan `docs/Plan de l'embryon.md`). Lot 1 fait : l'embryon posé, sans règle neuve de croissance.
+
+Ce qui existe :
+- `geno_sim::embryo::lay` et `Cells::start` : radicule, hypocotyle, deux cotylédons qui portent
+  la réserve, deux pointes en méristème, un brin de vaisseau de la pointe de racine aux deux
+  cotylédons, peau sur les cellules que rien ne couvre au dehors ; posé sur un empilement
+  compact, détendu doucement, enterré quelle que soit la pose. Réglages `embryo_*` dans le
+  génome, éteint par défaut (`embryo=0` : la graine boule, au bit près). Dix tests chiffrés.
+- `Cell::origin` : la partie de l'embryon d'où vient une cellule, transmise aux filles, lue par
+  aucune règle, portée sur la carte (voie libre de `Life`) ; la carte suit le juge au bit près.
+- `checks::seedling()` : la plantule de banc en code.
+- La vue et les sondes partent de `Cells::start` : `embryo=1` en clé suffit.
+
+Trouvé en route, corrigé : sur l'embryon, une cellule de vaisseau de l'hypocotyle aux pompes
+saturées (1,08) envoyait toute son auxine en un pas, la diffusion en prenait encore, l'auxine
+passait sous zéro et la cellule cassait neuf pas plus loin (`seed_reserve=8`) ; le même régime
+écartait la carte du juge (pompes 1,33). Les pompes n'envoient plus qu'au plus la moitié de ce
+que la cellule tient en un pas (`rules::SEND`, juge et carte) : borne du pas de temps, pas une
+règle de la cellule. Test `the_embryo_never_drives_auxin_below_zero`.
+
+Ce que les règles actuelles en font (plantule de banc, carte 131 072, quatre graines, pas 24000,
+planche `sorties/films/planche_embryon_jeunesse.png`, GIF `sorties/films/embryon_graine1.gif`) :
+- Au pas 1000, tout l'embryon est jeune ; au pas 24000, un bloc plus large que la plantule née
+  de la graine boule, évasé vers le bas, les cotylédons fondus dans la masse.
+- Mesure (juge, 500 pas) : les 638 cellules posées mûres (jeunesse 0,3) redeviennent toutes
+  jeunes entre les pas 100 et 200, avec ou sans `tor_young` ; avec une réserve nulle, aucune ne
+  rajeunit, mais rien ne pousse (pas de sucre pour payer la croissance).
+- Cause désignée : la réserve de graine garde jeune toute cellule qui la tient (`reserve_half`),
+  la béquille partielle déjà notée par l'audit de réalisme. Dans le réel, le sucre réveille les
+  méristèmes déjà posés et ne rajeunit pas une cellule mûre (Xiong et al. 2013) ; la correction
+  proposée par l'audit : le sucre n'active que les cellules capables de se diviser. Elle précède
+  l'allongement (lot 3), qui n'a pas de sens tant que les cellules mûres se remettent à diviser.
+  Choix présenté à Mickaël.
