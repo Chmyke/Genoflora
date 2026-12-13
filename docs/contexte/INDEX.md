@@ -21,6 +21,7 @@
 | Canalisation de la tige : où drainent les cellules, ce qui fait le brin (sonde `vessel_bench`, colonne `toward`), essais | Feuille de route, « Canalisation de la tige » (fin du journal) |
 | Fontaine de la racine : la racine meurt de faim pendant la disette (`sugar::pace`, sonde `root` sur le juge), essais | Feuille de route, « Fontaine de la racine » (fin du journal) |
 | Cotylédons : du sucre fait par les cellules jeunes (`sugar::made`, `plastid_young`), la racine qui survit, essais | Feuille de route, « Cotylédons » (fin du journal) |
+| Des feuilles : l'ébauche quitte le méristème (`bud_leaves`), plus de branches, pas encore de feuille | Feuille de route, « Des feuilles » (fin du journal) |
 | Ébauches nées au bord de la pointe, devenues des pointes (`checks::outgrowths`) | Feuille de route, « Les ébauches » (fin du journal) |
 | Pompes raides (`pin_steep`) sur la carte : pics de l'anneau au-dessus du seuil, ébauches plafonnées | Feuille de route, « Pompes raides sur la carte » (fin du journal) |
 | Pics sur l'anneau : pompes de la peau dans son plan (`skin_flat`), `skin_axis` réfuté pour la tige | Feuille de route, « Pics sur l'anneau de la pointe » (fin du journal) |

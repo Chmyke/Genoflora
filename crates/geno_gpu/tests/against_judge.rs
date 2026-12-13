@@ -421,6 +421,7 @@ fn the_bench_seedling_lives_like_on_the_judge() -> Result<(), EngineError> {
             skin_axis: 0.7,
             skin_flat: 0.8,
             pin_steep: 3.0,
+            bud_leaves: 2.0,
             ..veined
         };
         for p in [bench, committed, veined, rounds] {
@@ -429,6 +430,8 @@ fn the_bench_seedling_lives_like_on_the_judge() -> Result<(), EngineError> {
                 start.sap[i][geno_sim::cells::SUGAR] = 0.01 * (i % 300) as f32;
                 start.youth[i] = (i % 11) as f32 / 10.0;
                 start.meristem[i] = (i % 7) as f32 / 6.0;
+                // Some cells with the genes of a new organ on, more or less.
+                start.bud[i] = (i % 3) as f32 * 0.4;
                 start.sap[i][geno_sim::cells::VEIN] = (i % 5) as f32 / 4.0;
                 // Axes that point every way, more or less firmly held.
                 let t = i as f32 * 0.7;
