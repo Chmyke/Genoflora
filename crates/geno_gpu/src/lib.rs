@@ -245,7 +245,7 @@ fn params_bytes(p: &Params, grid: &Grid, capacity: usize) -> Vec<u8> {
         f(p.skin_flat),
         f(p.pin_steep),
         f(p.bud_leaves),
-        f(0.0),
+        f(p.relay_inner),
         f(0.0),
         f(0.0),
     ]

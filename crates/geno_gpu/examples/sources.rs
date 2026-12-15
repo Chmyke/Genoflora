@@ -357,6 +357,41 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         along += (total * total - into * into).max(0.0).sqrt();
         n += 1;
     }
+    // The skin of the tip, band by band under the summit: what caps the answer of a cell to its
+    // auxin as a new organ (`bud` in finish): the cytokinin it hears (`ck_heard`, which the relay
+    // helps) times what the relay lets through (`answering`).
+    println!(
+        "skin by depth: band | cells | auxin p90 | cytokinin | relay | heard | answering | heard x answering"
+    );
+    for band in 0..8 {
+        let (lo, up) = (2.5 * band as f32, 2.5 * (band + 1) as f32);
+        let mut in_band: Vec<usize> = (0..c.count)
+            .filter(|&i| {
+                let d = hi - height(i);
+                c.skin[i] > 0.5 && d >= lo && d < up && soil::share(&p, &c.pr[i]) == 0.0
+            })
+            .collect();
+        if in_band.is_empty() {
+            continue;
+        }
+        in_band.sort_by(|&a, &b| conc(a).total_cmp(&conc(b)));
+        let n = in_band.len() as f32;
+        let ck = |i: usize| c.h[i][1] / c.pr[i][3].powi(3);
+        let relay = |i: usize| c.h[i][3] / c.pr[i][3].powi(3);
+        let mean = |f: &dyn Fn(usize) -> f32| in_band.iter().map(|&i| f(i)).sum::<f32>() / n;
+        let heard = |i: usize| geno_sim::rules::ck_heard(&p, conc(i), ck(i), relay(i));
+        let lets = |i: usize| geno_sim::rules::answering(&p, relay(i));
+        println!(
+            "  {lo:4.1}-{up:4.1} | {:4} | {:.3} | {:.3} | {:.3} | {:.2} | {:.2} | {:.2}",
+            in_band.len(),
+            conc(in_band[((n - 1.0) * 0.9) as usize]),
+            mean(&ck),
+            mean(&relay),
+            mean(&heard),
+            mean(&lets),
+            mean(&|i| heard(i) * lets(i)),
+        );
+    }
     // The young outgrowths away from the tip (`checks::outgrowths`): where they sit and what
     // keeps them young, a bud (`bud`) or auxin alone, meristem identity, skin.
     let grown = geno_sim::checks::outgrowths(&c, &p);

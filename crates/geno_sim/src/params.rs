@@ -350,6 +350,11 @@ pub struct Params {
     /// ends (a leaf), not as a new tip. 0: a bud keeps its cells meristematic (a branch).
     /// PROTOTYPE (2026-12-13), judge and card, off by default.
     pub bud_leaves: f32,
+    /// How far the skin makes no relay of its own, as far as it is skin: WUS is made in the
+    /// organising centre, under the outer layers, and reaches them only as the protein that moves
+    /// up (Mayer et al. 1998, Yadav et al. 2011). 0: a skin cell makes relay like any other.
+    /// PROTOTYPE (2026-12-15), judge and card, off by default.
+    pub relay_inner: f32,
     /// Auxin concentration at which a young skin cell has those genes half on.
     pub bud_half: f32,
     /// How sharply it switches them on around `bud_half`, as the exponent of the dose.
@@ -531,6 +536,7 @@ impl Params {
             "skin_steep" => &mut self.skin_steep,
             "bud_rate" => &mut self.bud_rate,
             "bud_leaves" => &mut self.bud_leaves,
+            "relay_inner" => &mut self.relay_inner,
             "bud_half" => &mut self.bud_half,
             "bud_steep" => &mut self.bud_steep,
             "pin_half" => &mut self.pin_half,
@@ -701,6 +707,7 @@ impl Default for Params {
             // tuber. What tells the flank of a shoot tip from any young skin is still missing.
             bud_rate: 0.0,
             bud_leaves: 0.0,
+            relay_inner: 0.0,
             bud_half: 2.0,
             bud_steep: 4.0,
             // Off in the default genome. Measured 2026-12-03 (night) on the card, four seeds, at 1

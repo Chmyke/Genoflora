@@ -491,7 +491,8 @@ pub fn finish(me: &Cell, g: &Gathered, p: &Params) -> Cell {
     // Only a cell of the meristem switches the relay on, as far as `relay_young` says: a cell
     // that has matured has lost that competence (WUS is held to the organising centre, where the
     // cytokinin receptor AHK4 is, Gordon et al. 2009).
-    let competent = 1.0 - p.relay_young + p.relay_young * me.youth;
+    // Nor the skin, as far as `relay_inner` says: WUS is made under the outer layers.
+    let competent = (1.0 - p.relay_young + p.relay_young * me.youth) * (1.0 - p.relay_inner * me.skin);
     // Sugar switches the relay on too, through TOR, even with no cytokinin heard (`sugar::calls`).
     let induced = sugar::calls(p, reading, cr / (p.reserve_half + cr));
     let relay = hi[3] + p.relay_diffusion * g.spread[3] + p.relay_made * induced * competent * volume
@@ -2056,6 +2057,16 @@ mod tests {
         assert_eq!(made(0.0, 0.0), made(0.0, 1.0));
         assert_eq!(made(1.0, 0.0), 0.0);
         assert_eq!(made(1.0, 1.0), made(0.0, 1.0));
+        // The skin makes none as far as relay_inner says; an inner cell is not changed.
+        let in_skin = |relay_inner: f32, skin: f32| {
+            let mut c = cell([0.0, p.surface + 20.0, 0.0], 1.0, [0.0, 3.0]);
+            (c.youth, c.skin) = (1.0, skin);
+            finish(&c, &Gathered::default(), &Params { relay_inner, ..p }).h[3]
+        };
+        assert!(in_skin(0.0, 1.0) > 0.0);
+        assert_eq!(in_skin(1.0, 1.0), 0.0);
+        assert!((in_skin(0.5, 1.0) - 0.5 * in_skin(0.0, 1.0)).abs() < 1e-7);
+        assert_eq!(in_skin(1.0, 0.0), in_skin(0.0, 0.0));
     }
 
     #[test]

@@ -210,6 +210,10 @@ Le reste de ce fichier est le journal des mesures : n'y chercher qu'une section 
   tor_young=1 relay_young=1 tor_relay=1 commit_half=0.3 commit_steep=4 restraint_dual=1
   plastid_young=0.2 identity_rate=0.01 identity_self=0.2 vein_rate=0.01 vein_half=0.3
   vein_pumps=2 sugar_flow=0.1 sap_rounds=8 made_cytoplasm=1 pin_axis=1`, sur la carte.
+- Plafond de la réponse au pic (2026-12-15) : le relais fait entendre la cytokinine et retient la
+  réponse du même geste (produit au plus 0,18) ; `relay_inner` (juge et carte, éteint) tue une
+  graine sans dedans, il attend l'embryon organisé ; défaut trouvé : la cible de `bud`
+  proportionnelle à la jeunesse fait une boucle qui fuit dans une feuille.
 - Des feuilles (2026-12-13) : `bud_leaves` (juge et carte, éteint) fait quitter le méristème à
   l'ébauche : plus de branches, mais pas de feuille, `bud` plafonné sous 0,3 ne tient pas
   l'ébauche jeune ; cause suivante : le plafond (cytokinine entendue, relais).
@@ -4079,3 +4083,56 @@ planche `sorties/films/planche_embryon_jeunesse.png`, GIF `sorties/films/embryon
   proposée par l'audit : le sucre n'active que les cellules capables de se diviser. Elle précède
   l'allongement (lot 3), qui n'a pas de sens tant que les cellules mûres se remettent à diviser.
   Choix présenté à Mickaël.
+
+### Lever le plafond de la réponse au pic : relais et cytokinine (2026-12-15)
+
+Décision de Mickaël (A1, « lever le plafond »). Génome : plantule de banc plus `pin_steep=100
+bud_rate=0.01 bud_leaves=3`, capacité des films, pas 24000.
+
+Mesure neuve, sonde `sources`, tableau « skin by depth » : la peau de la pointe par bandes de 2,5
+sous le sommet, avec le 9e décile d'auxine, la cytokinine, le relais, ce que la cellule entend de
+la cytokinine (`ck_heard`), ce que le relais laisse répondre (`answering`) et leur produit, qui
+borne la cible de `bud`.
+
+| Bande sous le sommet | Relais | Entendu | Répond | Entendu × répond |
+|---|---|---|---|---|
+| 0 à 2,5 | 6,2 | 0,73 | 0,24 | 0,18 |
+| 5 à 7,5 | 2,6 à 3,1 | 0,31 à 0,37 | 0,41 à 0,45 | 0,13 à 0,14 |
+| 10 à 12,5 | 0,4 à 0,5 | 0,07 | 0,79 à 0,84 | 0,05 à 0,06 |
+| 17,5 à 20 | 0,02 | 0,03 à 0,04 | 0,99 | 0,03 à 0,04 |
+
+(graines 1 et 4). Le produit ne dépasse 0,18 nulle part : le relais lève les freins de la
+cytokinine (elle est entendue) et retient la réponse à l'auxine du même geste ; sur les flancs, où
+il ne retient plus rien, plus rien ne lève les freins. Le 9e décile d'auxine des flancs (0,3 à 1,5)
+reste aussi sous `bud_half` : les pics sont des cellules seules.
+
+Trois essais, graines 1 et 4 :
+
+| Essai | Cellules | Hauteur, jeunesse du sommet | Entendu × répond (bandes) | Aux cellules de pic | Ébauches |
+|---|---|---|---|---|---|
+| base | 20 052 à 23 807 | 123, 0,82 | 0,03 à 0,18 | 0,2 à 0,3 | 1 à 2 cellules |
+| 1 : `auxin_lifts=20` (l'auxine des pics lève les freins de la cytokinine, MONOPTEROS et les ARR de type A, Zhao et al. 2010 ; réglage d'une règle existante) | 32 047 à 33 386 | 124, 0,80 | 0,10 à 0,19 | 0,22 à 0,28 | 1 à 3 cellules |
+| 2 : 1 plus `relay_inner=1` (règle neuve, juge et carte : la peau ne fait pas de relais, WUS est fait sous les couches externes, Mayer et al. 1998, Yadav et al. 2011) | 6 à 7 | la graine ne démarre pas | | | |
+| 3 : 1 plus `relay_inner=0.5` | 13 828 à 15 360 | 106 à 113, 0,70 à 0,73 | 0,05 à 0,24 | 0,30 à 0,39 | 2 cellules |
+
+`relay_inner` : test dans `a_mature_cell_makes_no_relay_as_far_as_relay_young_says`, carte contre
+juge (`relay_inner=0.6` dans `the_bench_seedling_lives_like_on_the_judge`), la ligne portée,
+faussée exprès, la fait échouer. Planches `sorties/films/planche_plafond_auxine.png`,
+`planche_plafond_jeunesse.png` (graines 1 et 4).
+
+Lecture.
+- Lever les freins par l'auxine élargit la zone du relais (lever les freins fait aussi faire du
+  relais) : la pointe grossit et le plafond ne bouge pas. Priver la peau de relais tue la graine :
+  une graine qui naît n'a que des cellules de surface, aucune ne fait de relais, rien ne démarre.
+  Dans le réel l'embryon a un dedans dès ses premières divisions : c'est le chantier de l'embryon
+  organisé ouvert par une autre session (`docs/Choix du projet.md`, 2026-12-13) ; `relay_inner`
+  l'attend. À moitié, la règle lève un peu le plafond (0,3 à 0,39 aux pics), au prix d'une
+  plante plus petite.
+- Trouvé en relisant la règle : quel que soit le plafond, une feuille ne peut pas se tenir. La
+  cible de `bud` est proportionnelle à la jeunesse de la cellule (« autant qu'elle est encore
+  jeune ») ; avec `bud_leaves`, la jeunesse de l'ébauche vient de `bud` lui-même. La boucle donne
+  `bud` vers `bud` fois un produit de facteurs tous sous 1 : elle fuit et retombe à zéro. Avant
+  `bud_leaves`, l'identité de méristème tenait la jeunesse, d'où les branches. Dans le réel la
+  compétence d'une cellule jeune est un interrupteur (elle l'est ou non), pas une proportion :
+  cause désignée pour la suite, soumise à Mickaël.
+- Aucun essai adopté ; `relay_inner` reste, éteint.
