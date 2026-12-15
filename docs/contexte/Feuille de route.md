@@ -213,7 +213,8 @@ Le reste de ce fichier est le journal des mesures : n'y chercher qu'une section 
 - Plafond de la réponse au pic (2026-12-15) : le relais fait entendre la cytokinine et retient la
   réponse du même geste (produit au plus 0,18) ; `relay_inner` (juge et carte, éteint) tue une
   graine sans dedans, il attend l'embryon organisé ; défaut trouvé : la cible de `bud`
-  proportionnelle à la jeunesse fait une boucle qui fuit dans une feuille.
+  proportionnelle à la jeunesse fait une boucle qui fuit dans une feuille. Décision : les
+  organes attendent l'embryon organisé.
 - Des feuilles (2026-12-13) : `bud_leaves` (juge et carte, éteint) fait quitter le méristème à
   l'ébauche : plus de branches, mais pas de feuille, `bud` plafonné sous 0,3 ne tient pas
   l'ébauche jeune ; cause suivante : le plafond (cytokinine entendue, relais).
@@ -4136,3 +4137,7 @@ Lecture.
   compétence d'une cellule jeune est un interrupteur (elle l'est ou non), pas une proportion :
   cause désignée pour la suite, soumise à Mickaël.
 - Aucun essai adopté ; `relay_inner` reste, éteint.
+
+Décision de Mickaël (2026-12-15, A2) : les organes attendent l'embryon organisé
+(`docs/Choix du projet.md`) ; on reprendra `relay_inner` sur l'embryon, puis la compétence de
+l'ébauche en interrupteur.

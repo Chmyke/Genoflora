@@ -34,3 +34,13 @@ et la germination est d'abord un allongement de ce qui existe déjà (Gendreau 1
 - Reste à concevoir avec Mickaël : ce que l'embryon porte (positions, identités de cellules,
   polarité, réserves), à quelle taille, et la mesure de silhouette qui jugera les lots.
 - Comment annuler : revenir à la graine boule (`seed_*` actuels) ; rien n'est encore codé.
+
+## Les organes attendent l'embryon organisé (2026-12-15, pour avancer)
+
+Choix de Mickaël (A2, entre la compétence de l'ébauche en interrupteur, attendre l'embryon, ou
+mettre les organes de côté) : le chantier des organes reprend quand la graine aura un dedans.
+La peau qui ne fait pas de relais (`relay_inner`, cause réelle du plafond de la réponse au pic)
+tue une graine faite de seules cellules de surface ; l'embryon organisé la rendra essayable.
+Restent alors, dans cet ordre : `relay_inner` sur l'embryon, puis la compétence de l'ébauche en
+interrupteur (la boucle de `bud` qui fuit dans une feuille). Détail : Feuille de route, « Lever le
+plafond ».
