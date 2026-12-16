@@ -36,7 +36,7 @@ if ($Quick) {
     # One step per target, so that each is reported on its own.
     $targets = @(cargo test --workspace --quiet -- --list --ignored | ForEach-Object { if ($_ -match '^(\S*target::\S+): test$') { $Matches[1] } })
     foreach ($t in $targets) {
-        Invoke-Step "target $t" { cargo test --workspace --quiet -- --ignored --exact $t } -Target
+        Invoke-Step "$t" { cargo test --workspace --quiet -- --ignored --exact $t } -Target
     }
 }
 
