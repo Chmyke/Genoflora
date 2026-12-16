@@ -42,6 +42,14 @@ pub fn afford(p: &Params, sugar: f32, grown: f32) -> f32 {
     }
 }
 
+/// Share of its waking that sugar gives a cell holding `ca` auxin by volume: 1 while `tor_auxin`
+/// is off, else as far as the cell hears auxin (Li et al. 2017).
+#[inline]
+pub fn with_auxin(p: &Params, ca: f32) -> f32 {
+    let heard = ca.max(0.0) / (p.tor_auxin_half + ca.max(0.0));
+    1.0 - p.tor_auxin + p.tor_auxin * heard
+}
+
 /// How far the sugar a cell holds keeps it young, from the share `fed` it would at full
 /// competence: as far as `tor_young` says, only in proportion to how young the cell already is.
 #[inline]

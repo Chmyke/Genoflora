@@ -267,6 +267,16 @@ pub struct Params {
     /// neighbour search, which must hold the longest cell, not a target. Read only while
     /// `wall_hardens` is on.
     pub wall_longest: f32,
+    /// How far sugar needs auxin to wake a meristematic cell, from 0 (sugar alone wakes it, as
+    /// before) to 1 (sugar wakes it only as far as it hears auxin, half at `tor_auxin_half`).
+    /// Glucose alone switches TOR on in the root tip, which holds auxin; in the shoot tip it does
+    /// so only with auxin, which light raises there (Li et al. 2017): a shoot tip kept in the dark
+    /// on its seed reserve stays still while its hypocotyl stretches.
+    /// PROTOTYPE (2026-12-16), judge and card, off by default.
+    pub tor_auxin: f32,
+    /// Auxin a cell holds, by volume, at which sugar wakes it half as far as it could
+    /// (`tor_auxin`).
+    pub tor_auxin_half: f32,
     /// Same as `diffusion`, for the relay.
     pub relay_diffusion: f32,
     /// Fraction of the relay lost per step.
@@ -561,6 +571,8 @@ impl Params {
             "repress_half" => &mut self.repress_half,
             "wall_hardens" => &mut self.wall_hardens,
             "wall_longest" => &mut self.wall_longest,
+            "tor_auxin" => &mut self.tor_auxin,
+            "tor_auxin_half" => &mut self.tor_auxin_half,
             "relay_half" => &mut self.relay_half,
             "restraint_made" => &mut self.restraint_made,
             "restraint_diffusion" => &mut self.restraint_diffusion,
@@ -721,6 +733,8 @@ impl Default for Params {
             repress_half: 1.0,
             wall_hardens: 0.0,
             wall_longest: 6.0,
+            tor_auxin: 0.0,
+            tor_auxin_half: 1.0,
             relay_half: 2.0,
             // BALANCE: sets the size of the shoot tip. Measured 2026-12-03 at 32768 cells, step
             // 20000, with the relay holding the auxin answer down (`relay_dulls`): 1800 to 2800

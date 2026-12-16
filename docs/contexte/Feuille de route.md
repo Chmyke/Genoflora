@@ -4497,3 +4497,49 @@ Lecture.
   dont le cœur (l'hypocotyle) s'allonge à peine plus vite que lui. Les pointes de l'embryon ne
   restent pas des pointes : leurs filles ne mûrissent pas assez tôt. C'est la question du
   méristème qui se tient sans déborder (relais, retenue, identité) posée sur l'embryon.
+
+### Une pointe de tige qui dort à l'obscurité (2026-12-16, lot 4)
+
+Consigne de Mickaël : choisir seul la suite la plus pérenne, l'objectif étant des résultats
+réalistes. Choisi : que les pointes de l'embryon restent des pointes, car c'est ce qui faisait du
+semis un bloc (planche du lot 3).
+
+Mesure (sonde `parts`, génome de l'essai 2 du lot 3, pas 2000) : dans la lignée de la pointe de
+tige, ce qui appelle la jeunesse vient presque tout du sucre (`fed` environ 0,7 ; auxine environ
+0,007 ; relais environ 0,01). L'identité de méristème se tient seule (`identity_self=0.6`) et
+passe à toutes les filles : toutes sont réveillées par le sucre et se divisent tant que la
+réserve dure, sous le sol, sans lumière. Même chose, moins forte, pour la pointe de racine.
+
+Cause réelle : le glucose seul allume TOR dans la pointe de racine, mais dans la pointe de tige
+seulement avec l'auxine, que la lumière y fait monter (Li et al. 2017, PNAS) ; à l'obscurité la
+pointe de tige reste arrêtée, avec son identité (Pfeiffer et al. 2016). Règle `tor_auxin` (juge et
+carte, éteinte) : le sucre réveille une cellule de méristème à mesure qu'elle entend l'auxine,
+moitié à `tor_auxin_half`. Test
+`sugar_wakes_a_cell_only_as_far_as_it_holds_auxin_when_it_needs_auxin` ; carte contre juge : une
+septième plantule, qu'une ligne faussée fait échouer. Logée dans les deux places libres de la
+rangée des parois : le bloc des réglages ne grandit pas.
+
+Critère fixé avant (embryon, graine 1, pas 8000) : pointe de tige immobile (moins du double de
+ses 27 cellules), racine au moins aussi longue qu'à l'essai 2 du lot 3 (65,5), hypocotyle plus
+long que lui (37,9).
+
+| Pas 8000 | Pointe de tige (cellules) | Hypocotyle | Racine | Réserve (TOR) | Auxine de l'hypocotyle |
+|---|---|---|---|---|---|
+| Lot 3, essai 2 | 2968 | 37,9 x 19,4 | 65,5 x 36,5 | 0,24 | 0,023 |
+| `tor_auxin=1 tor_auxin_half=0.3` | 27 | 28,4 x 16,2 | 55,9 x 25,5 | 0,55 | 0,006 |
+
+Planche `sorties/films/planche_pointe_endormie.png`, GIF `sorties/films/pointe_endormie.gif`.
+
+Lecture.
+- Atteint : la pointe de tige enterrée dort, garde son identité (0,92) et ne mange plus la
+  réserve ; seule la pointe de racine reste jeune ; le semis n'est plus un bloc mais une
+  plantule fine (hypocotyle et racine moins larges).
+- Pas atteint : l'hypocotyle et la racine s'allongent moins. Cause mesurée : l'allongement d'une
+  cellule suit l'auxine qu'elle tient (`elong`, `e_half`), et l'auxine de l'hypocotyle venait des
+  filles qui proliféraient (0,023, contre 0,006). Le diagnostic du lot 3 (auxine saturée :
+  30,3 contre 21,1 au pas 4000) le confirmait déjà.
+- Cause manquante désignée : ce qui nourrit l'allongement de l'hypocotyle à l'obscurité. Dans le
+  réel, l'auxine vient des cotylédons et descend (Bhalerao et al. 2002), et l'allongement à
+  l'obscurité tient aussi aux gibbérellines et brassinostéroïdes, que les PIF stabilisés à
+  l'obscurité commandent. Le modèle n'a ni ces hormones ni de cotylédons qui fabriquent : c'est un
+  choix de modèle, présenté à Mickaël. Rien d'adopté ; `tor_auxin` reste éteint.

@@ -438,7 +438,13 @@ fn the_bench_seedling_lives_like_on_the_judge() -> Result<(), EngineError> {
             wall_longest: 6.0,
             ..bench
         };
-        for p in [bench, committed, veined, rounds, gated, walled] {
+        // And with sugar waking a meristematic cell only as far as it hears auxin.
+        let auxin_woken = Params {
+            tor_auxin: 1.0,
+            tor_auxin_half: 0.5,
+            ..bench
+        };
+        for p in [bench, committed, veined, rounds, gated, walled, auxin_woken] {
             let mut start = lattice(500, 4096, &p);
             for i in 0..start.count {
                 start.sap[i][geno_sim::cells::SUGAR] = 0.01 * (i % 300) as f32;

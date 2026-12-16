@@ -481,7 +481,8 @@ pub fn finish(me: &Cell, g: &Gathered, p: &Params) -> Cell {
     let fill = cr / (p.reserve_half + cr);
     // Sugar wakes only a meristematic cell: its identity when it has one apart from youth.
     let on = p.identity_rate > 0.0;
-    let fed = sugar::wakes(p, fill, if on { me.meristem } else { me.youth });
+    // In a shoot tip, only with auxin (`sugar::with_auxin`).
+    let fed = sugar::wakes(p, fill, if on { me.meristem } else { me.youth }) * sugar::with_auxin(p, ca);
     // A cell that has switched on the genes of a new organ grows and stays young by them (below).
     let drive = ca / (p.half_sat + ca) + ck_push + fed + me.bud;
     // The soil holds the cell and pushes back on it, but only through the walls that press on soil
@@ -1897,6 +1898,34 @@ mod tests {
         assert!(with(1000.0).youth > 0.5 && with(1000.0).pr[3] > fed.pr[3]);
         // Growth neither makes nor uses up the reserve: only division shares it.
         assert_eq!(fed.sap[SUGAR], p.reserve_half * 0.8_f32.powi(3));
+    }
+
+    #[test]
+    fn sugar_wakes_a_cell_only_as_far_as_it_holds_auxin_when_it_needs_auxin() {
+        let p = Params {
+            youth_half: 1.0e6,
+            half_sat: 1.0e6,
+            ..bare()
+        };
+        let next = |p: &Params, auxin: f32| {
+            let mut c = cell([0.0, p.surface - 20.0, 0.0], 0.8, [0.0, 0.0]);
+            c.sap[SUGAR] = 1000.0 * 0.8_f32.powi(3);
+            c.h[0] = auxin * 0.8_f32.powi(3);
+            c.youth = 0.5;
+            finish(&c, &Gathered::default(), p)
+        };
+        // Off, a cell packed with reserve is called young whatever its auxin.
+        assert!(next(&p, 0.0).youth > 0.5);
+        let needs = Params {
+            tor_auxin: 1.0,
+            tor_auxin_half: 1.0,
+            ..p
+        };
+        // Needing auxin, the same cell holding none matures and does not grow; holding plenty, it
+        // is called young and grows again.
+        let (none, plenty) = (next(&needs, 0.0), next(&needs, 1000.0));
+        assert!(none.youth < 0.5 && none.pr[3] == 0.8);
+        assert!(plenty.youth > 0.5 && plenty.pr[3] > 0.8);
     }
 
     #[test]

@@ -34,7 +34,7 @@ struct Params {
     sky_uy: f32, sky_uz: f32, sky_bx: f32, sky_by: f32,
     sky_bz: f32, sky_near: f32, sky_near_depth: f32, ck_skin: f32,
     skin_represses: f32, repress_diffusion: f32, repress_decay: f32, repress_half: f32,
-    wall_hardens: f32, wall_longest: f32, pad_x2: f32, pad_x3: f32,
+    wall_hardens: f32, wall_longest: f32, tor_auxin: f32, tor_auxin_half: f32,
     sky_rays: array<vec4<f32>, 9>,
 }
 struct State { count: u32, epoch: u32, pad0: u32, pad1: u32 }

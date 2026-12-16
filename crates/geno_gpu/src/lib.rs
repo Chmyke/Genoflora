@@ -273,8 +273,8 @@ fn params_bytes(p: &Params, grid: &Grid, sky: &Lattice, capacity: usize) -> Vec<
         f(p.repress_half),
         f(p.wall_hardens),
         f(p.wall_longest),
-        f(0.0),
-        f(0.0),
+        f(p.tor_auxin),
+        f(p.tor_auxin_half),
     ])
     .chain(sky.rays.iter().flat_map(|r| [f(r[0]), f(r[1]), f(r[2]), f(0.0)]))
     .collect::<Vec<_>>()

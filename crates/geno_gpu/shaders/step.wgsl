@@ -314,7 +314,9 @@ fn step(@builtin(global_invocation_id) g: vec3<u32>) {
     let on = P.identity_rate > 0.0;
     var meristematic = mine.a.x;
     if (on) { meristematic = mine.c.x; }
-    let fed = fill * (1.0 - P.tor_young + P.tor_young * meristematic);
+    // In a shoot tip, only with auxin (mirrors sugar::with_auxin).
+    let with_auxin = 1.0 - P.tor_auxin + P.tor_auxin * max(ca, 0.0) / (P.tor_auxin_half + max(ca, 0.0));
+    let fed = fill * (1.0 - P.tor_young + P.tor_young * meristematic) * with_auxin;
     let drive = ca / (P.half_sat + ca) + ck_push + fed + mine.c.y;
     // Soil: solid friction on the move, and push-back on walls pressing on it (mirrors finish).
     let soil = soil_share(pi.xyz);

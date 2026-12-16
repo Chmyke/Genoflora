@@ -47,4 +47,5 @@
 | Une identité de méristème qui se tient seule (`identity_self` au-dessus du seuil) : la tige revient sous le ciel, essais | Feuille de route, « Une identité qui se tient seule » (fin du journal) |
 | Les cibles sous le ciel : tests de tige devenus cibles (module `target`, `check.ps1`), mesure du meilleur candidat | Feuille de route, « Les cibles sous le ciel » (fin du journal) |
 | Silhouette (`geno_sim::silhouette`), parois qui durcissent (`wall_hardens`, `Cell::wall`), allongement de l'hypocotyle, essais | Feuille de route, « L'embryon, lots 2 et 3 » (fin du journal) |
+| Pointe de tige qui dort à l'obscurité (`tor_auxin`, sucre et auxine, Li 2017), ce qui nourrit l'allongement | Feuille de route, « Une pointe de tige qui dort à l'obscurité » |
 | Embryon de la graine : design, plan, lot 1 (`geno_sim::embryo`, `Cells::start`, `Cell::origin`, `rules::SEND`) ; la réserve rajeunit l'embryon | `docs/Embryon de la graine.md`, `docs/Plan de l'embryon.md`, Feuille de route, « L'embryon posé » |
