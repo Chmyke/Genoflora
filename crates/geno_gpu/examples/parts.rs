@@ -78,4 +78,5 @@ fn print(p: &Params, c: &Cells, step: u32) {
             mean(&fill),
         );
     }
+    println!("silhouette: {}", geno_sim::silhouette::silhouette(c, p));
 }

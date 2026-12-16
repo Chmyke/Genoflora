@@ -76,6 +76,9 @@ pub struct Cell {
     /// Amount of the repressor the skin makes (`Params::skin_represses`), which keeps the relay
     /// out of the layers under the skin. Zero while that rule is off.
     pub repressor: f32,
+    /// Stiffness of the wall (`Params::wall_hardens`): 0 soft, 1 rigid. Zero while that rule is
+    /// off.
+    pub wall: f32,
     /// Which part of the embryo the cell comes from (`embryo::ROOT` and the others; 0: none, the
     /// round seed). A lineage tag handed to both daughters, read by no rule: only measures and
     /// views read it, to tell a hypocotyl from a cotyledon once the plant has grown.
@@ -99,6 +102,7 @@ pub struct Cells {
     pub meristem: Vec<f32>,
     pub axis: Vec<[f32; 3]>,
     pub repressor: Vec<f32>,
+    pub wall: Vec<f32>,
     pub origin: Vec<u32>,
 }
 
@@ -119,6 +123,7 @@ impl Cells {
             meristem: vec![1.0; capacity],
             axis: vec![[0.0; 3]; capacity],
             repressor: vec![0.0; capacity],
+            wall: vec![0.0; capacity],
             origin: vec![0; capacity],
         }
     }
@@ -161,6 +166,7 @@ impl Cells {
                 meristem: 1.0,
                 axis: g,
                 repressor: 0.0,
+                wall: 0.0,
                 origin: 0,
             },
         );
@@ -205,6 +211,7 @@ impl Cells {
             meristem: self.meristem[i],
             axis: self.axis[i],
             repressor: self.repressor[i],
+            wall: self.wall[i],
             origin: self.origin[i],
         }
     }
@@ -222,6 +229,7 @@ impl Cells {
         self.meristem[i] = cell.meristem;
         self.axis[i] = cell.axis;
         self.repressor[i] = cell.repressor;
+        self.wall[i] = cell.wall;
         self.origin[i] = cell.origin;
     }
 

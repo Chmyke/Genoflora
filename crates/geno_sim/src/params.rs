@@ -253,6 +253,20 @@ pub struct Params {
     pub repress_decay: f32,
     /// Repressor concentration at which a cell makes only half of the relay it would.
     pub repress_half: f32,
+    /// How fast the wall of a cell hardens as it matures, per step: its stiffness (`Cell::wall`,
+    /// 0 soft, 1 rigid) moves toward how far the cell has matured (`1 - youth`). A cell that has
+    /// left the meristem stops dividing but goes on stretching, by the water it takes up, past the
+    /// length at which a young cell divides, as long as its wall still yields; the wall stiffens
+    /// as the cell matures and the stretching stops (Cosgrove 2005; the hypocotyl of a seedling
+    /// grows by stretching cells that no longer divide, Gendreau et al. 1997). 0: off, and every
+    /// cell stops stretching at `max_half_length`, young or mature.
+    /// PROTOTYPE (2026-12-16), judge and card, off by default.
+    pub wall_hardens: f32,
+    /// Longest half-length a cell that has fully matured may reach while its wall yields, in
+    /// units of `r_div` (a young cell divides at `max_half_length` first): a bound of the
+    /// neighbour search, which must hold the longest cell, not a target. Read only while
+    /// `wall_hardens` is on.
+    pub wall_longest: f32,
     /// Same as `diffusion`, for the relay.
     pub relay_diffusion: f32,
     /// Fraction of the relay lost per step.
@@ -443,6 +457,18 @@ pub struct Params {
 }
 
 impl Params {
+    /// Longest half-length any cell may reach, in units of `r_div` (at least 1): where a young
+    /// cell divides, or, while walls harden (`wall_hardens`), where a mature one stops stretching.
+    /// The neighbour search and the sky are sized on it.
+    pub fn longest_half(&self) -> f32 {
+        let longest = if self.wall_hardens > 0.0 {
+            self.max_half_length.max(self.wall_longest)
+        } else {
+            self.max_half_length
+        };
+        longest.max(1.0)
+    }
+
     /// Sets one parameter by its name, from text: what a probe reads on its command line.
     pub fn set(&mut self, name: &str, value: &str) -> Result<(), String> {
         let bad = |e: &dyn std::fmt::Display| format!("{name}={value}: {e}");
@@ -526,6 +552,8 @@ impl Params {
             "repress_diffusion" => &mut self.repress_diffusion,
             "repress_decay" => &mut self.repress_decay,
             "repress_half" => &mut self.repress_half,
+            "wall_hardens" => &mut self.wall_hardens,
+            "wall_longest" => &mut self.wall_longest,
             "relay_half" => &mut self.relay_half,
             "restraint_made" => &mut self.restraint_made,
             "restraint_diffusion" => &mut self.restraint_diffusion,
@@ -684,6 +712,8 @@ impl Default for Params {
             repress_diffusion: 0.05,
             repress_decay: 0.1,
             repress_half: 1.0,
+            wall_hardens: 0.0,
+            wall_longest: 6.0,
             relay_half: 2.0,
             // BALANCE: sets the size of the shoot tip. Measured 2026-12-03 at 32768 cells, step
             // 20000, with the relay holding the auxin answer down (`relay_dulls`): 1800 to 2800

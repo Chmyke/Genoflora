@@ -363,9 +363,17 @@ fn step(@builtin(global_invocation_id) g: vec3<u32>) {
     let len_a = sqrt(dot(a1, a1));
     var a = old;
     if (len_a > 1e-6) { a = a1 / len_a; }
-    let room = max(1.0 - longest(si) / (P.r_div * P.max_half_length), 0.0);
+    // Walls that harden: a mature cell stretches past the dividing length (mirrors finish).
+    let walls = P.wall_hardens > 0.0;
+    var limit = P.max_half_length;
+    var yields = 1.0;
+    if (walls) {
+        limit = P.max_half_length + max(P.wall_longest - P.max_half_length, 0.0) * (1.0 - mine.a.x);
+        yields = 1.0 - mine.c.w;
+    }
+    let room = max(1.0 - longest(si) / (P.r_div * limit), 0.0);
     // Light holds the lengthening back (mirrors finish).
-    var eps = P.elong * (ca / (P.e_half + ca)) * (P.e_block / (P.e_block + ca)) * room * slowed * (1.0 + P.dark_stretch * (1.0 - lit)) * soft;
+    var eps = P.elong * (ca / (P.e_half + ca)) * (P.e_block / (P.e_block + ca)) * room * slowed * (1.0 + P.dark_stretch * (1.0 - lit)) * soft * yields;
     // Growth is paid in sugar: only as far as the cell can pay (mirrors sugar::afford).
     if (P.growth_cost > 0.0) {
         let wanted = even * even * even * (1.0 + eps) - vi;
@@ -487,7 +495,7 @@ fn step(@builtin(global_invocation_id) g: vec3<u32>) {
             ski + P.skin_rate * (becoming - ski),
             now_d.x, now_d.y),
         vec4<f32>(now_d.z, now_o),
-        vec4<f32>(meristem, bud, repressor, 0.0),
+        vec4<f32>(meristem, bud, repressor, mine.c.w + P.wall_hardens * ((1.0 - mine.a.x) - mine.c.w)),
         vec4<f32>(sugar, vein, mine.d.zw),
         // The axis follows where the pumps sat, slowly (mirrors rules::follow_axis).
         // e.w is the lineage tag (Cell::origin): kept as it is.

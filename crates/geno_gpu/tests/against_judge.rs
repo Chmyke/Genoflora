@@ -432,7 +432,13 @@ fn the_bench_seedling_lives_like_on_the_judge() -> Result<(), EngineError> {
             tor_gates: 1.0,
             ..bench
         };
-        for p in [bench, committed, veined, rounds, gated] {
+        // And with walls that harden: mature cells stretch past the dividing length.
+        let walled = Params {
+            wall_hardens: 0.01,
+            wall_longest: 6.0,
+            ..bench
+        };
+        for p in [bench, committed, veined, rounds, gated, walled] {
             let mut start = lattice(500, 4096, &p);
             for i in 0..start.count {
                 start.sap[i][geno_sim::cells::SUGAR] = 0.01 * (i % 300) as f32;
@@ -446,6 +452,8 @@ fn the_bench_seedling_lives_like_on_the_judge() -> Result<(), EngineError> {
                 start.axis[i] = [t.cos(), 0.3 * t.sin(), t.sin()].map(|v| v * (i % 4) as f32 / 3.0);
                 // Lineage tags of every part, handed down through the divisions.
                 start.origin[i] = (i % 6) as u32;
+                // Walls from soft to rigid.
+                start.wall[i] = (i % 4) as f32 / 3.0;
             }
             let mut gpu = GpuSim::new(&p, &start, adapter)?;
             let gap = gap_to_judge(&mut gpu, &p, &start, exact_steps(adapter))?;
@@ -458,6 +466,7 @@ fn the_bench_seedling_lives_like_on_the_judge() -> Result<(), EngineError> {
                     && gap.sap <= 1e-4
                     && gap.youth <= 1e-4
                     && gap.meristem <= 1e-4
+                    && gap.wall <= 1e-4
                     && gap.pin <= 1e-3,
                 "{adapter:?} {gap:?}"
             );

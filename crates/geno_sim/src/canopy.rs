@@ -94,7 +94,7 @@ fn unit(v: [f32; 3]) -> [f32; 3] {
 impl Lattice {
     /// Covers the ball that `capacity` cells can form, like the neighbour grid of the GPU.
     pub fn new(capacity: usize, p: &Params) -> Self {
-        let longest = p.r_div * p.max_half_length.max(1.0);
+        let longest = p.r_div * p.longest_half();
         let width = 2.0 * p.r_div;
         let radius = 1.6 * (capacity as f32).cbrt() * longest;
         let g1 = 2 * (radius / width).ceil() as u32 + 2;

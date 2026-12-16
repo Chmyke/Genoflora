@@ -1066,6 +1066,8 @@ pub struct Gap {
     /// Largest cell-to-cell gap in the repressor of the skin, relative to the largest amount the
     /// judge holds (short horizon only).
     pub repressor: f64,
+    /// Largest cell-to-cell gap in the stiffness of the wall (short horizon only).
+    pub wall: f64,
     /// Largest cell-to-cell gap in any hormone, relative to the largest amount the judge holds of
     /// that hormone (short horizon only).
     pub hormone: f64,
@@ -1120,6 +1122,9 @@ pub fn gap_to_judge(
     let youth = (0..both)
         .map(|i| f64::from((want.youth[i] - got.youth[i]).abs()))
         .fold(0.0, f64::max);
+    let wall = (0..both)
+        .map(|i| f64::from((want.wall[i] - got.wall[i]).abs()))
+        .fold(0.0, f64::max);
     let meristem = (0..both)
         .map(|i| f64::from((want.meristem[i] - got.meristem[i]).abs()))
         .fold(0.0, f64::max);
@@ -1162,6 +1167,7 @@ pub fn gap_to_judge(
         meristem,
         sap,
         repressor,
+        wall,
         hormone,
         skin,
         direction,

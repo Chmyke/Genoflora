@@ -109,6 +109,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             mean_youth(true),
             mean_youth(false),
         );
+        println!("  silhouette: {}", geno_sim::silhouette::silhouette(&cells, &p));
         // The cells that have switched on a new organ: how many near the summit, lower on the
         // stem and in the soil, and how far the first lie from the axis of the stem on average.
         let budding: Vec<&[f32; 4]> = (0..cells.count)

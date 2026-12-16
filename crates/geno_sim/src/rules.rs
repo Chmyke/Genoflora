@@ -509,6 +509,8 @@ pub fn finish(me: &Cell, g: &Gathered, p: &Params) -> Cell {
     };
     let relay = hi[3] + p.relay_diffusion * g.spread[3] + p.relay_made * induced * competent * volume * kept
         - p.relay_decay * hi[3];
+    // The wall stiffens as the cell matures (`wall_hardens`).
+    let wall = me.wall + p.wall_hardens * ((1.0 - me.youth) - me.wall);
     // The skin makes that repressor as far as it is skin; it wanders a short way.
     let repressor = me.repressor + p.repress_diffusion * g.repressed + p.skin_represses * me.skin * volume
         - p.repress_decay * me.repressor;
@@ -554,11 +556,27 @@ pub fn finish(me: &Cell, g: &Gathered, p: &Params) -> Cell {
     let a = if len > 1e-6 { a.map(|v| v / len) } else { old };
     // Growth along that direction adds volume, like water taken up: some auxin helps, too much
     // holds it back, and it fades as the cell nears its longest.
-    let room = (1.0 - crate::cut::longest(s) / (p.r_div * p.max_half_length)).max(0.0);
+    // With walls that harden (`wall_hardens`), only a young cell stops at the length where it
+    // divides; one that has matured goes on as far as `wall_longest`, as its wall still yields.
+    let walls = p.wall_hardens > 0.0;
+    let limit = if walls {
+        p.max_half_length + (p.wall_longest - p.max_half_length).max(0.0) * (1.0 - me.youth)
+    } else {
+        p.max_half_length
+    };
+    let room = (1.0 - crate::cut::longest(s) / (p.r_div * limit)).max(0.0);
+    // A stiffer wall yields less to the same pressure.
+    let yields = if walls { 1.0 - me.wall } else { 1.0 };
     // Light holds that growth back: in the dark a cell stretches faster.
     let dark = 1.0 + p.dark_stretch * (1.0 - lit);
-    let mut eps =
-        p.elong * (ca / (p.e_half + ca)) * (p.e_block / (p.e_block + ca)) * room * slowed * dark * soft;
+    let mut eps = p.elong
+        * (ca / (p.e_half + ca))
+        * (p.e_block / (p.e_block + ca))
+        * room
+        * slowed
+        * dark
+        * soft
+        * yields;
     // Growth is paid in sugar: a cell grows only as far as it can pay (`sugar::afford`).
     if p.growth_cost > 0.0 {
         let wanted = even.powi(3) * (1.0 + eps) - volume;
@@ -651,6 +669,7 @@ pub fn finish(me: &Cell, g: &Gathered, p: &Params) -> Cell {
         meristem,
         axis: follow_axis(me, p),
         repressor,
+        wall,
         origin: me.origin,
     }
 }
@@ -821,6 +840,7 @@ pub fn divide(cells: &mut Cells, p: &Params, epoch: u32) -> usize {
         let meristem = cells.meristem[i];
         let axis = cells.axis[i];
         let repressor = cells.repressor[i] * 0.5;
+        let wall = cells.wall[i];
         let origin = cells.origin[i];
         for (k, side) in [(i, -1.0), (j, 1.0)] {
             let (pr, shape, lost) = half(&m, &s, &d, side);
@@ -840,6 +860,7 @@ pub fn divide(cells: &mut Cells, p: &Params, epoch: u32) -> usize {
                     meristem,
                     axis,
                     repressor,
+                    wall,
                     origin,
                 },
             );
@@ -1078,6 +1099,7 @@ mod tests {
             sap: [0.0; 4],
             axis: [0.0; 3],
             repressor: 0.0,
+            wall: 0.0,
             origin: 0,
         }
     }
@@ -2182,6 +2204,54 @@ mod tests {
         };
         assert_eq!(gained(&p, open), gained(&plain, open));
         assert!((gained(&plain, deep) / gained(&plain, open) - 1.0).abs() < 1e-3);
+    }
+
+    /// Cosgrove 2005: a cell that has matured stops dividing but stretches on, past the length
+    /// where a young cell divides, as long as its wall yields; the wall stiffens as it matures.
+    #[test]
+    fn a_mature_cell_stretches_past_the_dividing_length_until_its_wall_hardens() {
+        let p = Params {
+            elong: 0.01,
+            e_half: 0.2,
+            max_half_length: 2.25,
+            // Only the growth along the direction is watched, on a cell that stays as mature.
+            growth: 0.0,
+            soil_hardness: 0.0,
+            youth_rate: 0.0,
+            ..bare()
+        };
+        // Longest half-length, in r_div, a mature cell reaches in `steps`, from a wall as stiff as
+        // `wall`.
+        let reach = |p: &Params, wall: f32, steps: usize| {
+            let mut c = cell([0.0, p.surface + 20.0, 0.0], 0.8, [0.5, 0.0]);
+            (c.youth, c.wall) = (0.0, wall);
+            for _ in 0..steps {
+                c = finish(&c, &Gathered::default(), p);
+            }
+            (crate::cut::longest(&c.shape) / p.r_div, c.wall)
+        };
+        // Off: it stops where a young cell divides.
+        let (off, wall) = reach(&p, 0.0, 4000);
+        assert!(off <= 2.25 + 1e-3 && off > 2.0, "{off}");
+        assert_eq!(wall, 0.0);
+        // On, with a wall that hardens slowly: it goes past, up to `wall_longest` at most.
+        let on = Params {
+            wall_hardens: 0.0005,
+            wall_longest: 6.0,
+            ..p
+        };
+        let (long, wall) = reach(&on, 0.0, 4000);
+        assert!(long > 3.0 && long <= 6.0 + 1e-3, "{long}");
+        // Its wall has moved toward rigid: 1 - (1 - 0.0005)^4000.
+        assert!((wall - (1.0 - 0.9995_f32.powi(4000))).abs() < 1e-3, "{wall}");
+        // A wall that hardens fast stops it sooner; a rigid one at once.
+        let fast = Params {
+            wall_hardens: 0.01,
+            ..on
+        };
+        assert!(reach(&fast, 0.0, 4000).0 < long);
+        let (start, _) = reach(&on, 0.0, 0);
+        assert!((reach(&on, 1.0, 1).0 - start).abs() < 1e-6);
     }
 
     #[test]

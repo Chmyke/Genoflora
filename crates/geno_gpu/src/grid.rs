@@ -16,10 +16,9 @@ pub struct Grid {
 impl Grid {
     pub fn for_capacity(capacity: usize, p: &Params) -> Self {
         // A grid cell must be wider than the longest interaction: reach times two half-lengths,
-        // and a cell divides once its half-length
-        // reaches r_div * max_half_length (it may overshoot by one step of growth, hence the
-        // margin).
-        let longest = p.r_div * p.max_half_length.max(1.0);
+        // and no cell grows past r_div * `Params::longest_half` (a young one divides there, a
+        // mature one stops stretching; it may overshoot by one step of growth, hence the margin).
+        let longest = p.r_div * p.longest_half();
         // It must also hold every cell near enough to shade another (`canopy::Near`).
         let cell = (2.5 * p.r_div)
             .max(p.reach * 2.0 * longest * 1.05)

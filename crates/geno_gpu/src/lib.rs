@@ -109,11 +109,11 @@ pub struct GpuSim {
     scan_div: Scan,
 }
 
-/// Size of the uniform block: 172 four-byte fields.
-const PARAMS_BYTES: usize = 688;
+/// Size of the uniform block: 176 four-byte fields.
+const PARAMS_BYTES: usize = 704;
 /// Numbers kept side by side for one cell: its youth, how far it is skin, the stress it feels,
-/// its meristem identity, how far it has switched on a new organ, the repressor of the skin, one
-/// unused, its sap, then its own axis and the part of the embryo it comes from (`Life` in
+/// its meristem identity, how far it has switched on a new organ, the repressor of the skin, the
+/// stiffness of its wall, its sap, then its own axis and the part of the embryo it comes from (`Life` in
 /// `shaders/common.wgsl`).
 const LIFE_FLOATS: usize = 20;
 const YOUTH_BYTES: usize = 4 * LIFE_FLOATS;
@@ -271,6 +271,10 @@ fn params_bytes(p: &Params, grid: &Grid, sky: &Lattice, capacity: usize) -> Vec<
         f(p.repress_diffusion),
         f(p.repress_decay),
         f(p.repress_half),
+        f(p.wall_hardens),
+        f(p.wall_longest),
+        f(0.0),
+        f(0.0),
     ])
     .chain(sky.rays.iter().flat_map(|r| [f(r[0]), f(r[1]), f(r[2]), f(0.0)]))
     .collect::<Vec<_>>()
@@ -834,6 +838,7 @@ impl GpuSim {
             cells.meristem[i] = life[8];
             cells.bud[i] = life[9];
             cells.repressor[i] = life[10];
+            cells.wall[i] = life[11];
             cells.sap[i].copy_from_slice(&life[12..16]);
             cells.axis[i].copy_from_slice(&life[16..19]);
             // The lineage tag rides as an exact float (small whole numbers): no rule computes
@@ -873,7 +878,7 @@ impl GpuSim {
                     cells.meristem[i],
                     cells.bud[i],
                     cells.repressor[i],
-                    0.0,
+                    cells.wall[i],
                     sap[0],
                     sap[1],
                     sap[2],

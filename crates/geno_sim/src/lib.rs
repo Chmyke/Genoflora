@@ -22,6 +22,7 @@ pub mod params;
 pub mod reference;
 pub mod rules;
 pub mod shape;
+pub mod silhouette;
 pub mod soil;
 pub mod still;
 pub mod sugar;

@@ -359,6 +359,7 @@ pub fn lay(p: &Params, capacity: usize, hormone: f32) -> Result<Cells, String> {
                 felt: [0.0; 6],
                 bud: 0.0,
                 repressor: 0.0,
+                wall: 0.0,
                 sap,
                 meristem: if tip { 1.0 } else { 0.0 },
                 axis: base,
