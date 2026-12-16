@@ -45,4 +45,5 @@
 | Le sucre en porte du relais (`tor_gates`) : la pointe meurt quand la réserve s'épuise, essais | Feuille de route, « Le sucre en porte du relais » (fin du journal) |
 | Le sucre réveille l'embryon entier par le relais (`tor_relay`), sonde `parts` par partie de l'embryon, porte du sucre et mémoire de l'identité, essais | Feuille de route, « Le sucre réveille l'embryon entier » (fin du journal) |
 | Une identité de méristème qui se tient seule (`identity_self` au-dessus du seuil) : la tige revient sous le ciel, essais | Feuille de route, « Une identité qui se tient seule » (fin du journal) |
+| Les cibles sous le ciel : tests de tige devenus cibles (module `target`, `check.ps1`), mesure du meilleur candidat | Feuille de route, « Les cibles sous le ciel » (fin du journal) |
 | Embryon de la graine : design, plan, lot 1 (`geno_sim::embryo`, `Cells::start`, `Cell::origin`, `rules::SEND`) ; la réserve rajeunit l'embryon | `docs/Embryon de la graine.md`, `docs/Plan de l'embryon.md`, Feuille de route, « L'embryon posé » |

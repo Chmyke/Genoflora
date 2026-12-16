@@ -101,3 +101,14 @@ adopter la porte seule) : essayer une mémoire au-dessus du seuil (STM s'entreti
 noir, la pointe est au repos mais reste un méristème), sur l'embryon puis sur la plantule au
 ciel. Risque suivi : un flanc devenu méristème qui le reste, que l'ébauche doit alors en sortir.
 Comment annuler : `identity_self` revient à 0,2.
+
+## Le ciel entre dans `main`, les tests de tige deviennent des cibles (2026-12-16)
+
+Constat : sous la vraie lumière, aucun génome ne fait encore de tige (meilleur candidat, hauteur
+sur largeur 1,5 au lieu de 2,5) ; les sept tests de tige d'`emergence.rs` ne tenaient que par la
+fausse ombre. Choix de Mickaël (A1, entre fusionner avec des cibles, garder la branche à part
+jusqu'au retour de la tige, ou rebaser les seuils sur le candidat) : fusionner maintenant ; les
+tests restent tels quels mais deviennent des cibles (module `target`), rapportées atteintes ou
+non par `check.ps1` sans le rendre rouge. Tout le travail suivant se fait sous le ciel.
+Comment annuler : sortir les tests du module `target` (le check redevient rouge) ou revenir avant
+la fusion.

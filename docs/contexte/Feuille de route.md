@@ -199,7 +199,8 @@ Le reste de ce fichier est le journal des mesures : n'y chercher qu'une section 
   `ck_production`, la tenue de la peau (`skin_hold`, `skin_reach`, `skin_firm`, `skin_yield` et
   l'état `Cell::slack`), `pin_plate`, `pin_heeds`. Avec les réglages par défaut, le juge reste au
   bit près (chacun valait zéro).
-- Ombre propre (2026-12-11, branche `ombre-propre`, non fusionnée) : la lumière d'un ciel
+- Ombre propre (2026-12-11, fusionnée dans `main` le 2026-12-16, choix A1 de Mickaël ; les sept
+  tests de tige deviennent des cibles, « Les cibles sous le ciel », fin du journal) : la lumière d'un ciel
   couvert en neuf directions traverse le tissu (`canopy`, juge et carte, `against_judge` 28/28),
   voisines au contact exactes, grille au-delà. Les flancs reçoivent environ 0,9 de lumière au lieu
   de presque rien. Pas 8000 : génome par défaut 1522 cellules (hauteur 26, largeur 14) devenu un
@@ -4403,3 +4404,29 @@ Lecture.
   les cellules de la tige qui s'allongent. C'est le chantier des organes, que Mickaël a placé
   après l'embryon (`relay_inner` sur l'embryon, puis la compétence de l'ébauche en interrupteur).
   Rien d'adopté ; `identity_self` reste à 0,2 dans la plantule de banc.
+
+### Les cibles sous le ciel : le ciel entre dans `main` (2026-12-16)
+
+Mesure : le meilleur candidat honnête (plantule de banc plus `ck_skin=1 tor_relay=0 tor_gates=1
+identity_self=0.6`, relais de départ 10), trois graines jusqu'à remplir la carte (16 384) : hauteur
+à l'air 57 à 64 pour 38 à 40 de large (rapport 1,5, contre 2,5 exigé et environ 6,5 pour l'ancien
+défaut sous la fausse ombre), racine 68 à 73. Mieux que le dôme, pas encore une tige : un tronc
+qui s'élargit. Aucun génome ne tient les sept tests de tige d'`emergence.rs` sous le ciel.
+
+Décision de Mickaël (A1, `docs/Choix du projet.md`) : la vraie lumière entre dans `main` tout de
+suite, pour que la suite (embryon, organes, tige) se fasse sous elle et non sous une ombre fausse
+qu'il faudrait remesurer. Les sept tests passent, inchangés (mêmes génomes, mêmes seuils), dans le
+module `target` d'`emergence.rs`, marqués `#[ignore = "target: ..."]`. `check.ps1` (complet) les
+saute dans son étape bloquante, puis lance chacun à part et l'affiche `MET` ou `NOT` sans rendre le
+check rouge. Une cible atteinte revient parmi les tests ordinaires.
+
+Les cibles, au 2026-12-16 (toutes `NOT`) :
+- `shaded_cells_mature_and_a_stem_rises_from_the_lit_top` ;
+- `the_tip_of_the_stem_holds_its_size`, `without_the_restraint_signal_the_tip_keeps_swelling` ;
+- `a_relay_that_sustains_its_own_making_sets_a_young_tip_apart_from_the_stem` ;
+- `a_tip_held_by_the_relay_alone_keeps_its_size_on_a_rising_stem` ;
+- `a_seed_lying_on_its_side_still_sends_its_root_down`,
+  `a_seed_lying_on_its_side_grows_a_stem_whose_cells_stand_along_it`.
+
+Elles portent encore sur l'ancien génome par défaut ; quand la tige reviendra par des causes
+réelles, ce sera sur la plantule de référence, et chaque cible sera remesurée sur elle.
