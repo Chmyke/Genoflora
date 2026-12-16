@@ -457,9 +457,16 @@ pub struct Params {
 }
 
 impl Params {
+    /// Radius of the ball that `capacity` cells can fill around the seed, cells of dividing size
+    /// with room to spare: what the neighbour grid and the sky must cover. Long mature cells
+    /// (`wall_longest`) widen the cells of the grid, not this reach.
+    pub fn tissue_radius(&self, capacity: usize) -> f32 {
+        1.6 * (capacity as f32).cbrt() * self.r_div * self.max_half_length.max(1.0)
+    }
+
     /// Longest half-length any cell may reach, in units of `r_div` (at least 1): where a young
     /// cell divides, or, while walls harden (`wall_hardens`), where a mature one stops stretching.
-    /// The neighbour search and the sky are sized on it.
+    /// The cells of the neighbour grid are sized on it.
     pub fn longest_half(&self) -> f32 {
         let longest = if self.wall_hardens > 0.0 {
             self.max_half_length.max(self.wall_longest)

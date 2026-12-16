@@ -8,7 +8,7 @@
 //! soil.
 
 use crate::cells::Cells;
-use crate::checks::length_over_width;
+use crate::checks::{length_over_width, long_axis};
 use crate::embryo::{COTYLEDON, HYPOCOTYL, ROOT, ROOT_TIP};
 use crate::params::{Params, YOUNG};
 use crate::soil;
@@ -21,6 +21,12 @@ pub struct Part {
     pub length: f32,
     /// Twice the distance from that axis within which nine cells in ten lie, cells included.
     pub width: f32,
+    /// How well the long cells of the part lie along that axis: mean of |cos| between the long
+    /// axis of each cell and it, over the cells longer than wide (0.5 at random, 1 all along;
+    /// 0.5 when no cell is long).
+    pub aligned: f32,
+    /// Median length over width of its cells (1 for round cells).
+    pub stretch: f32,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -43,8 +49,15 @@ impl std::fmt::Display for Silhouette {
         let s = self;
         write!(
             f,
-            "shoot {:.1} long x {:.1} wide ({} cells), root {:.1} x {:.1}, in the air {:.2}, ",
-            s.shoot.length, s.shoot.width, s.shoot.cells, s.root.length, s.root.width, s.above
+            "shoot {:.1} long x {:.1} wide ({} cells, aligned {:.2}, stretched {:.2}), root {:.1} x {:.1}, in the air {:.2}, ",
+            s.shoot.length,
+            s.shoot.width,
+            s.shoot.cells,
+            s.shoot.aligned,
+            s.shoot.stretch,
+            s.root.length,
+            s.root.width,
+            s.above
         )?;
         match s.cotyledons {
             Some(h) => write!(f, "cotyledons {h:.1} above the soil, ")?,
@@ -103,12 +116,29 @@ pub fn part(c: &Cells, p: &Params, among: &[usize]) -> Part {
     }
     let lowest = along.iter().copied().fold(f32::MAX, f32::min);
     let highest = along.iter().copied().fold(f32::MIN, f32::max);
+    let cosines: Vec<f32> = among
+        .iter()
+        .filter_map(|&i| long_axis(&c.shape[i]))
+        .map(|l| (0..3).map(|k| l[k] as f32 * axis[k]).sum::<f32>().abs())
+        .collect();
+    let aligned = if cosines.is_empty() {
+        0.5
+    } else {
+        cosines.iter().sum::<f32>() / cosines.len() as f32
+    };
+    let mut stretch: Vec<f32> = among
+        .iter()
+        .map(|&i| length_over_width(&c.shape[i]) as f32)
+        .collect();
+    stretch.sort_by(f32::total_cmp);
     off.sort_by(f32::total_cmp);
     let ninth = off[(n * 9 / 10).min(n - 1)];
     Part {
         cells: n,
         length: highest - lowest + 2.0 * radius,
         width: 2.0 * (ninth + radius),
+        aligned,
+        stretch: stretch[n / 2],
     }
 }
 

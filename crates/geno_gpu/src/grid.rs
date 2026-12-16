@@ -23,7 +23,7 @@ impl Grid {
         let cell = (2.5 * p.r_div)
             .max(p.reach * 2.0 * longest * 1.05)
             .max((geno_sim::canopy::near(p) + longest) * 1.05);
-        let radius = 1.6 * (capacity as f32).cbrt() * longest;
+        let radius = p.tissue_radius(capacity);
         let g1 = (2.0 * radius / cell).ceil() as u32 + 2;
         Self {
             g1,

@@ -49,7 +49,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     } else {
         Box::new(GpuSim::new(&p, &seed, Adapter::Hardware)?)
     };
-    println!("step part cells young youth meristem relay fill");
+    println!("step part cells young youth meristem relay fill auxin");
     print(&p, &sim.snapshot()?, 0);
     for shot in 1..=shots {
         run(sim.as_mut(), steps / shots, Some(p.divide_every));
@@ -70,12 +70,13 @@ fn print(p: &Params, c: &Cells, step: u32) {
             cr / (p.reserve_half + cr)
         };
         println!(
-            "{step} {name} {} {young:.2} {:.2} {:.2} {:.3} {:.2}",
+            "{step} {name} {} {young:.2} {:.2} {:.2} {:.3} {:.2} {:.3}",
             cells.len(),
             mean(&|i| c.youth[i]),
             mean(&|i| c.meristem[i]),
             mean(&|i| c.h[i][RELAY] / volume(i)),
             mean(&fill),
+            mean(&|i| c.h[i][0] / volume(i)),
         );
     }
     println!("silhouette: {}", geno_sim::silhouette::silhouette(c, p));

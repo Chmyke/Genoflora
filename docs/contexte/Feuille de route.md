@@ -4430,3 +4430,70 @@ Les cibles, au 2026-12-16 (toutes `NOT`) :
 
 Elles portent encore sur l'ancien génome par défaut ; quand la tige reviendra par des causes
 réelles, ce sera sur la plantule de référence, et chaque cible sera remesurée sur elle.
+
+### L'embryon, lots 2 et 3 : la silhouette, des parois qui durcissent (2026-12-16)
+
+Consigne de Mickaël : enchaîner dans le bon ordre. Les organes naissent à la pointe, et la pointe
+de l'embryon est enterrée : l'allongement (lot 3 du plan, `docs/Embryon de la graine.md`) vient
+avant eux, et la silhouette (lot 2) avant l'allongement.
+
+Lot 2, la silhouette. Module `geno_sim::silhouette` (et non `checks::silhouette` du design :
+`checks.rs` dépasse 1300 lignes) : pour la tige (l'hypocotyle sur l'embryon, tout ce qui est à
+l'air sur la graine boule) et la racine, longueur le long de leur axe propre, largeur (neuf
+cellules sur dix), alignement et étirement de leurs cellules ; part de la plante à l'air ;
+hauteur du bord le plus bas des cotylédons au-dessus du sol ; étirement des cellules mûres
+(médiane, 9e décile). Sortie des sondes `report` et `parts`. Tests : une colonne posée et
+l'embryon posé mesurent ce qu'ils sont (fautes glissées : échec).
+
+Mesure (embryon, plantule de banc plus `tor_relay=0 tor_gates=1 identity_self=0.6`, carte
+131 072, sonde `parts`, pas 24000) :
+
+| | Hypocotyle (long x large) | Étirement des cellules mûres (médiane, 9e décile) | Cotylédons |
+|---|---|---|---|
+| base | 28,7 x 17,9 | 2,10, 2,78 | 9,7 sous le sol |
+| `dark_stretch=4` (l'ombre étire, règle existante) | 31,6 x 18,6 | 2,64, 3,32 | 12,8 sous le sol |
+
+Cause désignée par le design et confirmée : la longueur où une cellule jeune se divise
+(`max_half_length`) plafonne aussi toute cellule mûre ; à l'obscurité l'étirement bute dessus.
+Ce qui sort du sol est la pointe de tige qui prolifère (38 000 cellules), pas l'hypocotyle.
+
+Règle neuve `wall_hardens` (juge et carte, éteinte) : une cellule mûre ne se divise plus mais
+s'allonge au-delà de cette longueur, jusqu'à `wall_longest`, tant que sa paroi cède ; sa paroi
+(`Cell::wall`, voie c.w de `Life`) durcit à mesure qu'elle mûrit (Cosgrove 2005 ; l'hypocotyle
+s'allonge sans division, Gendreau et al. 1997). La grille des voisines et le ciel sont
+dimensionnés sur `Params::longest_half` (largeur des cases) et `Params::tissue_radius` (étendue,
+inchangée) : éteinte, la règle laisse tout au bit près. Test
+`a_mature_cell_stretches_past_the_dividing_length_until_its_wall_hardens` ; carte contre juge :
+une sixième plantule dans `the_bench_seedling_lives_like_on_the_judge`, que chacune des trois
+lignes portées, faussée, fait échouer.
+
+Critère de Mickaël, fixé avant : sur quatre graines, hypocotyle au moins 10 fois plus long que
+large et cotylédons sortis du sol. Génome : la mesure plus `dark_stretch=4`, graine 1.
+
+| Essai | Hypocotyle | Rapport | Cellules de l'hypocotyle (alignées, étirées) | Cotylédons |
+|---|---|---|---|---|
+| 1 : `wall_hardens=0.001 wall_longest=6`, pas 24000 | 28,8 x 18,3 | 1,6 | 0,99 ; 1,70 au pas 4000 | 6,4 sous le sol |
+| 2 : `wall_hardens=0.0001 wall_longest=6`, pas 8000 | 37,9 x 19,4 (24,0, 28,3, 32,5 aux pas 2000 à 6000) | 1,95 | 0,99 ; 3,62 | 13,6 sous le sol |
+
+Diagnostics de l'essai 1 au pas 4000 (un frein coupé à la fois, pour désigner, pas pour
+adopter) : sans le sol 26,7 x 18,1 ; sans la pression des voisines 28,4 x 22,3 mais les cellules
+perdent leur alignement (0,29) ; auxine saturée (`e_half=0.01`) 30,3 x 19,7 ; essai 1 seul 21,1 x
+14,7. Planche `sorties/films/planche_allongement.png`, GIF `sorties/films/allongement.gif`.
+
+Lecture.
+- La règle fait ce qu'elle dit : les cellules mûres de l'hypocotyle, alignées sur son axe,
+  s'étirent bien au-delà de l'ancien plafond (3,6 au pas 8000 et en hausse), et l'hypocotyle
+  double de longueur. À l'essai 1 la paroi durcissait trop vite (86 % au pas 2000).
+- Le critère est loin, pour deux causes nouvelles, mesurées : l'organe s'élargit aussi (11,8 à
+  19,4 : ses cellules mûres grossissent encore en tous sens), et il pousse vers le bas plutôt que
+  vers le haut (les cotylédons s'enfoncent), car le sol au-dessus résiste plus que la racine en
+  dessous. Dans le réel, une cellule qui s'allonge ne grossit presque pas (ses microfibrilles de
+  cellulose sont posées en travers, Baskin 2005), et la racine ancre la plantule (poils
+  absorbants) pendant que le crochet de l'hypocotyle ouvre le sol. Troisième essai non utilisé :
+  aucun réglage de la règle ne lève ces deux causes. Rien d'adopté ; `wall_hardens` reste éteint.
+  Choix présenté à Mickaël.
+- Vu sur la planche, et plus lourd encore : les descendantes des deux pointes (38 000 et 15 000
+  cellules au pas 24000) prolifèrent et enveloppent tout l'embryon mûr ; la plante est un bloc
+  dont le cœur (l'hypocotyle) s'allonge à peine plus vite que lui. Les pointes de l'embryon ne
+  restent pas des pointes : leurs filles ne mûrissent pas assez tôt. C'est la question du
+  méristème qui se tient sans déborder (relais, retenue, identité) posée sur l'embryon.
