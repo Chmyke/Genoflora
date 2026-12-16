@@ -61,3 +61,31 @@ juge et carte, éteint). Trois essais, aucun adopté : un premier foyer de relai
 Décision de Mickaël (2026-12-13) : le sucre converge avec la cytokinine sur TOR (`tor_gates`,
 juge et carte, éteint). Deux essais, aucun adopté : la pointe vit de la réserve de la graine, puis
 meurt de faim ; aucun organe source ne la nourrit à la germination.
+
+## La graine porte un embryon déjà organisé (2026-12-13)
+
+Constat : après deux semaines de lots sur l'auxine et les organes, la plante reste un cylindre
+trapu (hauteur sur largeur environ 3), enfoui aux trois quarts. Une vraie plantule est un fil.
+
+Choix de Mickaël (A2, entre trois pistes : allongement d'abord, embryon organisé, feuille ou
+branche) : la plante part d'un embryon déjà organisé, comme une vraie graine. La mère a fait
+l'embryon : hypocotyle, cotylédons, radicule, pointe de tige et pointe de racine sont posés,
+et la germination est d'abord un allongement de ce qui existe déjà (Gendreau 1997).
+
+- Ce qui reste émergent : tout ce qui pousse après la graine (tige, feuilles, racines,
+  tropismes). La forme de l'embryon est un état de départ, pas une règle de croissance.
+- But lointain inchangé : l'embryon devra un jour émerger lui-même de cellules germinales
+  (« Après les graines », Feuille de route).
+- Reste à concevoir avec Mickaël : ce que l'embryon porte (positions, identités de cellules,
+  polarité, réserves), à quelle taille, et la mesure de silhouette qui jugera les lots.
+- Comment annuler : revenir à la graine boule (`seed_*` actuels) ; rien n'est encore codé.
+
+## Les organes attendent l'embryon organisé (2026-12-15, pour avancer)
+
+Choix de Mickaël (A2, entre la compétence de l'ébauche en interrupteur, attendre l'embryon, ou
+mettre les organes de côté) : le chantier des organes reprend quand la graine aura un dedans.
+La peau qui ne fait pas de relais (`relay_inner`, cause réelle du plafond de la réponse au pic)
+tue une graine faite de seules cellules de surface ; l'embryon organisé la rendra essayable.
+Restent alors, dans cet ordre : `relay_inner` sur l'embryon, puis la compétence de l'ébauche en
+interrupteur (la boucle de `bud` qui fuit dans une feuille). Détail : Feuille de route, « Lever le
+plafond ».

@@ -113,8 +113,8 @@ pub struct GpuSim {
 const PARAMS_BYTES: usize = 688;
 /// Numbers kept side by side for one cell: its youth, how far it is skin, the stress it feels,
 /// its meristem identity, how far it has switched on a new organ, the repressor of the skin, one
-/// unused, its sap, then its
-/// own axis and one unused (`Life` in `shaders/common.wgsl`).
+/// unused, its sap, then its own axis and the part of the embryo it comes from (`Life` in
+/// `shaders/common.wgsl`).
 const LIFE_FLOATS: usize = 20;
 const YOUTH_BYTES: usize = 4 * LIFE_FLOATS;
 /// Bytes of one cell's hormones.
@@ -254,6 +254,10 @@ fn params_bytes(p: &Params, grid: &Grid, sky: &Lattice, capacity: usize) -> Vec<
         f(p.skin_axis),
         f(p.skin_flat),
         f(p.pin_steep),
+        f(p.bud_leaves),
+        f(p.relay_inner),
+        f(p.tor_gates),
+        f(0.0),
         f(sky.inv_width),
         u(sky.g1),
         f(sky.units),
@@ -267,10 +271,6 @@ fn params_bytes(p: &Params, grid: &Grid, sky: &Lattice, capacity: usize) -> Vec<
         f(p.repress_diffusion),
         f(p.repress_decay),
         f(p.repress_half),
-        f(p.tor_gates),
-        f(0.0),
-        f(0.0),
-        f(0.0),
     ])
     .chain(sky.rays.iter().flat_map(|r| [f(r[0]), f(r[1]), f(r[2]), f(0.0)]))
     .collect::<Vec<_>>()
@@ -836,6 +836,9 @@ impl GpuSim {
             cells.repressor[i] = life[10];
             cells.sap[i].copy_from_slice(&life[12..16]);
             cells.axis[i].copy_from_slice(&life[16..19]);
+            // The lineage tag rides as an exact float (small whole numbers): no rule computes
+            // on it.
+            cells.origin[i] = life[19] as u32;
         }
         Ok(cells)
     }
@@ -878,7 +881,7 @@ impl GpuSim {
                     axis[0],
                     axis[1],
                     axis[2],
-                    0.0,
+                    cells.origin[i] as f32,
                 ]
             })
             .collect();

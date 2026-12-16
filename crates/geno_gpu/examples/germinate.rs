@@ -28,7 +28,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             _ => p.set(key, value)?,
         }
     }
-    let mut sim = GpuSim::new(&p, &Cells::seed(&p, capacity, 1.0), Adapter::Hardware)?;
+    let mut sim = GpuSim::new(&p, &Cells::start(&p, capacity, 1.0)?, Adapter::Hardware)?;
     println!("{}", sim.machine());
     std::fs::create_dir_all(dir)?;
     for shot in 1..=shots {

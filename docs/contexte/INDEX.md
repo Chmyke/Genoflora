@@ -21,6 +21,9 @@
 | Canalisation de la tige : où drainent les cellules, ce qui fait le brin (sonde `vessel_bench`, colonne `toward`), essais | Feuille de route, « Canalisation de la tige » (fin du journal) |
 | Fontaine de la racine : la racine meurt de faim pendant la disette (`sugar::pace`, sonde `root` sur le juge), essais | Feuille de route, « Fontaine de la racine » (fin du journal) |
 | Cotylédons : du sucre fait par les cellules jeunes (`sugar::made`, `plastid_young`), la racine qui survit, essais | Feuille de route, « Cotylédons » (fin du journal) |
+| Plafond de la réponse au pic : relais, cytokinine, `relay_inner`, boucle de `bud` qui fuit | Feuille de route, « Lever le plafond » (fin du journal) |
+| Des feuilles : l'ébauche quitte le méristème (`bud_leaves`), plus de branches, pas encore de feuille | Feuille de route, « Des feuilles » (fin du journal) |
+| Ébauches nées au bord de la pointe, devenues des pointes (`checks::outgrowths`) | Feuille de route, « Les ébauches » (fin du journal) |
 | Pompes raides (`pin_steep`) sur la carte : pics de l'anneau au-dessus du seuil, ébauches plafonnées | Feuille de route, « Pompes raides sur la carte » (fin du journal) |
 | Pics sur l'anneau : pompes de la peau dans son plan (`skin_flat`), `skin_axis` réfuté pour la tige | Feuille de route, « Pics sur l'anneau de la pointe » (fin du journal) |
 | Pics de la peau sans organe : au sommet, sous le relais | Feuille de route, « Ce qui manque aux pics de la peau » (fin du journal) |
@@ -40,3 +43,4 @@
 | Audit de réalisme : chaque décision du modèle face au réel, les cinq à corriger d'abord | `docs/Audit de réalisme.md` |
 | Ombre propre : ce qui tient le flanc jeune (sonde `flank`), diagnostic, repère de peau (`skin_represses`), essais | Feuille de route, « Ombre propre : ce qui tient le flanc jeune » (fin du journal) |
 | Le sucre en porte du relais (`tor_gates`) : la pointe meurt quand la réserve s'épuise, essais | Feuille de route, « Le sucre en porte du relais » (fin du journal) |
+| Embryon de la graine : design, plan, lot 1 (`geno_sim::embryo`, `Cells::start`, `Cell::origin`, `rules::SEND`) ; la réserve rajeunit l'embryon | `docs/Embryon de la graine.md`, `docs/Plan de l'embryon.md`, Feuille de route, « L'embryon posé » |

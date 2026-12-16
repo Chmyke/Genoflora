@@ -17,6 +17,24 @@ pub const VEIN: usize = 1;
 
 use crate::shape::{Shape, sphere};
 
+/// The root end of the seed: straight down, turned by `seed_tilt` toward a direction that lies
+/// flat (across gravity). Gives that direction and the flat one (both unit length).
+pub fn root_end(p: &crate::Params) -> ([f32; 3], [f32; 3]) {
+    let down = p.gravity;
+    let flat = if down[0].abs() < 0.9 {
+        [1.0, 0.0, 0.0]
+    } else {
+        [0.0, 1.0, 0.0]
+    };
+    let along: f32 = (0..3).map(|k| flat[k] * down[k]).sum();
+    let flat = [0, 1, 2].map(|k| flat[k] - along * down[k]);
+    let len = flat.iter().map(|v| v * v).sum::<f32>().sqrt();
+    let (sin, cos) = p.seed_tilt.to_radians().sin_cos();
+    // WHY this order: the round seed keeps the same bits as before the embryo existed.
+    let g = [0, 1, 2].map(|k| cos * down[k] + sin * flat[k] / len);
+    (g, flat.map(|v| v / len))
+}
+
 /// One cell, as the rules see it.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Cell {
@@ -58,6 +76,10 @@ pub struct Cell {
     /// Amount of the repressor the skin makes (`Params::skin_represses`), which keeps the relay
     /// out of the layers under the skin. Zero while that rule is off.
     pub repressor: f32,
+    /// Which part of the embryo the cell comes from (`embryo::ROOT` and the others; 0: none, the
+    /// round seed). A lineage tag handed to both daughters, read by no rule: only measures and
+    /// views read it, to tell a hypocotyl from a cotyledon once the plant has grown.
+    pub origin: u32,
 }
 
 /// A cell's index is its stable identifier (cells never die yet). Vectors are `capacity` long;
@@ -77,6 +99,7 @@ pub struct Cells {
     pub meristem: Vec<f32>,
     pub axis: Vec<[f32; 3]>,
     pub repressor: Vec<f32>,
+    pub origin: Vec<u32>,
 }
 
 impl Cells {
@@ -96,6 +119,7 @@ impl Cells {
             meristem: vec![1.0; capacity],
             axis: vec![[0.0; 3]; capacity],
             repressor: vec![0.0; capacity],
+            origin: vec![0; capacity],
         }
     }
 
@@ -108,19 +132,7 @@ impl Cells {
     pub fn seed(p: &crate::Params, capacity: usize, hormone: f32) -> Self {
         let mut cells = Self::empty(capacity.max(1));
         cells.count = 1;
-        // The root end of the seed: straight down, turned by the tilt toward a direction that
-        // lies flat (across gravity).
-        let down = p.gravity;
-        let flat = if down[0].abs() < 0.9 {
-            [1.0, 0.0, 0.0]
-        } else {
-            [0.0, 1.0, 0.0]
-        };
-        let along: f32 = (0..3).map(|k| flat[k] * down[k]).sum();
-        let flat = [0, 1, 2].map(|k| flat[k] - along * down[k]);
-        let len = flat.iter().map(|v| v * v).sum::<f32>().sqrt();
-        let (sin, cos) = p.seed_tilt.to_radians().sin_cos();
-        let g = [0, 1, 2].map(|k| cos * down[k] + sin * flat[k] / len);
+        let g = root_end(p).0;
         // Its growth direction: drawn from the seed of the run, or its own root-to-shoot axis as
         // far as the embryo comes with its cells already lengthened along it.
         let drawn = crate::hash::axis(p.seed, 0, u32::MAX);
@@ -149,9 +161,20 @@ impl Cells {
                 meristem: 1.0,
                 axis: g,
                 repressor: 0.0,
+                origin: 0,
             },
         );
         cells
+    }
+
+    /// The state a plant starts from: the organised embryo when the genome has one
+    /// (`Params::embryo` above 0, `embryo::lay`), the round seed otherwise.
+    pub fn start(p: &crate::Params, capacity: usize, hormone: f32) -> Result<Self, String> {
+        if p.embryo > 0.0 {
+            crate::embryo::lay(p, capacity, hormone)
+        } else {
+            Ok(Self::seed(p, capacity, hormone))
+        }
     }
 
     pub fn capacity(&self) -> usize {
@@ -172,6 +195,7 @@ impl Cells {
             meristem: self.meristem[i],
             axis: self.axis[i],
             repressor: self.repressor[i],
+            origin: self.origin[i],
         }
     }
 
@@ -188,6 +212,7 @@ impl Cells {
         self.meristem[i] = cell.meristem;
         self.axis[i] = cell.axis;
         self.repressor[i] = cell.repressor;
+        self.origin[i] = cell.origin;
     }
 
     /// The living cells: positions with radius.

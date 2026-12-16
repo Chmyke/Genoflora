@@ -80,7 +80,7 @@ fn film(args: &[String]) -> Result<(), Failure> {
         std::fs::create_dir_all(dir.join((mode as u32 + 1).to_string()))?;
     }
     let frames = frames.max(1);
-    let mut sim = GpuSim::new(&p, &Cells::seed(&p, CAPACITY, 1.0), Adapter::Hardware)?;
+    let mut sim = GpuSim::new(&p, &Cells::start(&p, CAPACITY, 1.0)?, Adapter::Hardware)?;
     let renderer = Renderer::new(sim.device(), STILL);
     let mut look = Look {
         cut,
@@ -124,7 +124,7 @@ fn capture(args: &[String]) -> Result<(), Failure> {
             None => return Err(format!("unknown argument {arg}").into()),
         }
     }
-    let mut sim = GpuSim::new(&p, &Cells::seed(&p, CAPACITY, 1.0), Adapter::Hardware)?;
+    let mut sim = GpuSim::new(&p, &Cells::start(&p, CAPACITY, 1.0)?, Adapter::Hardware)?;
     geno_sim::checks::run(&mut sim, steps, Some(p.divide_every));
     let cells = sim.snapshot()?;
     let renderer = Renderer::new(sim.device(), STILL);
@@ -175,7 +175,7 @@ fn sheet(args: &[String]) -> Result<(), Failure> {
         }
     }
     let shots = shots.max(1);
-    let mut sim = GpuSim::new(&p, &Cells::seed(&p, CAPACITY, 1.0), Adapter::Hardware)?;
+    let mut sim = GpuSim::new(&p, &Cells::start(&p, CAPACITY, 1.0)?, Adapter::Hardware)?;
     let renderer = Renderer::new(sim.device(), STILL);
     let (tile_w, tile_h) = TILE;
     let (width, height) = (tile_w * SHEET.len() as u32, tile_h * shots);
@@ -255,7 +255,7 @@ impl App {
             compatible_surface: Some(&surface),
             ..Default::default()
         }))?;
-        let sim = GpuSim::on_adapter(&self.p, &Cells::seed(&self.p, CAPACITY, 1.0), &adapter)?;
+        let sim = GpuSim::on_adapter(&self.p, &Cells::start(&self.p, CAPACITY, 1.0)?, &adapter)?;
         let size = window.inner_size();
         let caps = surface.get_capabilities(&adapter);
         // The shader writes display colours: take a format that does not convert them again.

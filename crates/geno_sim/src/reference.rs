@@ -166,7 +166,9 @@ mod tests {
         let mut judge = Reference::new(&p, &cells);
         judge.step();
         let after = judge.snapshot().map(|c| c.h[0][AUXIN]).unwrap_or(f32::NAN);
-        // It sent all it held, no more (it still makes a little).
-        assert!((0.0..0.01).contains(&after), "{after}");
+        // It sent all its pumps may send in a step (`rules::SEND`), no more (it still makes a
+        // little).
+        let keep = 1.0 - crate::rules::SEND;
+        assert!((keep..keep + 0.01).contains(&after), "{after}");
     }
 }

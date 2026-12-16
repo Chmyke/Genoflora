@@ -422,6 +422,8 @@ fn the_bench_seedling_lives_like_on_the_judge() -> Result<(), EngineError> {
             skin_axis: 0.7,
             skin_flat: 0.8,
             pin_steep: 3.0,
+            bud_leaves: 2.0,
+            relay_inner: 0.6,
             ..veined
         };
         // And with sugar gating the call of cytokinin on the relay instead of adding to it.
@@ -436,15 +438,20 @@ fn the_bench_seedling_lives_like_on_the_judge() -> Result<(), EngineError> {
                 start.sap[i][geno_sim::cells::SUGAR] = 0.01 * (i % 300) as f32;
                 start.youth[i] = (i % 11) as f32 / 10.0;
                 start.meristem[i] = (i % 7) as f32 / 6.0;
+                // Some cells with the genes of a new organ on, more or less.
+                start.bud[i] = (i % 3) as f32 * 0.4;
                 start.sap[i][geno_sim::cells::VEIN] = (i % 5) as f32 / 4.0;
                 // Axes that point every way, more or less firmly held.
                 let t = i as f32 * 0.7;
                 start.axis[i] = [t.cos(), 0.3 * t.sin(), t.sin()].map(|v| v * (i % 4) as f32 / 3.0);
+                // Lineage tags of every part, handed down through the divisions.
+                start.origin[i] = (i % 6) as u32;
             }
             let mut gpu = GpuSim::new(&p, &start, adapter)?;
             let gap = gap_to_judge(&mut gpu, &p, &start, exact_steps(adapter))?;
             eprintln!("{adapter:?} {gap:?}");
             assert_eq!(gap.counts.0, gap.counts.1, "{adapter:?} {gap:?}");
+            assert_eq!(gap.origin, 0, "{adapter:?} {gap:?}");
             assert!(
                 gap.position <= 1e-3
                     && gap.mass <= 1e-4
@@ -462,6 +469,35 @@ fn the_bench_seedling_lives_like_on_the_judge() -> Result<(), EngineError> {
                     .any(|s| s[geno_sim::cells::SUGAR] > 0.0)
             );
         }
+        Ok(())
+    })
+}
+
+// A plant that starts from the organised embryo (docs/Embryon de la graine.md) rather than the
+// round seed, grown by the bench seedling: the card stays with the judge cell by cell, parts of
+// the embryo included.
+#[test]
+fn the_embryo_lives_like_on_the_judge() -> Result<(), EngineError> {
+    on_each_adapter(|adapter| {
+        let p = Params {
+            embryo: 1.0,
+            ..geno_sim::checks::seedling()
+        };
+        let start = geno_sim::Cells::start(&p, 4096, 1.0).map_err(EngineError)?;
+        let mut gpu = GpuSim::new(&p, &start, adapter)?;
+        let gap = gap_to_judge(&mut gpu, &p, &start, exact_steps(adapter))?;
+        eprintln!("{adapter:?} {gap:?}");
+        assert_eq!(gap.counts.0, gap.counts.1, "{adapter:?} {gap:?}");
+        assert_eq!(gap.origin, 0, "{adapter:?} {gap:?}");
+        assert!(
+            gap.position <= 1e-3
+                && gap.mass <= 1e-4
+                && gap.sap <= 1e-4
+                && gap.youth <= 1e-4
+                && gap.meristem <= 1e-4
+                && gap.pin <= 1e-3,
+            "{adapter:?} {gap:?}"
+        );
         Ok(())
     })
 }

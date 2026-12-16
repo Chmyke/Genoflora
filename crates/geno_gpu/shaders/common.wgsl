@@ -26,6 +26,7 @@ struct Params {
     vein_half: f32, vein_pumps: f32, sugar_flow: f32, vein_loads: f32,
     vein_young: f32, vein_steep: f32, made_cytoplasm: f32, pin_axis: f32,
     axis_rate: f32, skin_axis: f32, skin_flat: f32, pin_steep: f32,
+    bud_leaves: f32, relay_inner: f32, tor_gates: f32, pad_w3: f32,
     // The sky (mirrors geno_sim::canopy::Lattice): its voxels, turned across, up, across, and
     // the unit vectors toward it.
     sky_inv_width: f32, sky_g1: u32, sky_units: f32, sky_far_depth: f32,
@@ -33,7 +34,6 @@ struct Params {
     sky_uy: f32, sky_uz: f32, sky_bx: f32, sky_by: f32,
     sky_bz: f32, sky_near: f32, sky_near_depth: f32, ck_skin: f32,
     skin_represses: f32, repress_diffusion: f32, repress_decay: f32, repress_half: f32,
-    tor_gates: f32, pad_t1: f32, pad_t2: f32, pad_t3: f32,
     sky_rays: array<vec4<f32>, 9>,
 }
 struct State { count: u32, epoch: u32, pad0: u32, pad1: u32 }
@@ -45,8 +45,9 @@ struct Tagged { h: vec4<f32>, id: u32 }
 // What a cell keeps besides its hormones and its pumps (80 bytes): a = (youth, how far it is skin,
 // stress felt xx, yy), b = (stress felt zz, xy, xz, yz), c = (meristem identity, how far it has
 // switched on a new organ, repressor of the skin, -), d = its sap (sugar, vessel, -, -), e = its
-// own axis (xyz to its root end, -). Mirrors Cell::felt, Cell::meristem, Cell::bud,
-// Cell::repressor, Cell::sap and Cell::axis.
+// own axis (xyz to its root end, the part of the embryo it comes from as an exact whole
+// number). Mirrors Cell::felt, Cell::meristem, Cell::bud, Cell::repressor, Cell::sap,
+// Cell::axis and Cell::origin.
 struct Life { a: vec4<f32>, b: vec4<f32>, c: vec4<f32>, d: vec4<f32>, e: vec4<f32> }
 
 // Cell shape, mirrors geno_sim::shape (same 112 bytes): the ellipsoid x^T N x = 1 and the growth
@@ -234,6 +235,8 @@ fn cell_index(c: vec3<u32>) -> u32 {
 // minus what lies beyond the flat faces f and g. A whole cell gives exactly what `extent` gives.
 
 const FREE_FACE: f32 = 0.5e30;
+// Most of what a cell holds that its pumps send in one step (mirrors rules::SEND).
+const SEND: f32 = 0.9;
 
 fn face_n(s: Shape, k: u32) -> vec4<f32> {
     if (k == 0u) { return s.f; }

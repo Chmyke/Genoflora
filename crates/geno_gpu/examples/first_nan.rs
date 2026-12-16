@@ -44,7 +44,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
     }
     let every = p.divide_every;
-    let mut sim = GpuSim::new(&p, &Cells::seed(&p, capacity, 1.0), Adapter::Hardware)?;
+    let mut sim = GpuSim::new(&p, &Cells::start(&p, capacity, 1.0)?, Adapter::Hardware)?;
     run(&mut sim, from, Some(every));
     let mut before = sim.snapshot()?;
     if !broken(&before).is_empty() {

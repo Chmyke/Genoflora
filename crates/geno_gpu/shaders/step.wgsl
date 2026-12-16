@@ -262,8 +262,8 @@ fn step(@builtin(global_invocation_id) g: vec3<u32>) {
                     // A cell of a vessel carries more pumps (mirrors vessels::pumps).
                     let faced = max(-dot(qi, u), 0.0) * carry_i * (1.0 + P.vein_pumps * mine.d.y);
                     let moved = t.h.x * (max(dot(qj, u), 0.0) * carry_j * (1.0 + P.vein_pumps * theirs.d.y))
-                        / max(P.polar * facing_now[t.id], 1.0)
-                        - hi.x * faced / max(P.polar * facing_now[i], 1.0);
+                        / max(P.polar * facing_now[t.id] / SEND, 1.0)
+                        - hi.x * faced / max(P.polar * facing_now[i] / SEND, 1.0);
                     facing += faced;
                     pumped += moved;
                     // Steeply toward the neighbour that holds more (mirrors rules::steep_pull).
@@ -329,7 +329,7 @@ fn step(@builtin(global_invocation_id) g: vec3<u32>) {
     let reading = ck_push * (P.restraint_half / (P.restraint_half + hi.z / vi));
     // Only a meristematic cell switches the relay on, and sugar calls it too through TOR (mirrors
     // finish and sugar::calls).
-    let competent = 1.0 - P.relay_young + P.relay_young * mine.a.x;
+    let competent = (1.0 - P.relay_young + P.relay_young * mine.a.x) * (1.0 - P.relay_inner * ski);
     var induced = reading;
     if (P.tor_relay > 0.0) { induced = min(reading + P.tor_relay * fill, 1.0); }
     if (P.tor_gates > 0.0) { induced = induced * (1.0 - P.tor_gates + P.tor_gates * fill); }
@@ -442,13 +442,19 @@ fn step(@builtin(global_invocation_id) g: vec3<u32>) {
         let yc = pow(max(mine.a.x, 0.0), P.commit_steep);
         held_in = yc / (pow(P.commit_half, P.commit_steep) + yc);
     }
-    let calls = min(ca / (P.youth_half + ca) + told + fed + mine.c.y, 1.0) * held_in;
+    var calls = min(ca / (P.youth_half + ca) + told + fed + mine.c.y, 1.0) * held_in;
+    // A new organ that leaves the meristem is kept young by its own genes (mirrors finish).
+    if (on && P.bud_leaves > 0.0) {
+        calls = min(min(ca / (P.youth_half + ca) + told + fed, 1.0) * held_in + mine.c.y, 1.0);
+    }
     let drive_id = min(min(ca / (P.youth_half + ca) + told + mine.c.y, 1.0) + P.identity_self * mine.c.x, 1.0);
     var target_id = drive_id;
     if (P.commit_steep > 0.0) {
         let dc = pow(max(drive_id, 0.0), P.commit_steep);
         target_id = dc / (pow(P.commit_half, P.commit_steep) + dc);
     }
+    // A new organ silences the meristem genes (mirrors fate::identity, Params::bud_leaves).
+    target_id = target_id * (1.0 - min(P.bud_leaves * mine.c.y, 1.0));
     let meristem = mine.c.x + P.identity_rate * (target_id - mine.c.x);
     // A young skin cell switches on a new organ where its auxin peaks (mirrors finish).
     // Only as far as the cell hears cytokinin, and held down by the relay (see `rules::finish`).
@@ -484,5 +490,6 @@ fn step(@builtin(global_invocation_id) g: vec3<u32>) {
         vec4<f32>(meristem, bud, repressor, 0.0),
         vec4<f32>(sugar, vein, mine.d.zw),
         // The axis follows where the pumps sat, slowly (mirrors rules::follow_axis).
-        vec4<f32>(mine.e.xyz + P.axis_rate * (qi - mine.e.xyz), 0.0));
+        // e.w is the lineage tag (Cell::origin): kept as it is.
+        vec4<f32>(mine.e.xyz + P.axis_rate * (qi - mine.e.xyz), mine.e.w));
 }

@@ -223,6 +223,17 @@ Le reste de ce fichier est le journal des mesures : n'y chercher qu'une section 
   tor_young=1 relay_young=1 tor_relay=1 commit_half=0.3 commit_steep=4 restraint_dual=1
   plastid_young=0.2 identity_rate=0.01 identity_self=0.2 vein_rate=0.01 vein_half=0.3
   vein_pumps=2 sugar_flow=0.1 sap_rounds=8 made_cytoplasm=1 pin_axis=1`, sur la carte.
+- Plafond de la réponse au pic (2026-12-15) : le relais fait entendre la cytokinine et retient la
+  réponse du même geste (produit au plus 0,18) ; `relay_inner` (juge et carte, éteint) tue une
+  graine sans dedans, il attend l'embryon organisé ; défaut trouvé : la cible de `bud`
+  proportionnelle à la jeunesse fait une boucle qui fuit dans une feuille. Décision : les
+  organes attendent l'embryon organisé.
+- Des feuilles (2026-12-13) : `bud_leaves` (juge et carte, éteint) fait quitter le méristème à
+  l'ébauche : plus de branches, mais pas de feuille, `bud` plafonné sous 0,3 ne tient pas
+  l'ébauche jeune ; cause suivante : le plafond (cytokinine entendue, relais).
+- Ébauches (2026-12-13) : nées 10 à 20 sous le sommet, laissées en arrière par la tige ; elles
+  gardent l'identité de méristème et leur relais, et deviennent des pointes (branches) plutôt
+  que des feuilles ; la capacité de la carte change la plante (mesurer à celle des films).
 - Pompes raides sur la carte (2026-12-13) : `pin_steep` porté sur la carte ; à 100, pics de
   l'anneau au-dessus du seuil sur quatre graines, `bud` jusqu'à 0,4 avec la règle des organes,
   plafonné par la cytokinine entendue et le relais ; premières bosses jeunes sur les flancs, surtout
@@ -4118,3 +4129,186 @@ feuilles, de ses cotylédons, organes de l'embryon déjà formés, verts et mûr
 sucre vers la pointe par le phloème. Le modèle n'a pas d'organe source à la germination (`Choix
 du projet`, sous-pas de la sève : « la plante entière manque de sucre »). Rien d'adopté ;
 `tor_gates` reste éteint. Choix présenté à Mickaël.
+
+### Les ébauches : nées au bord de la pointe, elles deviennent des pointes (2026-12-13)
+
+Décision de Mickaël (A1) : mesurer les ébauches, puis chercher pourquoi elles naissent loin de la
+pointe. Génome : plantule de banc plus `pin_steep=100 bud_rate=0.01` (essai 3 du lot précédent).
+
+Mesure neuve : `checks::outgrowths` (groupes de cellules jeunes qui se touchent, au-dessus du sol,
+hors du groupe qui tient la cellule la plus haute), avec son test
+`outgrowths_are_the_young_groups_apart_from_the_tip` ; le regroupement de `patches` en sort
+(`checks::touching_groups`), sans changer `patches`. Sonde `sources`, tableau « outgrowths » : taille,
+hauteur, profondeur sous le sommet, auxine, `bud`, identité de méristème, peau, jeunesse, relais,
+sucre ; et la même lecture sur la peau mûre de la tige.
+
+Trouvé d'abord : la capacité de la carte change la plante. Même graine, même génome, pas 24000 :
+18 688 cellules avec la capacité de la sonde (32 768), 22 542 avec celle de la vue (131 072),
+loin du plafond dans les deux cas. C'est l'écart déjà noté entre planche et bilan (« Limite vue au
+film ») : l'ordre des sommes change avec la capacité, et un tissu qui se divise est chaotique. Les
+grosses bosses des films n'existaient pas dans les relevés à 32 768. Les mesures de ce lot sont
+faites à 131 072, comme les films.
+
+Graine 4, capacité 131 072 :
+
+| Pas | Bosses | Les plus grosses (cellules, hauteur, sous le sommet) | Auxine | `bud` | Méristème | Relais | Jeunesse |
+|---|---|---|---|---|---|---|---|
+| 12000 | 1 | 2, à 43, 11,6 sous le sommet | 3,5 | 0,19 | 0,99 | 1,5 | 0,82 |
+| 16000 | 4 | 1 à 4, de 9 à 78 sous le sommet | 2 à 15 | 0,05 à 0,20 | 0,97 à 0,99 | 0,2 à 1,0 | 0,53 à 0,83 |
+| 24000 | 10 | 71 à 36 de haut (87 sous le sommet), 61 à 10 (113 sous) | 0,08 à 0,16 | 0,00 | 0,98 | 2,8 | 0,65 |
+
+Peau mûre de la tige au pas 24000, pour comparer : méristème 0,01, relais 0,003, jeunesse 0.
+
+Lecture.
+- Les ébauches naissent au bon endroit : sur un pic d'auxine de la peau, 10 à 20 sous le sommet,
+  là où le relais laisse répondre. Puis la tige s'allonge et les laisse en arrière : les bosses
+  basses des planches sont d'anciennes ébauches, pas des naissances loin de la pointe. C'est aussi
+  ce que fait une vraie tige, qui porte ses organes le long d'elle.
+- Une fois laissées, elles perdent leur auxine et leur `bud`, mais restent jeunes : elles gardent
+  l'identité de méristème (0,98) et font leur propre relais, plus que le sommet. Chacune devient
+  une petite pointe de tige, avec sa calotte jeune (GIF `sorties/films/ebauches_graine4.gif`) :
+  une branche, pas une feuille.
+- Cause désignée : dans le réel, l'ébauche d'une feuille perd l'identité de méristème (les gènes
+  KNOX, dont STM, s'éteignent là où l'auxine fait son pic, Heisler et al. 2005, Hay et al. 2006) ;
+  ici rien ne l'éteint. Choisir entre feuille (l'ébauche quitte le méristème) et branche (ce qui
+  se passe) touche au comportement visible : soumis à Mickaël, aucun essai fait.
+
+### Des feuilles : l'ébauche quitte le méristème (2026-12-13)
+
+Décision de Mickaël (A1, « des feuilles ») : l'ébauche doit devenir un organe qui finit, pas une
+pointe. Ce qui en faisait une branche : `bud` appelait l'identité de méristème, et la jeunesse
+d'une cellule ne venait qu'à travers cette identité.
+
+Règle neuve : `bud_leaves` (juge et carte, éteinte). Une cellule qui répond en organe éteint son
+identité de méristème : la cible de `fate::identity` est multipliée par `1 - bud_leaves × bud`
+(dans le réel, MONOPTEROS allume les gènes de l'organe, et AS1 et AS2 font taire KNOX : Byrne et
+al. 2000, Hay et al. 2006, Heisler et al. 2005). Sa jeunesse vient alors de `bud` lui-même et non
+plus de l'identité (AINTEGUMENTA et PLETHORA font proliférer l'ébauche sans en faire un
+méristème). Test `a_new_organ_leaves_the_meristem_but_stays_young_as_far_as_bud_leaves_says` (et
+`identity_holds_under_weak_signals_and_falls_for_good_without_them` pour l'extinction) ; sur la
+carte, le bloc des paramètres passe à 116 nombres ;
+`the_bench_seedling_lives_like_on_the_judge` l'allume (`bud_leaves=2`, `bud` varié au départ),
+et chacune des deux lignes portées, faussée exprès, la fait échouer.
+
+Critère fixé avant : au moins une bosse jeune à moins de 30 sous le sommet dont l'identité tombe
+sous 0,5 (feuille) ; aucune bosse jeune à plus de 30 (les anciennes ont mûri) ; pointe vivante,
+flux de la tige vers le bas. Plantule de banc plus `pin_steep=100 bud_rate=0.01`, capacité des
+films (131 072), pas 24000, quatre graines :
+
+| Essai | Cellules | Bosses près de la pointe | Bosses loin (cellules en tout) | Identité de la peau mûre de la tige | `bud` max | Flux de la tige vers le bas |
+|---|---|---|---|---|---|---|
+| base | 19 674 à 24 582 | 1 à 4 cellules, méristème 0,97 à 0,99 | 27 à 167 | 0,03 à 0,05 | 0,25 à 0,33 | 0,84 à 0,86 |
+| 1 : `bud_leaves=1` | 16 757 à 20 937 | 0 à 2 cellules, méristème 0,83 | 0 à 1 | 0,00 | 0,08 à 0,20 | 0,83 à 0,86 |
+| 2 : `bud_leaves=3` | 18 601 à 20 807 | 0 à 1 cellule, méristème 0,75 à 0,85 | 0 à 5 | 0,00 | 0,14 à 0,25 | 0,85 à 0,88 |
+| 3 : `bud_leaves=10` | 16 022 à 18 816 | 0 à 2 cellules | 0 | 0,00 | 0,08 à 0,09 | 0,83 à 0,88 |
+
+Aucune cellule cassée ; hauteur 120 à 124 ; jeunesse du sommet 0,76 à 0,82. Planches
+`sorties/films/planche_feuille_auxine.png`, `planche_feuille_jeunesse.png`, GIF
+`feuille_graine4.gif`.
+
+Lecture. La règle fait ce qu'elle dit : les ébauches ne deviennent plus des pointes, il ne reste
+rien de jeune loin derrière, et la tige perd son reste d'identité de méristème. Mais aucune
+feuille ne pousse : les ébauches restent à une ou deux cellules et s'éteignent. Leur `bud` ne
+monte qu'à 0,1 à 0,25 : seul, il ne tient pas la cellule jeune (il faut plus de 0,5), et c'était
+l'identité de méristème qui faisait grandir les branches. Le plafond de `bud` est celui mesuré au
+lot des pompes raides : au pic, la cytokinine n'est entendue qu'à 0,6 et le relais laisse
+répondre à 0,5. Critère : pas de branche, oui ; feuilles, non. Aucun essai adopté ;
+`bud_leaves` reste, éteint. Cause suivante désignée : ce qui plafonne la réponse d'une cellule
+de pic (cytokinine entendue, relais). Choix présenté à Mickaël.
+
+### L'embryon posé (2026-12-13)
+
+Décision de Mickaël : la graine porte un embryon déjà organisé (`docs/Embryon de la graine.md`,
+plan `docs/Plan de l'embryon.md`). Lot 1 fait : l'embryon posé, sans règle neuve de croissance.
+
+Ce qui existe :
+- `geno_sim::embryo::lay` et `Cells::start` : radicule, hypocotyle, deux cotylédons qui portent
+  la réserve, deux pointes en méristème, un brin de vaisseau de la pointe de racine aux deux
+  cotylédons, peau sur les cellules que rien ne couvre au dehors ; posé sur un empilement
+  compact, détendu doucement, enterré quelle que soit la pose. Réglages `embryo_*` dans le
+  génome, éteint par défaut (`embryo=0` : la graine boule, au bit près). Dix tests chiffrés.
+- `Cell::origin` : la partie de l'embryon d'où vient une cellule, transmise aux filles, lue par
+  aucune règle, portée sur la carte (voie libre de `Life`) ; la carte suit le juge au bit près.
+- `checks::seedling()` : la plantule de banc en code.
+- La vue et les sondes partent de `Cells::start` : `embryo=1` en clé suffit.
+
+Trouvé en route, corrigé : sur l'embryon, une cellule de vaisseau de l'hypocotyle aux pompes
+saturées (1,08) envoyait toute son auxine en un pas, la diffusion en prenait encore, l'auxine
+passait sous zéro et la cellule cassait neuf pas plus loin (`seed_reserve=8`) ; le même régime
+écartait la carte du juge (pompes 1,33). Les pompes n'envoient plus qu'au plus 90 % de ce que
+la cellule tient en un pas (`rules::SEND`, juge et carte) : borne du pas de temps, pas une règle
+de la cellule. Essayé d'abord à 50 % : la plante de référence en change (deux longs tests
+d'émergence échouent, tige couchée à 0,54 au lieu de 0,7, pointe qui ne remplit plus la carte) ;
+à 90 %, seules les cellules au bord de tout envoyer sont touchées. Test
+`the_embryo_never_drives_auxin_below_zero`.
+
+Ce que les règles actuelles en font (plantule de banc, carte 131 072, quatre graines, pas 24000,
+planche `sorties/films/planche_embryon_jeunesse.png`, GIF `sorties/films/embryon_graine1.gif`) :
+- Au pas 1000, tout l'embryon est jeune ; au pas 24000, un bloc plus large que la plantule née
+  de la graine boule, évasé vers le bas, les cotylédons fondus dans la masse.
+- Mesure (juge, 500 pas) : les 638 cellules posées mûres (jeunesse 0,3) redeviennent toutes
+  jeunes entre les pas 100 et 200, avec ou sans `tor_young` ; avec une réserve nulle, aucune ne
+  rajeunit, mais rien ne pousse (pas de sucre pour payer la croissance).
+- Cause désignée : la réserve de graine garde jeune toute cellule qui la tient (`reserve_half`),
+  la béquille partielle déjà notée par l'audit de réalisme. Dans le réel, le sucre réveille les
+  méristèmes déjà posés et ne rajeunit pas une cellule mûre (Xiong et al. 2013) ; la correction
+  proposée par l'audit : le sucre n'active que les cellules capables de se diviser. Elle précède
+  l'allongement (lot 3), qui n'a pas de sens tant que les cellules mûres se remettent à diviser.
+  Choix présenté à Mickaël.
+
+### Lever le plafond de la réponse au pic : relais et cytokinine (2026-12-15)
+
+Décision de Mickaël (A1, « lever le plafond »). Génome : plantule de banc plus `pin_steep=100
+bud_rate=0.01 bud_leaves=3`, capacité des films, pas 24000.
+
+Mesure neuve, sonde `sources`, tableau « skin by depth » : la peau de la pointe par bandes de 2,5
+sous le sommet, avec le 9e décile d'auxine, la cytokinine, le relais, ce que la cellule entend de
+la cytokinine (`ck_heard`), ce que le relais laisse répondre (`answering`) et leur produit, qui
+borne la cible de `bud`.
+
+| Bande sous le sommet | Relais | Entendu | Répond | Entendu × répond |
+|---|---|---|---|---|
+| 0 à 2,5 | 6,2 | 0,73 | 0,24 | 0,18 |
+| 5 à 7,5 | 2,6 à 3,1 | 0,31 à 0,37 | 0,41 à 0,45 | 0,13 à 0,14 |
+| 10 à 12,5 | 0,4 à 0,5 | 0,07 | 0,79 à 0,84 | 0,05 à 0,06 |
+| 17,5 à 20 | 0,02 | 0,03 à 0,04 | 0,99 | 0,03 à 0,04 |
+
+(graines 1 et 4). Le produit ne dépasse 0,18 nulle part : le relais lève les freins de la
+cytokinine (elle est entendue) et retient la réponse à l'auxine du même geste ; sur les flancs, où
+il ne retient plus rien, plus rien ne lève les freins. Le 9e décile d'auxine des flancs (0,3 à 1,5)
+reste aussi sous `bud_half` : les pics sont des cellules seules.
+
+Trois essais, graines 1 et 4 :
+
+| Essai | Cellules | Hauteur, jeunesse du sommet | Entendu × répond (bandes) | Aux cellules de pic | Ébauches |
+|---|---|---|---|---|---|
+| base | 20 052 à 23 807 | 123, 0,82 | 0,03 à 0,18 | 0,2 à 0,3 | 1 à 2 cellules |
+| 1 : `auxin_lifts=20` (l'auxine des pics lève les freins de la cytokinine, MONOPTEROS et les ARR de type A, Zhao et al. 2010 ; réglage d'une règle existante) | 32 047 à 33 386 | 124, 0,80 | 0,10 à 0,19 | 0,22 à 0,28 | 1 à 3 cellules |
+| 2 : 1 plus `relay_inner=1` (règle neuve, juge et carte : la peau ne fait pas de relais, WUS est fait sous les couches externes, Mayer et al. 1998, Yadav et al. 2011) | 6 à 7 | la graine ne démarre pas | | | |
+| 3 : 1 plus `relay_inner=0.5` | 13 828 à 15 360 | 106 à 113, 0,70 à 0,73 | 0,05 à 0,24 | 0,30 à 0,39 | 2 cellules |
+
+`relay_inner` : test dans `a_mature_cell_makes_no_relay_as_far_as_relay_young_says`, carte contre
+juge (`relay_inner=0.6` dans `the_bench_seedling_lives_like_on_the_judge`), la ligne portée,
+faussée exprès, la fait échouer. Planches `sorties/films/planche_plafond_auxine.png`,
+`planche_plafond_jeunesse.png` (graines 1 et 4).
+
+Lecture.
+- Lever les freins par l'auxine élargit la zone du relais (lever les freins fait aussi faire du
+  relais) : la pointe grossit et le plafond ne bouge pas. Priver la peau de relais tue la graine :
+  une graine qui naît n'a que des cellules de surface, aucune ne fait de relais, rien ne démarre.
+  Dans le réel l'embryon a un dedans dès ses premières divisions : c'est le chantier de l'embryon
+  organisé ouvert par une autre session (`docs/Choix du projet.md`, 2026-12-13) ; `relay_inner`
+  l'attend. À moitié, la règle lève un peu le plafond (0,3 à 0,39 aux pics), au prix d'une
+  plante plus petite.
+- Trouvé en relisant la règle : quel que soit le plafond, une feuille ne peut pas se tenir. La
+  cible de `bud` est proportionnelle à la jeunesse de la cellule (« autant qu'elle est encore
+  jeune ») ; avec `bud_leaves`, la jeunesse de l'ébauche vient de `bud` lui-même. La boucle donne
+  `bud` vers `bud` fois un produit de facteurs tous sous 1 : elle fuit et retombe à zéro. Avant
+  `bud_leaves`, l'identité de méristème tenait la jeunesse, d'où les branches. Dans le réel la
+  compétence d'une cellule jeune est un interrupteur (elle l'est ou non), pas une proportion :
+  cause désignée pour la suite, soumise à Mickaël.
+- Aucun essai adopté ; `relay_inner` reste, éteint.
+
+Décision de Mickaël (2026-12-15, A2) : les organes attendent l'embryon organisé
+(`docs/Choix du projet.md`) ; on reprendra `relay_inner` sur l'embryon, puis la compétence de
+l'ébauche en interrupteur.

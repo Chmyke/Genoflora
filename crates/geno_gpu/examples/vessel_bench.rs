@@ -64,7 +64,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
     for seed in seeds {
         let p = Params { seed, ..grown };
-        let start = Cells::seed(&p, capacity, 1.0);
+        let start = Cells::start(&p, capacity, 1.0)?;
         let mut sim: Box<dyn Engine> = if on_judge {
             Box::new(Reference::new(&p, &start))
         } else {

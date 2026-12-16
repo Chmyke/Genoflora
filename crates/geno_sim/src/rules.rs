@@ -314,12 +314,20 @@ pub fn takes_in(p: &Params, auxin: f32) -> f32 {
     1.0 / (1.0 + p.pin_sat * auxin * auxin)
 }
 
+/// Most of what a cell holds that its pumps send in one step. WHY not all: in the same step the
+/// cell also loses auxin to diffusion and breakdown; measured 2026-12-13 (embryo, bench
+/// seedling, `seed_reserve=8`): a hypocotyl cell of a vessel whose pumps faced its neighbours
+/// past saturation (1.08) sent all it held, diffusion took a little more, its auxin went below
+/// zero and its shape broke nine steps later. A bound of the time step, not a rule of the cell.
+pub const SEND: f32 = 0.9;
+
 /// By how much a cell divides what its pumps send to each neighbour, so that it never sends more
-/// than it holds: one, unless its pumps face its neighbours so squarely that it would. Reads the
-/// facing of this step, which the engine writes before the cells exchange anything (`facing`).
+/// than `SEND` of what it holds: one, unless its pumps face its neighbours so squarely that it
+/// would. Reads the facing of this step, which the engine writes before the cells exchange
+/// anything (`facing`).
 #[inline]
 pub fn shared(c: &Cell, p: &Params) -> f32 {
-    (p.polar * c.shape[OUTFLOW]).max(1.0)
+    (p.polar * c.shape[OUTFLOW] / SEND).max(1.0)
 }
 
 /// How much of its pumps `me` turns toward a neighbour lying along `toward` (a unit vector from
@@ -488,7 +496,8 @@ pub fn finish(me: &Cell, g: &Gathered, p: &Params) -> Cell {
     // Only a cell of the meristem switches the relay on, as far as `relay_young` says: a cell
     // that has matured has lost that competence (WUS is held to the organising centre, where the
     // cytokinin receptor AHK4 is, Gordon et al. 2009).
-    let competent = 1.0 - p.relay_young + p.relay_young * me.youth;
+    // Nor the skin, as far as `relay_inner` says: WUS is made under the outer layers.
+    let competent = (1.0 - p.relay_young + p.relay_young * me.youth) * (1.0 - p.relay_inner * me.skin);
     // Sugar switches the relay on too, through TOR, even with no cytokinin heard (`sugar::calls`).
     let induced = sugar::calls(p, reading, cr / (p.reserve_half + cr));
     // Under the skin, the repressor it sends keeps the relay from being made (`skin_represses`).
@@ -568,7 +577,11 @@ pub fn finish(me: &Cell, g: &Gathered, p: &Params) -> Cell {
     // With an identity apart from youth (`fate::identity`), youth is how active the cell is: it is
     // called as before, sugar included, but only as far as the cell is meristematic, and the
     // identity is called by the signals of the meristem alone, not by sugar, which only wakes it.
-    let calls = if on {
+    // A new organ that leaves the meristem (`bud_leaves`) is kept young by its own genes, not
+    // through the meristem's identity.
+    let calls = if on && p.bud_leaves > 0.0 {
+        ((ca / (p.youth_half + ca) + told + fed).min(1.0) * me.meristem + me.bud).min(1.0)
+    } else if on {
         (ca / (p.youth_half + ca) + told + fed + me.bud).min(1.0) * me.meristem
     } else {
         (ca / (p.youth_half + ca) + told + fed + me.bud).min(1.0) * fate::competence(p, me.youth)
@@ -577,6 +590,7 @@ pub fn finish(me: &Cell, g: &Gathered, p: &Params) -> Cell {
         p,
         me.meristem,
         (ca / (p.youth_half + ca) + told + me.bud).min(1.0),
+        (p.bud_leaves * me.bud).min(1.0),
     );
     // The flank of a shoot answers auxin in its own way: where the auxin of the skin peaks, its
     // cells switch on genes that make them proliferate (AINTEGUMENTA and PLETHORA, through
@@ -637,6 +651,7 @@ pub fn finish(me: &Cell, g: &Gathered, p: &Params) -> Cell {
         meristem,
         axis: follow_axis(me, p),
         repressor,
+        origin: me.origin,
     }
 }
 
@@ -806,6 +821,7 @@ pub fn divide(cells: &mut Cells, p: &Params, epoch: u32) -> usize {
         let meristem = cells.meristem[i];
         let axis = cells.axis[i];
         let repressor = cells.repressor[i] * 0.5;
+        let origin = cells.origin[i];
         for (k, side) in [(i, -1.0), (j, 1.0)] {
             let (pr, shape, lost) = half(&m, &s, &d, side);
             dropped += lost;
@@ -824,6 +840,7 @@ pub fn divide(cells: &mut Cells, p: &Params, epoch: u32) -> usize {
                     meristem,
                     axis,
                     repressor,
+                    origin,
                 },
             );
         }
@@ -1061,6 +1078,7 @@ mod tests {
             sap: [0.0; 4],
             axis: [0.0; 3],
             repressor: 0.0,
+            origin: 0,
         }
     }
 
@@ -1224,6 +1242,34 @@ mod tests {
         cells.bud[0] = 0.6;
         divide_now(&mut cells, &p, 0);
         assert_eq!((cells.count, cells.bud[0], cells.bud[1]), (2, 0.6, 0.6));
+    }
+
+    #[test]
+    fn a_new_organ_leaves_the_meristem_but_stays_young_as_far_as_bud_leaves_says() {
+        let p = Params {
+            identity_rate: 0.05,
+            identity_self: 0.2,
+            commit_half: 0.3,
+            commit_steep: 4.0,
+            ..bare()
+        };
+        // A meristematic cell, young, with no hormone, whose organ genes are held on at 0.8:
+        // where its identity and its youth settle.
+        let settle = |p: &Params| {
+            let mut c = cell([0.0, p.surface + 20.0, 0.0], 1.0, [0.0; 2]);
+            (c.meristem, c.youth, c.bud) = (1.0, 0.8, 0.8);
+            for _ in 0..3000 {
+                let next = finish(&c, &Gathered::default(), p);
+                (c.meristem, c.youth) = (next.meristem, next.youth);
+            }
+            (c.meristem, c.youth)
+        };
+        // Off, the organ keeps the cell meristematic (a branch).
+        let (m, y) = settle(&p);
+        assert!(m > 0.9 && y > 0.75, "{m} {y}");
+        // On, it leaves the meristem and its own genes keep it as young.
+        let (m, y) = settle(&Params { bud_leaves: 1.0, ..p });
+        assert!(m < 0.25 && (y - 0.8).abs() < 0.01, "{m} {y}");
     }
 
     #[test]
@@ -1713,15 +1759,17 @@ mod tests {
         };
         // A cell may send all it holds, down to the last rounding digit (amounts are below one).
         assert!(lowest(&strong) >= -1e-6, "{}", lowest(&strong));
-        // Unbounded (as if no cell had read anything), the same pumps drive auxin below zero.
-        let mut blind = read.clone();
-        for i in 0..blind.count {
-            blind.shape[i][OUTFLOW] = 0.0;
-        }
-        let mut sim = crate::Reference::new(&strong, &blind);
+        // In one step a cell keeps at least what its pumps may not send (`SEND`), and the bound
+        // bites: some cell sends just that much.
+        let mut sim = crate::Reference::new(&strong, &read);
         sim.step();
-        let c = sim.snapshot().unwrap_or(blind);
-        assert!((0..c.count).any(|i| c.h[i][0] < 0.0));
+        let c = sim.snapshot().unwrap_or_else(|_| read.clone());
+        let kept: Vec<f32> = (0..c.count)
+            .filter(|&i| read.h[i][0] > 0.0)
+            .map(|i| c.h[i][0] / read.h[i][0])
+            .collect();
+        assert!(kept.iter().all(|&k| k >= 1.0 - SEND - 1e-5), "{kept:?}");
+        assert!(kept.iter().any(|&k| k <= 1.0 - SEND + 1e-3), "{kept:?}");
     }
 
     #[test]
@@ -1940,6 +1988,21 @@ mod tests {
     }
 
     #[test]
+    fn a_division_gives_both_daughters_the_origin_of_their_mother() {
+        let p = bare();
+        let mut cells = Cells::seed(&p, 4, 1.0);
+        cells.origin[0] = 3;
+        divide_now(&mut cells, &p, 0);
+        assert_eq!(cells.count, 2);
+        assert_eq!((cells.origin[0], cells.origin[1]), (3, 3));
+        // A step keeps it too: no rule reads or changes it.
+        let mut sim = crate::Reference::new(&p, &cells);
+        crate::checks::run(&mut sim, 3, None);
+        let after = crate::Engine::snapshot(&mut sim).map_or(vec![], |c| c.origin[..2].to_vec());
+        assert_eq!(after, vec![3, 3]);
+    }
+
+    #[test]
     fn the_pumps_of_an_inner_cell_turn_to_the_root_end_of_its_axis_and_the_axis_follows_slowly() {
         // A lone cell (nothing around: no gradient, no flow) whose axis points along x and whose
         // pumps start nowhere.
@@ -2013,6 +2076,16 @@ mod tests {
         assert_eq!(made(0.0, 0.0), made(0.0, 1.0));
         assert_eq!(made(1.0, 0.0), 0.0);
         assert_eq!(made(1.0, 1.0), made(0.0, 1.0));
+        // The skin makes none as far as relay_inner says; an inner cell is not changed.
+        let in_skin = |relay_inner: f32, skin: f32| {
+            let mut c = cell([0.0, p.surface + 20.0, 0.0], 1.0, [0.0, 3.0]);
+            (c.youth, c.skin) = (1.0, skin);
+            finish(&c, &Gathered::default(), &Params { relay_inner, ..p }).h[3]
+        };
+        assert!(in_skin(0.0, 1.0) > 0.0);
+        assert_eq!(in_skin(1.0, 1.0), 0.0);
+        assert!((in_skin(0.5, 1.0) - 0.5 * in_skin(0.0, 1.0)).abs() < 1e-7);
+        assert_eq!(in_skin(1.0, 0.0), in_skin(0.0, 0.0));
     }
 
     /// Gruel et al. 2016: the skin sends a repressor that keeps the relay out of the layers under
