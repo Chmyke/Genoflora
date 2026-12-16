@@ -8,7 +8,7 @@
 //!                                       age (rows) and per colour (columns), to judge it at a glance
 //!
 //!        geno_view --film dir [steps=24000] [frames=48] [modes=1,2,9] [cut] [up=130] [down=70]
-//!                                       [sugar_top=0.1] [parameter=value]
+//!                                       [sugar_top=0.1] [seed_relay=0] [parameter=value]
 //!                                       same, and writes one picture per colour every
 //!                                       steps/frames steps (dir/<mode>/0001.png...), all framed
 //!                                       alike from first to last so
@@ -54,6 +54,7 @@ fn film(args: &[String]) -> Result<(), Failure> {
     let mut modes = vec![Mode::Light];
     let (mut up, mut down) = (130.0f32, 70.0f32);
     let mut sugar_top = Look::new(Camera::framing(1.0, 1.0)).sugar_top;
+    let mut seed_relay = 0.0f32;
     let mut p = Params::default();
     for arg in &args[1..] {
         match arg.split_once('=') {
@@ -62,6 +63,7 @@ fn film(args: &[String]) -> Result<(), Failure> {
             Some(("up", v)) => up = v.parse()?,
             Some(("down", v)) => down = v.parse()?,
             Some(("sugar_top", v)) => sugar_top = v.parse()?,
+            Some(("seed_relay", v)) => seed_relay = v.parse()?,
             Some(("modes", v)) => {
                 modes = v
                     .split(',')
@@ -80,7 +82,9 @@ fn film(args: &[String]) -> Result<(), Failure> {
         std::fs::create_dir_all(dir.join((mode as u32 + 1).to_string()))?;
     }
     let frames = frames.max(1);
-    let mut sim = GpuSim::new(&p, &Cells::start(&p, CAPACITY, 1.0)?, Adapter::Hardware)?;
+    let mut seed = Cells::start(&p, CAPACITY, 1.0)?;
+    seed.seed_relay(seed_relay);
+    let mut sim = GpuSim::new(&p, &seed, Adapter::Hardware)?;
     let renderer = Renderer::new(sim.device(), STILL);
     let mut look = Look {
         cut,

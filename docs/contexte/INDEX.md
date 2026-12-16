@@ -44,4 +44,5 @@
 | Ombre propre : ce qui tient le flanc jeune (sonde `flank`), diagnostic, repère de peau (`skin_represses`), essais | Feuille de route, « Ombre propre : ce qui tient le flanc jeune » (fin du journal) |
 | Le sucre en porte du relais (`tor_gates`) : la pointe meurt quand la réserve s'épuise, essais | Feuille de route, « Le sucre en porte du relais » (fin du journal) |
 | Le sucre réveille l'embryon entier par le relais (`tor_relay`), sonde `parts` par partie de l'embryon, porte du sucre et mémoire de l'identité, essais | Feuille de route, « Le sucre réveille l'embryon entier » (fin du journal) |
+| Une identité de méristème qui se tient seule (`identity_self` au-dessus du seuil) : la tige revient sous le ciel, essais | Feuille de route, « Une identité qui se tient seule » (fin du journal) |
 | Embryon de la graine : design, plan, lot 1 (`geno_sim::embryo`, `Cells::start`, `Cell::origin`, `rules::SEND`) ; la réserve rajeunit l'embryon | `docs/Embryon de la graine.md`, `docs/Plan de l'embryon.md`, Feuille de route, « L'embryon posé » |

@@ -215,6 +215,9 @@ Le reste de ce fichier est le journal des mesures : n'y chercher qu'une section 
   Le 2026-12-16, sur l'embryon de `main` : le sucre qui appelle le relais seul (`tor_relay`)
   rajeunit aussi tout l'embryon posé ; la porte du sucre (`tor_gates`) le garde mûr, mais la
   pointe enterrée perd alors son identité (fin du journal, « Le sucre réveille l'embryon entier »).
+  Avec une identité qui se tient seule (`identity_self=0.6`), la tige revient sous le ciel,
+  étroite, relais au sommet ; le flanc garde son identité, retenu par le manque de sucre (fin du
+  journal, « Une identité qui se tient seule »).
 - Auxine de la tige mûre (2026-12-11) : `made_cytoplasm` (juge et carte, éteint par défaut) fait
   passer la pointe de 10 à 15-20 % de l'auxine, sans orienter le flux de la tige ; adopté dans la
   plantule de banc par Mickaël (2026-12-11). Plantule de banc, à ce jour : la précédente plus
@@ -4364,3 +4367,39 @@ Lecture.
   au-dessus du seuil), à mesurer sur l'embryon puis sur la plantule au ciel, où le risque est
   qu'un flanc devenu méristème le reste ; c'est alors l'ébauche (`bud_leaves`) qui doit l'en
   sortir, comme dans le réel (AS1 fait taire KNOX). Rien d'adopté.
+
+### Une identité qui se tient seule : la tige revient sous le ciel (2026-12-16, branche `ombre-propre`)
+
+Décision de Mickaël (A1, `docs/Choix du projet.md`) : une mémoire de l'identité de méristème
+au-dessus du seuil, sur l'embryon puis sur la plantule au ciel. Aucune règle neuve : réglage de
+`identity_self` (0,6 ; seuil calculé 0,54). `Cells::seed_relay` met le relais de départ dans la
+pointe (sondes et film, `geno_view --film ... seed_relay=10`).
+
+Critères fixés avant. Embryon (juge, pas 1000) : identité de la pointe de tige au-dessus de 0,5,
+parties mûres sous 20 % jeunes. Plantule (carte, plantule de banc plus `ck_skin=1 tor_relay=0
+tor_gates=1 seed_relay=10`, pas 8000, sonde `flank`) : pointe vivante, dedans du flanc sous 30 %
+jeune. Essai 3 : identité du dedans du flanc sous 0,5.
+
+| Essai | Résultat | Critère |
+|---|---|---|
+| 1 : embryon, `identity_self=0.6` | pointe de tige : jeunesse 0,78, identité 0,93 ; pointe de racine 0,86, 0,95 ; mûres 0 % jeunes | tenu |
+| 2 : plantule au ciel, `identity_self=0.6` | 1079 cellules (443 à l'air), hauteur 17,3 ; sommet jeune à 36 %, relais 0,13 ; dedans du flanc jeune à 4 % ; identité 0,96 partout à l'air | tenu |
+| 3 : 2 plus ébauches (`pin_steep=100 bud_rate=0.01 bud_leaves=3`) | 1218 cellules, hauteur 19 ; organe 0,01 ; identité du flanc 0,94 à 0,96 | manqué |
+
+Avant (même génome sans la porte ni la mémoire) : un dôme qui remplit la carte. Planche
+`sorties/films/planche_memoire.png`, GIF `sorties/films/memoire_jeunesse.gif` (carte, 8000 pas).
+
+Lecture.
+- Pour la première fois sous le ciel, la plantule fait une tige étroite dont le relais se
+  rassemble au sommet, et l'embryon ne rajeunit plus en entier. Les deux tiennent par des causes
+  réelles : le sucre ne fait qu'ouvrir la porte au relais que la cytokinine appelle, et la pointe
+  garde son identité au repos.
+- Mais ce qui retient le flanc n'est pas encore la bonne cause : il garde l'identité de méristème
+  (0,96) et c'est le sucre qui lui manque (TOR rempli à 0,36) qui le tient à moitié jeune. La
+  plante pousse lentement (1079 cellules au pas 8000) ; l'identité ne s'éteint nulle part, faute
+  d'ébauche : l'auxine appelle à peine la peau du flanc (terme d'auxine 0,03 en moyenne, sonde `flank`) sur une plante aussi petite.
+- Cause suivante désignée : ce qui fait quitter le méristème aux cellules qui sortent de la zone
+  du relais. Dans le réel, KNOX (STM) s'éteint dans les ébauches (AS1, déjà `bud_leaves`) et dans
+  les cellules de la tige qui s'allongent. C'est le chantier des organes, que Mickaël a placé
+  après l'embryon (`relay_inner` sur l'embryon, puis la compétence de l'ébauche en interrupteur).
+  Rien d'adopté ; `identity_self` reste à 0,2 dans la plantule de banc.

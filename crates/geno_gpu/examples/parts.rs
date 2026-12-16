@@ -43,11 +43,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
     }
     let mut seed = Cells::start(&p, capacity, 1.0)?;
-    for i in 0..seed.count {
-        if seed.origin[i] == SHOOT_TIP {
-            seed.h[i][RELAY] = seed_relay;
-        }
-    }
+    seed.seed_relay(seed_relay);
     let mut sim: Box<dyn Engine> = if on_judge {
         Box::new(Reference::new(&p, &seed))
     } else {

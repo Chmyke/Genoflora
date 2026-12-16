@@ -43,13 +43,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
     }
     let mut seed = Cells::start(&p, capacity, 1.0)?;
-    // The relay a seed starts with sits in its shoot tip: the round seed's one cell, or the cells
-    // of the embryo's shoot tip (`embryo=1`).
-    for i in 0..seed.count {
-        if seed.count == 1 || seed.origin[i] == geno_sim::embryo::SHOOT_TIP {
-            seed.h[i][RELAY] = seed_relay;
-        }
-    }
+    seed.seed_relay(seed_relay);
     let mut sim: Box<dyn Engine> = if on_judge {
         Box::new(Reference::new(&p, &seed))
     } else {

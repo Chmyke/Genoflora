@@ -177,6 +177,16 @@ impl Cells {
         }
     }
 
+    /// Puts `relay` in the shoot tip the seed starts with: the round seed's one cell, or the cells
+    /// of the embryo's shoot tip (`embryo::SHOOT_TIP`). An embryo already carries its tip.
+    pub fn seed_relay(&mut self, relay: f32) {
+        for i in 0..self.count {
+            if self.count == 1 || self.origin[i] == crate::embryo::SHOOT_TIP {
+                self.h[i][RELAY] = relay;
+            }
+        }
+    }
+
     pub fn capacity(&self) -> usize {
         self.pr.len()
     }

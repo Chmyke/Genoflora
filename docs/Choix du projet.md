@@ -89,3 +89,15 @@ tue une graine faite de seules cellules de surface ; l'embryon organisé la rend
 Restent alors, dans cet ordre : `relay_inner` sur l'embryon, puis la compétence de l'ébauche en
 interrupteur (la boucle de `bud` qui fuit dans une feuille). Détail : Feuille de route, « Lever le
 plafond ».
+
+## Une identité de méristème qui se tient seule (2026-12-16, pour avancer)
+
+Constat (Feuille de route, « Le sucre réveille l'embryon entier ») : la porte du sucre
+(`tor_gates`) empêche l'embryon de rajeunir en entier, mais la pointe de tige enterrée perd
+alors son identité, qui ne se tient pas sans signal (`identity_self` 0,2 sous `commit_half` 0,3).
+
+Choix de Mickaël (A1, entre la mémoire d'identité, attendre l'allongement de l'embryon, ou
+adopter la porte seule) : essayer une mémoire au-dessus du seuil (STM s'entretient seul ; au
+noir, la pointe est au repos mais reste un méristème), sur l'embryon puis sur la plantule au
+ciel. Risque suivi : un flanc devenu méristème qui le reste, que l'ébauche doit alors en sortir.
+Comment annuler : `identity_self` revient à 0,2.
