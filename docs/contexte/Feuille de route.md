@@ -212,6 +212,9 @@ Le reste de ce fichier est le journal des mesures : n'y chercher qu'une section 
   2026-12-13 (sonde `flank`, fin du journal) : rien ne situe le relais ; il s'entretient dans
   toute cellule jeune qui reçoit un peu de cytokinine ou de sucre. Décision de Mickaël (A1) :
   fusionner `main` et faire quitter le méristème au flanc par ses ébauches.
+  Le 2026-12-16, sur l'embryon de `main` : le sucre qui appelle le relais seul (`tor_relay`)
+  rajeunit aussi tout l'embryon posé ; la porte du sucre (`tor_gates`) le garde mûr, mais la
+  pointe enterrée perd alors son identité (fin du journal, « Le sucre réveille l'embryon entier »).
 - Auxine de la tige mûre (2026-12-11) : `made_cytoplasm` (juge et carte, éteint par défaut) fait
   passer la pointe de 10 à 15-20 % de l'auxine, sans orienter le flux de la tige ; adopté dans la
   plantule de banc par Mickaël (2026-12-11). Plantule de banc, à ce jour : la précédente plus
@@ -4312,3 +4315,52 @@ Lecture.
 Décision de Mickaël (2026-12-15, A2) : les organes attendent l'embryon organisé
 (`docs/Choix du projet.md`) ; on reprendra `relay_inner` sur l'embryon, puis la compétence de
 l'ébauche en interrupteur.
+
+### Le sucre réveille l'embryon entier : la porte du sucre le garde mûr (2026-12-16, branche `ombre-propre`)
+
+Consigne de Mickaël : faire le plus durable. `main` fusionné (embryon organisé, ébauches qui
+quittent le méristème, `relay_inner`) ; carte contre juge 31 sur 31.
+
+Ce qui relie les deux chantiers. Au lot 1 de l'embryon, les 638 cellules posées mûres
+redeviennent toutes jeunes en 100 à 200 pas, et la cause désignée était la réserve
+(`reserve_half`). La sonde neuve `parts` (par partie de l'embryon : cellules, part jeune,
+jeunesse, identité de méristème, relais, remplissage de TOR ; juge ou carte) montre le chemin
+exact : ce n'est pas le sucre qui rajeunit les cellules (`tor_young` ne réveille que le
+méristème), c'est le sucre qui appelle le relais seul (`tor_relay=1`) dans toute cellule un peu
+jeune (`relay_young`, jeunesse 0,3 au départ), et le relais rajeunit tout. Le même chemin que
+celui qui tient le flanc jeune sous le ciel (« Ombre propre : ce qui tient le flanc jeune »).
+
+Critère fixé avant : avec la porte du sucre, l'hypocotyle et les cotylédons restent sous 20 %
+de cellules jeunes au pas 500, la pointe de tige reste jeune. Plantule de banc, `embryo=1`,
+juge :
+
+| Essai | Mûres rajeunies (hypocotyle, cotylédons, racine) | Relais des mûres | Pointe de tige (jeunesse, identité) | Pointe de racine (jeunesse, identité) |
+|---|---|---|---|---|
+| base, pas 500 | 100 % | 10 | 0,99, 0,99 | 0,99, 0,99 |
+| 1 : `tor_relay=0 tor_gates=1`, pas 500 | 0 % | 0 | 0,01, 0,01 | 0,44, 0,43 |
+| 1 avec `seed_relay=10`, pas 500 | 0 % | 0,01 | 0,15, 0,09 | 0,45, 0,45 |
+| 2 : 1 plus `ck_skin=1`, pas 1000 | 0 % | 0 | 0,00, 0,00 | 0,33, 0,32 |
+| 3 : 1 plus `identity_self=0.5`, pas 1000 | 0 % | 0 | 0,31, 0,48 (0,86 au pas 200, 0,74 au pas 600) | 0,72, 0,84 |
+
+Planche `sorties/films/planche_embryon_porte.png`, GIF `sorties/films/embryon_porte_jeunesse.gif`
+(carte, 1000 pas).
+
+Lecture.
+- Cause du rajeunissement de l'embryon établie : `tor_relay`. La porte du sucre (`tor_gates`)
+  la retire, et aucune cellule mûre ne rajeunit plus. La correction que proposait l'audit (« le
+  sucre n'active que les cellules capables de se diviser ») est déjà dans `tor_young` ; la fuite
+  passait par le relais.
+- La pointe de tige s'éteint alors, avec ou sans relais de départ : enterrée, elle ne reçoit pas
+  de lumière, et `ck_skin` ne fait de la cytokinine que là où la lumière arrive (essai 2, sans
+  effet). Son identité retombe en 200 pas parce qu'elle ne se tient pas seule : `identity_self`
+  (0,2) est sous `commit_half` (0,3). Dans le réel, la pointe d'un semis à l'obscurité est au
+  repos mais reste un méristème (STM s'entretient, WUS attend la lumière et le sucre, Pfeiffer et
+  al. 2016), et le sucre ne réveille que ce qui l'est resté (Xiong et al. 2013).
+- Essai 3 : une mémoire de 0,5 tient la pointe de racine et ralentit la chute de celle de tige
+  sans l'arrêter. Le calcul le dit : avec `commit_half=0.3` et `commit_steep=4`, la cible de
+  l'identité à `identity_self × identité` n'a de point fixe haut qu'à partir d'une mémoire de
+  0,55 environ (0,6 : point fixe 0,92 ; 0,7 : 0,96). Critère manqué de peu ; trois essais faits.
+- Cause suivante désignée : une identité de méristème qui se tient seule une fois posée (mémoire
+  au-dessus du seuil), à mesurer sur l'embryon puis sur la plantule au ciel, où le risque est
+  qu'un flanc devenu méristème le reste ; c'est alors l'ébauche (`bud_leaves`) qui doit l'en
+  sortir, comme dans le réel (AS1 fait taire KNOX). Rien d'adopté.

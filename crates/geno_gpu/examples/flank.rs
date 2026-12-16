@@ -10,7 +10,8 @@
 //! `judge=1` grows it on the judge instead of the card (slow: every pair at every step), for a
 //! rule the card does not have yet. Then the last column also gives the repressor of the skin
 //! the part holds (`Params::skin_represses`), as a concentration.
-//! `seed_relay` is the relay the seed cell holds at first (an embryo already carries its tip).
+//! `seed_relay` is the relay the shoot tip holds at first (the round seed's one cell, or the cells
+//! of the embryo's shoot tip with `embryo=1`).
 
 use geno_gpu::{Adapter, GpuSim};
 use geno_sim::cells::{RELAY, SUGAR};
@@ -41,8 +42,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             _ => p.set(key, value)?,
         }
     }
-    let mut seed = Cells::seed(&p, capacity, 1.0);
-    seed.h[0][RELAY] = seed_relay;
+    let mut seed = Cells::start(&p, capacity, 1.0)?;
+    // The relay a seed starts with sits in its shoot tip: the round seed's one cell, or the cells
+    // of the embryo's shoot tip (`embryo=1`).
+    for i in 0..seed.count {
+        if seed.count == 1 || seed.origin[i] == geno_sim::embryo::SHOOT_TIP {
+            seed.h[i][RELAY] = seed_relay;
+        }
+    }
     let mut sim: Box<dyn Engine> = if on_judge {
         Box::new(Reference::new(&p, &seed))
     } else {
