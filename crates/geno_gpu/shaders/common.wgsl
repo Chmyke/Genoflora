@@ -26,7 +26,7 @@ struct Params {
     vein_half: f32, vein_pumps: f32, sugar_flow: f32, vein_loads: f32,
     vein_young: f32, vein_steep: f32, made_cytoplasm: f32, pin_axis: f32,
     axis_rate: f32, skin_axis: f32, skin_flat: f32, pin_steep: f32,
-    bud_leaves: f32, relay_inner: f32, tor_gates: f32, pad_w3: f32,
+    bud_leaves: f32, relay_inner: f32, tor_gates: f32, pif_stretch: f32,
     // The sky (mirrors geno_sim::canopy::Lattice): its voxels, turned across, up, across, and
     // the unit vectors toward it.
     sky_inv_width: f32, sky_g1: u32, sky_units: f32, sky_far_depth: f32,

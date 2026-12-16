@@ -257,7 +257,7 @@ fn params_bytes(p: &Params, grid: &Grid, sky: &Lattice, capacity: usize) -> Vec<
         f(p.bud_leaves),
         f(p.relay_inner),
         f(p.tor_gates),
-        f(0.0),
+        f(p.pif_stretch),
         f(sky.inv_width),
         u(sky.g1),
         f(sky.units),

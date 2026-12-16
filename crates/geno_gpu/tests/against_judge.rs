@@ -444,7 +444,22 @@ fn the_bench_seedling_lives_like_on_the_judge() -> Result<(), EngineError> {
             tor_auxin_half: 0.5,
             ..bench
         };
-        for p in [bench, committed, veined, rounds, gated, walled, auxin_woken] {
+        // And with darkness letting cells stretch with little auxin.
+        let etiolated = Params {
+            pif_stretch: 0.7,
+            dark_stretch: 2.0,
+            ..bench
+        };
+        for p in [
+            bench,
+            committed,
+            veined,
+            rounds,
+            gated,
+            walled,
+            auxin_woken,
+            etiolated,
+        ] {
             let mut start = lattice(500, 4096, &p);
             for i in 0..start.count {
                 start.sap[i][geno_sim::cells::SUGAR] = 0.01 * (i % 300) as f32;

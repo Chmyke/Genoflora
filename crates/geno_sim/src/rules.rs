@@ -570,14 +570,10 @@ pub fn finish(me: &Cell, g: &Gathered, p: &Params) -> Cell {
     let yields = if walls { 1.0 - me.wall } else { 1.0 };
     // Light holds that growth back: in the dark a cell stretches faster.
     let dark = 1.0 + p.dark_stretch * (1.0 - lit);
-    let mut eps = p.elong
-        * (ca / (p.e_half + ca))
-        * (p.e_block / (p.e_block + ca))
-        * room
-        * slowed
-        * dark
-        * soft
-        * yields;
+    // In the dark, the PIFs a cell keeps let it stretch even with little auxin (`pif_stretch`).
+    let heard = ca / (p.e_half + ca);
+    let heard = heard + p.pif_stretch * (1.0 - lit) * (1.0 - heard);
+    let mut eps = p.elong * heard * (p.e_block / (p.e_block + ca)) * room * slowed * dark * soft * yields;
     // Growth is paid in sugar: a cell grows only as far as it can pay (`sugar::afford`).
     if p.growth_cost > 0.0 {
         let wanted = even.powi(3) * (1.0 + eps) - volume;
@@ -2233,6 +2229,49 @@ mod tests {
         };
         assert_eq!(gained(&p, open), gained(&plain, open));
         assert!((gained(&plain, deep) / gained(&plain, open) - 1.0).abs() < 1e-3);
+    }
+
+    #[test]
+    fn in_the_dark_a_cell_stretches_without_auxin_as_far_as_its_pifs_let_it() {
+        let p = Params {
+            elong: 0.002,
+            e_half: 0.2,
+            max_half_length: 2.25,
+            growth: 0.0,
+            soil_hardness: 0.0,
+            ..bare()
+        };
+        // Volume gained in one step by a cell holding no auxin, at a height above the origin.
+        let gained = |p: &Params, height: f32| {
+            let c = cell([0.0, height, 0.0], 0.8, [0.0, 0.0]);
+            finish(&c, &Gathered::default(), p).pr[3].powi(3) - 0.8_f32.powi(3)
+        };
+        let (deep, open) = (p.surface - 20.0, p.surface + 20.0);
+        // Off, a cell without auxin does not stretch, in the dark or not.
+        assert_eq!(gained(&p, deep), 0.0);
+        let pif = Params {
+            pif_stretch: 0.5,
+            ..p
+        };
+        // On, it stretches in the dark, half as fast as one full of auxin, and not in the light.
+        assert!(gained(&pif, deep) > 0.0);
+        assert_eq!(gained(&pif, open), 0.0);
+        let full = |p: &Params| {
+            let c = cell([0.0, p.surface - 20.0, 0.0], 0.8, [1.0e6, 0.0]);
+            finish(
+                &c,
+                &Gathered::default(),
+                &Params {
+                    e_block: 1.0e12,
+                    ..*p
+                },
+            )
+            .pr[3]
+                .powi(3)
+                - 0.8_f32.powi(3)
+        };
+        let half = gained(&pif, deep) / full(&pif);
+        assert!((half - 0.5).abs() < 0.02, "{half}");
     }
 
     /// Cosgrove 2005: a cell that has matured stops dividing but stretches on, past the length

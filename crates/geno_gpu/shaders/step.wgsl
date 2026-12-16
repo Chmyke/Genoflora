@@ -375,7 +375,10 @@ fn step(@builtin(global_invocation_id) g: vec3<u32>) {
     }
     let room = max(1.0 - longest(si) / (P.r_div * limit), 0.0);
     // Light holds the lengthening back (mirrors finish).
-    var eps = P.elong * (ca / (P.e_half + ca)) * (P.e_block / (P.e_block + ca)) * room * slowed * (1.0 + P.dark_stretch * (1.0 - lit)) * soft * yields;
+    // In the dark, PIFs let a cell stretch even with little auxin (mirrors finish).
+    var heard_e = ca / (P.e_half + ca);
+    heard_e = heard_e + P.pif_stretch * (1.0 - lit) * (1.0 - heard_e);
+    var eps = P.elong * heard_e * (P.e_block / (P.e_block + ca)) * room * slowed * (1.0 + P.dark_stretch * (1.0 - lit)) * soft * yields;
     // Growth is paid in sugar: only as far as the cell can pay (mirrors sugar::afford).
     if (P.growth_cost > 0.0) {
         let wanted = even * even * even * (1.0 + eps) - vi;

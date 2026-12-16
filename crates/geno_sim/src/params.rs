@@ -274,6 +274,14 @@ pub struct Params {
     /// on its seed reserve stays still while its hypocotyl stretches.
     /// PROTOTYPE (2026-12-16), judge and card, off by default.
     pub tor_auxin: f32,
+    /// How far darkness lets a cell stretch along its growth direction with little auxin, from 0
+    /// (only auxin lets it, as before) to 1 (in full darkness it stretches as if it held plenty).
+    /// In the dark the PIF factors are stable and switch on the genes of cell stretching
+    /// directly, with gibberellins and brassinosteroids; light makes phytochrome break them down
+    /// (Leivar and Quail 2011). A seedling under the soil stretches its hypocotyl even while its
+    /// shoot tip, asleep, makes little auxin.
+    /// PROTOTYPE (2026-12-16), judge and card, off by default.
+    pub pif_stretch: f32,
     /// Auxin a cell holds, by volume, at which sugar wakes it half as far as it could
     /// (`tor_auxin`).
     pub tor_auxin_half: f32,
@@ -572,6 +580,7 @@ impl Params {
             "wall_hardens" => &mut self.wall_hardens,
             "wall_longest" => &mut self.wall_longest,
             "tor_auxin" => &mut self.tor_auxin,
+            "pif_stretch" => &mut self.pif_stretch,
             "tor_auxin_half" => &mut self.tor_auxin_half,
             "relay_half" => &mut self.relay_half,
             "restraint_made" => &mut self.restraint_made,
@@ -734,6 +743,7 @@ impl Default for Params {
             wall_hardens: 0.0,
             wall_longest: 6.0,
             tor_auxin: 0.0,
+            pif_stretch: 0.0,
             tor_auxin_half: 1.0,
             relay_half: 2.0,
             // BALANCE: sets the size of the shoot tip. Measured 2026-12-03 at 32768 cells, step

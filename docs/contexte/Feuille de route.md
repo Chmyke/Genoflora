@@ -4543,3 +4543,41 @@ Lecture.
   l'obscurité tient aussi aux gibbérellines et brassinostéroïdes, que les PIF stabilisés à
   l'obscurité commandent. Le modèle n'a ni ces hormones ni de cotylédons qui fabriquent : c'est un
   choix de modèle, présenté à Mickaël. Rien d'adopté ; `tor_auxin` reste éteint.
+
+### La levée : les PIF étirent à l'obscurité (2026-12-16, lot 5)
+
+Choix de Mickaël (outil de question) : A1, les PIF à l'obscurité. Règle `pif_stretch` (juge et
+carte, éteinte) : à l'obscurité, une cellule s'allonge le long de sa direction même avec peu
+d'auxine, comme si elle en tenait à mesure de `pif_stretch` (les PIF, stables à l'obscurité,
+allument les gènes de l'allongement ; la lumière les fait dégrader par le phytochrome, Leivar et
+Quail 2011). Test `in_the_dark_a_cell_stretches_without_auxin_as_far_as_its_pifs_let_it` ;
+carte contre juge : une huitième plantule, qu'une ligne faussée fait échouer. Logée dans la
+dernière place libre du bloc des réglages (`pad_w3`).
+
+Critère fixé avant (graine 1, pas 8000) : hypocotyle plus long que 37,9, pointe de tige
+endormie (moins de 54 cellules). Génome : lot 4 plus `pif_stretch=0.5`.
+
+| Pas 8000 | Hypocotyle | Rapport | Étirement des cellules | Cotylédons | Racine | Pointe de tige |
+|---|---|---|---|---|---|---|
+| Lot 4 (pointe endormie) | 28,4 x 16,2 | 1,8 | 2,38 | 9,7 sous le sol | 55,9 | 27 cellules |
+| Graine 1 | 67,9 x 21,8 | 3,1 | 7,01 | 4,1 sous le sol | 84,6 | 269 cellules, relais 0,59 |
+| Graine 2 | 67,2 x 21,7 | 3,1 | 7,00 | 6,3 sous le sol | 81,5 | 109 |
+| Graine 3 | 71,5 x 21,8 | 3,3 | 7,00 | 6,1 sous le sol | 82,8 | 93 |
+| Graine 4 | 75,3 x 21,9 | 3,4 | 7,00 | 4,3 sous le sol | 80,4 | 385 |
+
+Planche `sorties/films/planche_levee.png`, GIF `sorties/films/levee.gif`.
+
+Lecture.
+- Atteint, et c'est la séquence réelle de la levée, qu'aucune règle n'écrit : la pointe dort
+  sous le sol pendant que l'hypocotyle s'allonge (60 au pas 4000), la pointe perce le sol, puis
+  se réveille à la lumière (graine 1 : 50 cellules au pas 4000 déjà à l'air, relais 0,17 puis
+  0,59). Le critère « moins de 54 cellules » l'ignorait : la pointe grandit parce qu'elle est
+  sortie, pas sous le sol.
+- Critère final du chantier (10 fois plus long que large, cotylédons sortis) pas atteint : rapport
+  3,1 à 3,4. Deux causes mesurées. Les cellules butent sur la borne `wall_longest` (étirement
+  7,00 sur toutes les graines : borne de la recherche des voisines, pas une cible). Et l'organe
+  s'élargit (11,8 à 21,8) : les cellules mûres grossissent encore en tous sens, alors que dans le
+  réel les microfibrilles posées en travers les en empêchent (Baskin 2005).
+- Vigilance : les PIF étirent aussi la racine, à l'obscurité dans le sol (84 contre 56). Dans le
+  réel, la racine a sa propre zone d'allongement ; à mesurer quand on regardera la racine.
+- Rien d'adopté ; `pif_stretch` reste éteint.
