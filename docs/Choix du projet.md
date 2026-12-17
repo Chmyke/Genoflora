@@ -112,3 +112,15 @@ tests restent tels quels mais deviennent des cibles (module `target`), rapporté
 non par `check.ps1` sans le rendre rouge. Tout le travail suivant se fait sous le ciel.
 Comment annuler : sortir les tests du module `target` (le check redevient rouge) ou revenir avant
 la fusion.
+
+## La plantule de banc adopte les règles de la levée (2026-12-17)
+
+Choix de Mickaël (« ok, fais la suite », à la question d'adopter les règles de la levée) :
+`checks::seedling()` reçoit `tor_relay=0 tor_gates=1 identity_self=0.6 dark_stretch=4
+wall_hardens=0.0001 wall_longest=6 tor_auxin=1 tor_auxin_half=0.3 pif_stretch=0.5
+slide_drag=0.9` (chaîne prête : `sorties/ombre/bench3.txt`, hors dépôt). Les trois premiers
+réglages n'étaient pas nommés dans la question mais les quatre règles ont été mesurées avec eux :
+pris pour avancer. L'embryon (`embryo=1`) n'est pas adopté : c'est le lot 4 du plan de
+l'embryon, décision à part. Les valeurs par défaut de `Params` ne changent pas.
+Comment annuler : rendre à `seedling()` ses valeurs d'avant (`tor_relay=1`, `identity_self=0.2`,
+sans les autres).

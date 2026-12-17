@@ -47,7 +47,9 @@ pub fn bare() -> Params {
 }
 
 /// The bench seedling: the default genome plus what Mickael adopted for it, lot by lot (Feuille
-/// de route, « État actuel », last updated 2026-12-13 with `skin_flat` and `skin_takes`).
+/// de route, « État actuel », last updated 2026-12-17 with the rules of emergence: sugar gates the
+/// relay instead of calling it, identity memory, a buried shoot tip that sleeps, dark stretch,
+/// walls that harden, glued cells).
 /// Probes and films grow it on the card; it is the genome the embryo is judged with.
 pub fn seedling() -> Params {
     Params {
@@ -56,13 +58,14 @@ pub fn seedling() -> Params {
         sugar_spread: 0.01,
         tor_young: 1.0,
         relay_young: 1.0,
-        tor_relay: 1.0,
+        tor_relay: 0.0,
+        tor_gates: 1.0,
         commit_half: 0.3,
         commit_steep: 4.0,
         restraint_dual: 1.0,
         plastid_young: 0.2,
         identity_rate: 0.01,
-        identity_self: 0.2,
+        identity_self: 0.6,
         vein_rate: 0.01,
         vein_half: 0.3,
         vein_pumps: 2.0,
@@ -72,6 +75,13 @@ pub fn seedling() -> Params {
         pin_axis: 1.0,
         skin_flat: 1.0,
         skin_takes: 2.0,
+        dark_stretch: 4.0,
+        wall_hardens: 0.0001,
+        wall_longest: 6.0,
+        tor_auxin: 1.0,
+        tor_auxin_half: 0.3,
+        pif_stretch: 0.5,
+        slide_drag: 0.9,
         ..Params::default()
     }
 }

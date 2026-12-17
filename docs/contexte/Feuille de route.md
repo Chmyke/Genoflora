@@ -250,6 +250,10 @@ Le reste de ce fichier est le journal des mesures : n'y chercher qu'une section 
   l'anneau, sous le seuil des organes. Adopté avec `skin_takes=2` dans la plantule de banc par
   Mickaël (2026-12-13, A1), qui décide aussi de porter `pin_steep` sur la carte. Plantule de
   banc, à ce jour : la précédente plus `skin_flat=1 skin_takes=2`.
+- Levée adoptée (2026-12-17) : la plantule de banc reçoit les règles de la levée (pointe qui
+  dort à l'obscurité, PIF, parois qui durcissent, cellules collées) avec la porte du sucre et la
+  mémoire d'identité ; l'embryon sort de terre, cotylédons dehors. Ouvert : après la levée, la
+  pointe et les cotylédons prolifèrent sous la lumière (« La plantule de banc adopte la levée »).
 - Pics de la peau sans organe (2026-12-12) : ils se rassemblent au sommet, où le relais retient
   la réponse ; les flancs restent pauvres ; renvoi au chantier des taches de la pointe.
 - Ébauches de la pointe (2026-12-12) : la plantule n'en a jamais fait (règle `bud` jamais
@@ -4656,3 +4660,27 @@ Lecture.
   divisions) et une largeur globale de 23,2 (organe courbé, largeur par tranches 17,1). Non
   cherché.
 - Rien d'adopté ; `slide_drag` reste éteint.
+
+### La plantule de banc adopte la levée (2026-12-17)
+
+Décision de Mickaël : adopter les règles de la levée (voir « Choix du projet »). Plantule de
+banc, à ce jour : la précédente avec `tor_relay=0 tor_gates=1 identity_self=0.6`, plus
+`dark_stretch=4 wall_hardens=0.0001 wall_longest=6 tor_auxin=1 tor_auxin_half=0.3
+pif_stretch=0.5 slide_drag=0.9`.
+
+Mesure, carte, pas 8000 puis 16000 :
+
+| | Graine ronde, ancienne plantule | Graine ronde, adoptée | Embryon, adoptée |
+|---|---|---|---|
+| Pas 8000 | 29 103 cellules ; tige 43 x 43 ; racine 24 | 309 cellules ; tige 20 x 11 ; racine 25 | hypocotyle 90 x 17, cotylédons sortis |
+| Pas 16000 | | tige oblique et fine, sortie | pointe 3141 cellules, cotylédons 485 (identité 0,83), hypocotyle 95 x 17, racine 133 |
+
+Planche `sorties/films/planche_plantule_adoptee.png`, GIF `sorties/films/plantule_adoptee.gif`.
+
+Lecture.
+- La graine ronde n'est plus un bloc : une cellule seule, sans auxine, n'est plus réveillée par
+  le seul sucre ; elle pousse lentement en plantule fine. L'embryon devient le vrai départ.
+- Après la levée, sous la lumière, la pointe de l'embryon et ses cotylédons prolifèrent en bloc
+  (les cotylédons prennent l'identité de méristème, 0,83, et la tiennent par sa mémoire). C'est
+  le chantier ouvert des cibles de tige (une pointe qui tient sa taille sous le ciel), désormais
+  à reprendre sur l'embryon.
