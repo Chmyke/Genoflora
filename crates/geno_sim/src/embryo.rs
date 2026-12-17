@@ -360,6 +360,7 @@ pub fn lay(p: &Params, capacity: usize, hormone: f32) -> Result<Cells, String> {
                 bud: 0.0,
                 repressor: 0.0,
                 wall: 0.0,
+                moved: [0.0; 3],
                 sap,
                 meristem: if tip { 1.0 } else { 0.0 },
                 axis: base,

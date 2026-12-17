@@ -20,6 +20,8 @@ pub struct Gathered {
     /// Displacement from pushes and pulls (those of skin cells that hold each other from beyond
     /// the reach of a neighbour included).
     pub disp: [f32; 3],
+    /// Sum of how far each neighbour within reach moved at its last step (`Params::slide_drag`).
+    pub slid: [f32; 3],
     /// Sum over the neighbours of the hormone each would send by passive diffusion, per unit of
     /// diffusion rate.
     pub spread: [f32; 4],
@@ -201,6 +203,9 @@ pub fn interact(me: &Cell, other: &Cell, p: &Params, g: &mut Gathered) {
     g.around[2] += u[2];
     g.neighbours += 1.0;
     g.squeeze += s.max(0.0);
+    for (sum, theirs) in g.slid.iter_mut().zip(other.moved) {
+        *sum += theirs;
+    }
     for ((sum, theirs), mine) in g.shared.iter_mut().zip(other.felt).zip(me.felt) {
         *sum += theirs - mine;
     }
@@ -645,7 +650,16 @@ pub fn finish(me: &Cell, g: &Gathered, p: &Params) -> Cell {
         sap[SUGAR] = (sap[SUGAR] - p.growth_cost * (r.powi(3) - volume)).max(0.0);
     }
     sap[VEIN] = vessels::becomes(p, me.sap[VEIN], dot(&g.flux, &g.flux).sqrt() / volume, me.youth);
-    let mut at = [0, 1, 2].map(|k| pi[k] + held * g.disp[k]);
+    let mut step = g.disp.map(|v| held * v);
+    // A cell glued among its neighbours does not slide past them: its move is drawn toward the
+    // mean move of the neighbours it touches (`slide_drag`). Where the tissue stretches evenly,
+    // that mean is the cell's own move, and nothing changes.
+    if p.slide_drag > 0.0 && g.neighbours > 0.0 {
+        for (v, slid) in step.iter_mut().zip(g.slid) {
+            *v += p.slide_drag * (slid / g.neighbours - *v);
+        }
+    }
+    let mut at = [0, 1, 2].map(|k| pi[k] + step[k]);
     if cut::is_cut(&shape) {
         let (round, shift) = settle_faces(&shape, g, p, r);
         shape = round;
@@ -653,6 +667,11 @@ pub fn finish(me: &Cell, g: &Gathered, p: &Params) -> Cell {
             at[k] += shift[k];
         }
     }
+    let moved = if p.slide_drag > 0.0 {
+        [0, 1, 2].map(|k| at[k] - pi[k])
+    } else {
+        [0.0; 3]
+    };
     Cell {
         pr: [at[0], at[1], at[2], r],
         shape,
@@ -667,6 +686,7 @@ pub fn finish(me: &Cell, g: &Gathered, p: &Params) -> Cell {
         axis: follow_axis(me, p),
         repressor,
         wall,
+        moved,
         origin: me.origin,
     }
 }
@@ -838,6 +858,7 @@ pub fn divide(cells: &mut Cells, p: &Params, epoch: u32) -> usize {
         let axis = cells.axis[i];
         let repressor = cells.repressor[i] * 0.5;
         let wall = cells.wall[i];
+        let moved = cells.moved[i];
         let origin = cells.origin[i];
         for (k, side) in [(i, -1.0), (j, 1.0)] {
             let (pr, shape, lost) = half(&m, &s, &d, side);
@@ -858,6 +879,7 @@ pub fn divide(cells: &mut Cells, p: &Params, epoch: u32) -> usize {
                     axis,
                     repressor,
                     wall,
+                    moved,
                     origin,
                 },
             );
@@ -1097,6 +1119,7 @@ mod tests {
             axis: [0.0; 3],
             repressor: 0.0,
             wall: 0.0,
+            moved: [0.0; 3],
             origin: 0,
         }
     }
@@ -2229,6 +2252,46 @@ mod tests {
         };
         assert_eq!(gained(&p, open), gained(&plain, open));
         assert!((gained(&plain, deep) / gained(&plain, open) - 1.0).abs() < 1e-3);
+    }
+
+    #[test]
+    fn a_glued_cell_follows_the_moves_of_its_neighbours_instead_of_sliding_past_them() {
+        let p = Params {
+            growth: 0.0,
+            elong: 0.0,
+            ..bare()
+        };
+        let c = cell([0.0, p.surface + 20.0, 0.0], 0.8, [0.0, 0.0]);
+        // Two neighbours that both moved 0.1 along x; the cell itself is pushed 0.1 along z.
+        let g = Gathered {
+            disp: [0.0, 0.0, 0.1],
+            slid: [0.2, 0.0, 0.0],
+            neighbours: 2.0,
+            ..Gathered::default()
+        };
+        let moved = |p: &Params| {
+            let next = finish(&c, &g, p);
+            [0, 1, 2].map(|k| next.pr[k] - c.pr[k])
+        };
+        // Off, it slides past them, and keeps no move.
+        let free = moved(&p);
+        assert!(free[0].abs() < 1e-6 && (free[2] - 0.1).abs() < 1e-6, "{free:?}");
+        assert_eq!(finish(&c, &g, &p).moved, [0.0; 3]);
+        // Glued, its move is drawn halfway toward theirs, and it keeps that move.
+        let glued = Params { slide_drag: 0.5, ..p };
+        let held = moved(&glued);
+        assert!(
+            (held[0] - 0.05).abs() < 1e-6 && (held[2] - 0.05).abs() < 1e-6,
+            "{held:?}"
+        );
+        assert_eq!(finish(&c, &g, &glued).moved, held);
+        // Moving like them, it is not held back.
+        let along = Gathered {
+            disp: [0.1, 0.0, 0.0],
+            ..g
+        };
+        let next = finish(&c, &along, &glued);
+        assert!((next.pr[0] - c.pr[0] - 0.1).abs() < 1e-6);
     }
 
     #[test]

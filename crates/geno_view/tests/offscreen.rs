@@ -199,3 +199,20 @@ fn a_half_cell_shows_its_flat_face() -> Result<(), EngineError> {
     );
     Ok(())
 }
+
+/// The view reads the card's per-cell buffer of life directly: its copy of the layout must be
+/// the card's, or every cell after the first reads another cell's youth (2026-12-17: a sixth row
+/// added on the card scattered young cells across the drawn hypocotyl).
+#[test]
+fn the_view_reads_the_cells_life_laid_out_as_the_card_writes_it() {
+    let line = |source: &str| {
+        source
+            .lines()
+            .find(|l| l.starts_with("struct Life "))
+            .map(str::to_owned)
+    };
+    let card = line(include_str!("../../geno_gpu/shaders/common.wgsl"));
+    let view = line(include_str!("../shaders/cells.wgsl"));
+    assert!(card.is_some());
+    assert_eq!(card, view);
+}

@@ -282,6 +282,14 @@ pub struct Params {
     /// shoot tip, asleep, makes little auxin.
     /// PROTOTYPE (2026-12-16), judge and card, off by default.
     pub pif_stretch: f32,
+    /// How far a cell's move is drawn, every step, toward the mean move its touching neighbours
+    /// made at their last step, from 0 (cells slide freely past each other, as before) up to,
+    /// but not reaching, 1. Plant cells are glued to their neighbours by the middle lamella and do not slide past
+    /// them; a tissue only deforms as a whole. Where it stretches evenly, the mean move of the
+    /// neighbours is the cell's own, and nothing is held back; only sliding is (measured
+    /// 2026-12-17: the cells of a stretching hypocotyl slide into side-by-side files).
+    /// PROTOTYPE (2026-12-17), judge and card, off by default.
+    pub slide_drag: f32,
     /// Auxin a cell holds, by volume, at which sugar wakes it half as far as it could
     /// (`tor_auxin`).
     pub tor_auxin_half: f32,
@@ -581,6 +589,7 @@ impl Params {
             "wall_longest" => &mut self.wall_longest,
             "tor_auxin" => &mut self.tor_auxin,
             "pif_stretch" => &mut self.pif_stretch,
+            "slide_drag" => &mut self.slide_drag,
             "tor_auxin_half" => &mut self.tor_auxin_half,
             "relay_half" => &mut self.relay_half,
             "restraint_made" => &mut self.restraint_made,
@@ -744,6 +753,7 @@ impl Default for Params {
             wall_longest: 6.0,
             tor_auxin: 0.0,
             pif_stretch: 0.0,
+            slide_drag: 0.0,
             tor_auxin_half: 1.0,
             relay_half: 2.0,
             // BALANCE: sets the size of the shoot tip. Measured 2026-12-03 at 32768 cells, step

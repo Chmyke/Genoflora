@@ -4611,3 +4611,48 @@ côte. Les microfibrilles en travers n'y changeraient rien : une cellule végét
 collée à ses voisines par la lamelle moyenne. C'est la cause déjà désignée sur la peau
 (2026-12-05 et suivants) et laissée en choix d'architecture ; l'hypocotyle, qui ne fait que
 s'allonger sans se diviser, en est le cas le plus net. Soumis à Mickaël.
+
+### Des cellules qui ne glissent pas (2026-12-17, lot 6, suite)
+
+Choix de Mickaël (outil de question) : A1, frottement entre voisines. Règle `slide_drag` (juge et
+carte, éteinte) : chaque cellule garde son dernier déplacement (`Cell::moved`, sixième rangée `f`
+du tampon de vie sur la carte) ; son déplacement est tiré, à mesure de `slide_drag`, vers le
+déplacement moyen de ses voisines au contact. Là où le tissu s'étire d'un seul tenant, ce
+déplacement moyen est le sien et rien n'est retenu ; seul le glissement l'est (lamelle moyenne).
+Test `a_glued_cell_follows_the_moves_of_its_neighbours_instead_of_sliding_past_them` ; carte
+contre juge : une neuvième plantule, qu'une ligne faussée fait échouer. Le bloc des réglages
+gagne une rangée (720 octets).
+
+Piège trouvé : la vue (`geno_view/shaders/cells.wgsl`) lit le tampon de vie de la carte avec sa
+propre copie de la structure ; la rangée ajoutée a décalé toutes les cellules et dessiné des
+cellules jeunes dans tout l'hypocotyle. Corrigé, et test
+`the_view_reads_the_cells_life_laid_out_as_the_card_writes_it` (les deux copies doivent être
+identiques ; l'ancienne le fait échouer).
+
+Critère fixé avant (graine 1, pas 8000, génome du lot 5) : largeur par tranches sous 15 (20 sans
+la règle), longueur au-delà de 76,4, la plante sort toujours de terre.
+
+| | Hypocotyle (long x large) | Largeur par tranches | Rapport | Cotylédons |
+|---|---|---|---|---|
+| Sans la règle, graine 1, pas 8000 | 76,4 x 20,1 | 19,9 | 3,8 | 4,1 sous le sol |
+| `slide_drag=0.5`, graine 1, pas 8000 | 71,9 x 20,0 | 20,2 | 3,6 | 3,9 sous le sol |
+| `slide_drag=0.9`, graine 1, pas 4000 | 75,2 x 15,9 | 16,1 | 4,7 | 6,5 au-dessus |
+| `slide_drag=0.9`, graine 1, pas 8000 | 89,7 x 16,8 | 16,3 | 5,3 | 8,9 au-dessus |
+| graine 2 | 85,7 x 18,0 | 17,5 | 4,8 | 13,2 sous le sol |
+| graine 3 | 84,4 x 16,8 | 16,7 | 5,0 | 4,8 au-dessus |
+| graine 4 | 83,8 x 23,2 | 17,1 | 3,6 | 7,8 au-dessus |
+
+Planche `sorties/films/planche_colle.png`, GIF `sorties/films/colle.gif`.
+
+Lecture.
+- Atteint : longueur (84 à 90 sur les quatre graines) ; la plante sort de terre ; les
+  cotylédons sortent du sol sur trois graines sur quatre, une première.
+- Pas atteint : largeur par tranches 16,3 à 17,5 (critère 15). L'hypocotyle s'élargit encore
+  (11,7 au départ), moins. À 0,5 la règle ne fait rien : une part de l'élargissement est un
+  mouvement d'ensemble, que la règle laisse passer par construction ; seul un frottement fort
+  (0,9) retient le reste. Une paroi partagée, qui retient l'écart et pas seulement la vitesse,
+  irait plus loin (A2 de la question), à plus grand coût.
+- Graine 2 : cotylédons plus bas qu'au départ ; graine 4 : 492 cellules d'hypocotyle (des
+  divisions) et une largeur globale de 23,2 (organe courbé, largeur par tranches 17,1). Non
+  cherché.
+- Rien d'adopté ; `slide_drag` reste éteint.

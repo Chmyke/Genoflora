@@ -450,6 +450,11 @@ fn the_bench_seedling_lives_like_on_the_judge() -> Result<(), EngineError> {
             dark_stretch: 2.0,
             ..bench
         };
+        // And with cells drawn toward the moves of their neighbours.
+        let glued = Params {
+            slide_drag: 0.6,
+            ..bench
+        };
         for p in [
             bench,
             committed,
@@ -459,6 +464,7 @@ fn the_bench_seedling_lives_like_on_the_judge() -> Result<(), EngineError> {
             walled,
             auxin_woken,
             etiolated,
+            glued,
         ] {
             let mut start = lattice(500, 4096, &p);
             for i in 0..start.count {
@@ -475,6 +481,8 @@ fn the_bench_seedling_lives_like_on_the_judge() -> Result<(), EngineError> {
                 start.origin[i] = (i % 6) as u32;
                 // Walls from soft to rigid.
                 start.wall[i] = (i % 4) as f32 / 3.0;
+                // Last moves every way.
+                start.moved[i] = [0.01 * (t * 1.3).sin(), 0.01 * t.cos(), 0.005 * (i % 3) as f32];
             }
             let mut gpu = GpuSim::new(&p, &start, adapter)?;
             let gap = gap_to_judge(&mut gpu, &p, &start, exact_steps(adapter))?;

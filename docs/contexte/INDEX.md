@@ -50,4 +50,5 @@
 | Pointe de tige qui dort à l'obscurité (`tor_auxin`, sucre et auxine, Li 2017), ce qui nourrit l'allongement | Feuille de route, « Une pointe de tige qui dort à l'obscurité » |
 | Levée : PIF qui étirent à l'obscurité (`pif_stretch`), pointe qui se réveille à l'air | Feuille de route, « La levée » |
 | Hypocotyle qui s'élargit : cellules qui glissent, mesure de largeur corrigée (`girth`, largeur des cellules) | Feuille de route, « Pourquoi l'hypocotyle s'élargit » |
+| Cellules qui ne glissent pas (`slide_drag`, `Cell::moved`), cotylédons hors du sol ; copie de la structure de vie dans la vue | Feuille de route, « Des cellules qui ne glissent pas » |
 | Embryon de la graine : design, plan, lot 1 (`geno_sim::embryo`, `Cells::start`, `Cell::origin`, `rules::SEND`) ; la réserve rajeunit l'embryon | `docs/Embryon de la graine.md`, `docs/Plan de l'embryon.md`, Feuille de route, « L'embryon posé » |

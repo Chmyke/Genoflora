@@ -231,6 +231,7 @@ mod tests {
             axis: [0.0; 3],
             repressor: 0.0,
             wall: 0.0,
+            moved: [0.0; 3],
             origin: 0,
         }
     }

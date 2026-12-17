@@ -163,6 +163,8 @@ fn step(@builtin(global_invocation_id) g: vec3<u32>) {
     var around = vec3<f32>(0.0);
     var neighbours = 0.0;
     var squeeze = 0.0;
+    // How far the neighbours within reach moved at their last step (mirrors Gathered::slid).
+    var slid = vec3<f32>(0.0);
     // What the neighbours do to the cell, direction by direction (mirrors Gathered::press):
     // xx, yy, zz then xy, xz, yz.
     var press_d = vec3<f32>(0.0);
@@ -228,6 +230,7 @@ fn step(@builtin(global_invocation_id) g: vec3<u32>) {
                     around += u;
                     neighbours += 1.0;
                     squeeze += max(s, 0.0);
+                    slid += theirs.f.xyz;
                     shared_d += vec3<f32>(theirs.a.z, theirs.a.w, theirs.b.x) - felt_d;
                     shared_o += theirs.b.yzw - felt_o;
                     let vj = q.w * q.w * q.w;
@@ -391,7 +394,12 @@ fn step(@builtin(global_invocation_id) g: vec3<u32>) {
     var grown = with_dir(grow_along(grow_even(si, even / pi.w), a, eps), a);
     grown.c.w = facing;
     let r = even * pow(1.0 + eps, 1.0 / 3.0);
-    var at = pi.xyz + held * disp;
+    var moving = held * disp;
+    // Glued cells do not slide past their neighbours (mirrors finish).
+    if (P.slide_drag > 0.0 && neighbours > 0.0) {
+        moving += P.slide_drag * (slid / neighbours - moving);
+    }
+    var at = pi.xyz + moving;
     // Flat faces: pressed ones meet halfway, free ones round off; the volume is kept, and a cell
     // left with no face is centred on its ellipsoid again (mirrors rules::settle_faces).
     if (is_cut(grown)) {
@@ -413,6 +421,8 @@ fn step(@builtin(global_invocation_id) g: vec3<u32>) {
     }
     shape_out[i] = grown;
     pos_out[i] = vec4<f32>(at, r);
+    var moved = vec3<f32>(0.0);
+    if (P.slide_drag > 0.0) { moved = at - pi.xyz; }
     // Pumps: toward richer neighbours, along the flow, down (mirrors rules::polarise).
     let follow = ca / (P.pin_switch + ca);
     let uphill = (1.0 - follow) / max(richness, 1e-12);
@@ -504,5 +514,6 @@ fn step(@builtin(global_invocation_id) g: vec3<u32>) {
         vec4<f32>(sugar, vein, mine.d.zw),
         // The axis follows where the pumps sat, slowly (mirrors rules::follow_axis).
         // e.w is the lineage tag (Cell::origin): kept as it is.
-        vec4<f32>(mine.e.xyz + P.axis_rate * (qi - mine.e.xyz), mine.e.w));
+        vec4<f32>(mine.e.xyz + P.axis_rate * (qi - mine.e.xyz), mine.e.w),
+        vec4<f32>(moved, 0.0));
 }

@@ -35,6 +35,7 @@ struct Params {
     sky_bz: f32, sky_near: f32, sky_near_depth: f32, ck_skin: f32,
     skin_represses: f32, repress_diffusion: f32, repress_decay: f32, repress_half: f32,
     wall_hardens: f32, wall_longest: f32, tor_auxin: f32, tor_auxin_half: f32,
+    slide_drag: f32, pad_y1: f32, pad_y2: f32, pad_y3: f32,
     sky_rays: array<vec4<f32>, 9>,
 }
 struct State { count: u32, epoch: u32, pad0: u32, pad1: u32 }
@@ -49,7 +50,8 @@ struct Tagged { h: vec4<f32>, id: u32 }
 // own axis (xyz to its root end, the part of the embryo it comes from as an exact whole
 // number). Mirrors Cell::felt, Cell::meristem, Cell::bud, Cell::repressor, Cell::wall, Cell::sap,
 // Cell::axis and Cell::origin.
-struct Life { a: vec4<f32>, b: vec4<f32>, c: vec4<f32>, d: vec4<f32>, e: vec4<f32> }
+// f = (how far the cell moved at its last step, -), see Cell::moved.
+struct Life { a: vec4<f32>, b: vec4<f32>, c: vec4<f32>, d: vec4<f32>, e: vec4<f32>, f: vec4<f32> }
 
 // Cell shape, mirrors geno_sim::shape (same 112 bytes): the ellipsoid x^T N x = 1 and the growth
 // direction. a = (n00, n11, n22, n01), b = (n02, n12, dir x, dir y), c = (dir z, half-length, -,

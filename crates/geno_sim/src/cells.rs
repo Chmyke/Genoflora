@@ -79,6 +79,9 @@ pub struct Cell {
     /// Stiffness of the wall (`Params::wall_hardens`): 0 soft, 1 rigid. Zero while that rule is
     /// off.
     pub wall: f32,
+    /// How far the cell moved at its last step (`Params::slide_drag`): zero while that rule is
+    /// off, and at the start.
+    pub moved: [f32; 3],
     /// Which part of the embryo the cell comes from (`embryo::ROOT` and the others; 0: none, the
     /// round seed). A lineage tag handed to both daughters, read by no rule: only measures and
     /// views read it, to tell a hypocotyl from a cotyledon once the plant has grown.
@@ -103,6 +106,7 @@ pub struct Cells {
     pub axis: Vec<[f32; 3]>,
     pub repressor: Vec<f32>,
     pub wall: Vec<f32>,
+    pub moved: Vec<[f32; 3]>,
     pub origin: Vec<u32>,
 }
 
@@ -124,6 +128,7 @@ impl Cells {
             axis: vec![[0.0; 3]; capacity],
             repressor: vec![0.0; capacity],
             wall: vec![0.0; capacity],
+            moved: vec![[0.0; 3]; capacity],
             origin: vec![0; capacity],
         }
     }
@@ -167,6 +172,7 @@ impl Cells {
                 axis: g,
                 repressor: 0.0,
                 wall: 0.0,
+                moved: [0.0; 3],
                 origin: 0,
             },
         );
@@ -212,6 +218,7 @@ impl Cells {
             axis: self.axis[i],
             repressor: self.repressor[i],
             wall: self.wall[i],
+            moved: self.moved[i],
             origin: self.origin[i],
         }
     }
@@ -230,6 +237,7 @@ impl Cells {
         self.axis[i] = cell.axis;
         self.repressor[i] = cell.repressor;
         self.wall[i] = cell.wall;
+        self.moved[i] = cell.moved;
         self.origin[i] = cell.origin;
     }
 
