@@ -477,7 +477,7 @@ fn step(@builtin(global_invocation_id) g: vec3<u32>) {
         target_id = dc / (pow(P.commit_half, P.commit_steep) + dc);
     }
     // A new organ silences the meristem genes (mirrors fate::identity, Params::bud_leaves).
-    target_id = target_id * (1.0 - min(P.bud_leaves * mine.c.y, 1.0));
+    target_id = target_id * (1.0 - min(P.bud_leaves * mine.c.y + P.organ_silences * mine.f.w, 1.0));
     let meristem = mine.c.x + P.identity_rate * (target_id - mine.c.x);
     // A young skin cell switches on a new organ where its auxin peaks (mirrors finish).
     // Only as far as the cell hears cytokinin, and held down by the relay (see `rules::finish`).
@@ -515,5 +515,5 @@ fn step(@builtin(global_invocation_id) g: vec3<u32>) {
         // The axis follows where the pumps sat, slowly (mirrors rules::follow_axis).
         // e.w is the lineage tag (Cell::origin): kept as it is.
         vec4<f32>(mine.e.xyz + P.axis_rate * (qi - mine.e.xyz), mine.e.w),
-        vec4<f32>(moved, 0.0));
+        vec4<f32>(moved, mine.f.w));
 }

@@ -82,6 +82,10 @@ pub struct Cell {
     /// How far the cell moved at its last step (`Params::slide_drag`): zero while that rule is
     /// off, and at the start.
     pub moved: [f32; 3],
+    /// How far the cell holds the genes of a lateral organ that keep the meristem's identity off
+    /// for good (AS1 and AS2 against KNOX, `Params::organ_silences`), from 0 to 1. The embryo lays
+    /// it in its cotyledons; daughters inherit it.
+    pub organ: f32,
     /// Which part of the embryo the cell comes from (`embryo::ROOT` and the others; 0: none, the
     /// round seed). A lineage tag handed to both daughters, read by no rule: only measures and
     /// views read it, to tell a hypocotyl from a cotyledon once the plant has grown.
@@ -107,6 +111,7 @@ pub struct Cells {
     pub repressor: Vec<f32>,
     pub wall: Vec<f32>,
     pub moved: Vec<[f32; 3]>,
+    pub organ: Vec<f32>,
     pub origin: Vec<u32>,
 }
 
@@ -129,6 +134,7 @@ impl Cells {
             repressor: vec![0.0; capacity],
             wall: vec![0.0; capacity],
             moved: vec![[0.0; 3]; capacity],
+            organ: vec![0.0; capacity],
             origin: vec![0; capacity],
         }
     }
@@ -173,6 +179,7 @@ impl Cells {
                 repressor: 0.0,
                 wall: 0.0,
                 moved: [0.0; 3],
+                organ: 0.0,
                 origin: 0,
             },
         );
@@ -219,6 +226,7 @@ impl Cells {
             repressor: self.repressor[i],
             wall: self.wall[i],
             moved: self.moved[i],
+            organ: self.organ[i],
             origin: self.origin[i],
         }
     }
@@ -238,6 +246,7 @@ impl Cells {
         self.repressor[i] = cell.repressor;
         self.wall[i] = cell.wall;
         self.moved[i] = cell.moved;
+        self.organ[i] = cell.organ;
         self.origin[i] = cell.origin;
     }
 

@@ -52,4 +52,5 @@
 | Hypocotyle qui s'élargit : cellules qui glissent, mesure de largeur corrigée (`girth`, largeur des cellules) | Feuille de route, « Pourquoi l'hypocotyle s'élargit » |
 | Cellules qui ne glissent pas (`slide_drag`, `Cell::moved`), cotylédons hors du sol ; copie de la structure de vie dans la vue | Feuille de route, « Des cellules qui ne glissent pas » |
 | Plantule de banc avec la levée adoptée, ce qui reste ouvert après la levée | Feuille de route, « La plantule de banc adopte la levée » ; Choix du projet |
+| Plantule de banc partant de l'embryon ; cotylédons organes (`organ_silences`, `Cell::organ`) | Feuille de route, « L'embryon devient le départ » |
 | Embryon de la graine : design, plan, lot 1 (`geno_sim::embryo`, `Cells::start`, `Cell::origin`, `rules::SEND`) ; la réserve rajeunit l'embryon | `docs/Embryon de la graine.md`, `docs/Plan de l'embryon.md`, Feuille de route, « L'embryon posé » |

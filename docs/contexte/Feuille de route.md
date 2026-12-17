@@ -4684,3 +4684,39 @@ Lecture.
   (les cotylédons prennent l'identité de méristème, 0,83, et la tiennent par sa mémoire). C'est
   le chantier ouvert des cibles de tige (une pointe qui tient sa taille sous le ciel), désormais
   à reprendre sur l'embryon.
+
+### L'embryon devient le départ ; les cotylédons restent des organes (2026-12-17)
+
+Consigne de Mickaël : décider seul et enchaîner. Décidé : la plantule de banc part de l'embryon
+(`embryo=1` dans `checks::seedling()`, lot 4 du plan de l'embryon) ; la graine ronde ne pousse
+plus qu'en plantule lente sous les règles adoptées, et l'embryon est le départ réel.
+
+Mesure (plantule adoptée, embryon, sonde `parts`, graine 1) : à la lumière, la pointe sortie fait
+monter son relais (0,49 au pas 8000) ; les cotylédons voisins le reçoivent, prennent l'identité de
+méristème (0,57 puis 0,83) et prolifèrent (62 à 485 cellules au pas 16000).
+
+Cause réelle : les cotylédons et les feuilles sont des organes ; AS1 et AS2 y tiennent éteints les
+gènes KNOX (STM), pour de bon, et les filles le gardent (Byrne et al. 2000 ; Lodha et al. 2013).
+Règle `organ_silences` (juge et carte, éteinte par défaut) : un état `Cell::organ` (voie f.w du
+tampon de vie), posé à 1 par l'embryon dans ses cotylédons, hérité, éteint l'identité de méristème
+à mesure de `organ_silences`. Test `an_organ_never_takes_the_meristem_identity_whatever_calls_it` ;
+carte contre juge (neuvième plantule), qu'une ligne faussée fait échouer.
+
+Critère fixé avant (graine 1, pas 16000) : identité des cotylédons sous 0,1, moins du double de
+leurs 62 cellules.
+
+| Pas 16000 | Cotylédons (cellules, identité) | Cotylédons / sol | Hypocotyle | Pointe de tige |
+|---|---|---|---|---|
+| Sans la règle | 485, 0,83 | 28,6 sous | 95,3 x 17,0 | 3141 cellules |
+| `organ_silences=1` | 62, 0,00 | 4,9 au-dessus | 114,5 x 17,9 (rapport 6,4) | 4812 cellules |
+
+Planche `sorties/films/planche_cotyledons_organes.png`, GIF `sorties/films/cotyledons_organes.gif`.
+
+Lecture.
+- Atteint : les cotylédons restent des organes et restent dehors ; l'hypocotyle s'allonge encore.
+  Adopté dans la plantule de banc (pour avancer, sur la consigne de décider seul).
+- Reste, et c'est le cœur des cibles de tige : à la lumière, toutes les filles de la pointe
+  gardent l'identité de méristème (0,94, mémoire à 0,6) et la lignée fait un bloc qui part de
+  côté. Dans le réel, les filles quittent la pointe dans les ébauches de feuilles, qui deviennent
+  à leur tour des organes : chantier des organes, à reprendre maintenant sur l'embryon, avec
+  `organ` comme état d'arrivée d'une ébauche.

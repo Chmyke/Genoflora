@@ -124,3 +124,11 @@ pris pour avancer. L'embryon (`embryo=1`) n'est pas adopté : c'est le lot 4 du 
 l'embryon, décision à part. Les valeurs par défaut de `Params` ne changent pas.
 Comment annuler : rendre à `seedling()` ses valeurs d'avant (`tor_relay=1`, `identity_self=0.2`,
 sans les autres).
+
+## La plantule de banc part de l'embryon, ses cotylédons sont des organes (2026-12-17, pour avancer)
+
+Consigne de Mickaël : « prends la décision qui te semble la meilleure et enchaîne ». Décidé :
+`embryo=1` et `organ_silences=1` dans `checks::seedling()`. Raisons : l'embryon est le départ
+réel et la graine ronde ne pousse plus bien sous les règles adoptées ; les cotylédons qui
+prennent l'identité de méristème sont une erreur mesurée, corrigée par une cause réelle.
+Comment annuler : retirer ces deux réglages de `seedling()`.

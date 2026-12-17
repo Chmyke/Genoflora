@@ -290,6 +290,14 @@ pub struct Params {
     /// 2026-12-17: the cells of a stretching hypocotyl slide into side-by-side files).
     /// PROTOTYPE (2026-12-17), judge and card, off by default.
     pub slide_drag: f32,
+    /// How far the genes of a lateral organ (`Cell::organ`) keep the meristem's identity off,
+    /// from 0 (they do nothing, as before) to 1. In cotyledons and leaves AS1 and AS2 keep the
+    /// KNOX genes (STM) off for good, a state their daughters keep (Byrne et al. 2000; Lodha et
+    /// al. 2013): an organ never turns back into a meristem, whatever signal of the tip reaches
+    /// it (measured 2026-12-17: lit cotyledons took the meristem's identity, 0.83, and
+    /// proliferated).
+    /// PROTOTYPE (2026-12-17), judge and card, off by default.
+    pub organ_silences: f32,
     /// Auxin a cell holds, by volume, at which sugar wakes it half as far as it could
     /// (`tor_auxin`).
     pub tor_auxin_half: f32,
@@ -590,6 +598,7 @@ impl Params {
             "tor_auxin" => &mut self.tor_auxin,
             "pif_stretch" => &mut self.pif_stretch,
             "slide_drag" => &mut self.slide_drag,
+            "organ_silences" => &mut self.organ_silences,
             "tor_auxin_half" => &mut self.tor_auxin_half,
             "relay_half" => &mut self.relay_half,
             "restraint_made" => &mut self.restraint_made,
@@ -754,6 +763,7 @@ impl Default for Params {
             tor_auxin: 0.0,
             pif_stretch: 0.0,
             slide_drag: 0.0,
+            organ_silences: 0.0,
             tor_auxin_half: 1.0,
             relay_half: 2.0,
             // BALANCE: sets the size of the shoot tip. Measured 2026-12-03 at 32768 cells, step

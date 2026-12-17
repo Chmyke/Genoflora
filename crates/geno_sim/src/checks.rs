@@ -49,7 +49,8 @@ pub fn bare() -> Params {
 /// The bench seedling: the default genome plus what Mickael adopted for it, lot by lot (Feuille
 /// de route, « État actuel », last updated 2026-12-17 with the rules of emergence: sugar gates the
 /// relay instead of calling it, identity memory, a buried shoot tip that sleeps, dark stretch,
-/// walls that harden, glued cells).
+/// walls that harden, glued cells), starting from the organised embryo (`Cells::start`), whose
+/// cotyledons are organs that never turn into a meristem (`organ_silences`).
 /// Probes and films grow it on the card; it is the genome the embryo is judged with.
 pub fn seedling() -> Params {
     Params {
@@ -82,6 +83,8 @@ pub fn seedling() -> Params {
         tor_auxin_half: 0.3,
         pif_stretch: 0.5,
         slide_drag: 0.9,
+        embryo: 1.0,
+        organ_silences: 1.0,
         ..Params::default()
     }
 }

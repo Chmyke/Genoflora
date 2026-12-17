@@ -276,7 +276,7 @@ fn params_bytes(p: &Params, grid: &Grid, sky: &Lattice, capacity: usize) -> Vec<
         f(p.tor_auxin),
         f(p.tor_auxin_half),
         f(p.slide_drag),
-        f(0.0),
+        f(p.organ_silences),
         f(0.0),
         f(0.0),
     ])
@@ -849,6 +849,7 @@ impl GpuSim {
             // on it.
             cells.origin[i] = life[19] as u32;
             cells.moved[i].copy_from_slice(&life[20..23]);
+            cells.organ[i] = life[23];
         }
         Ok(cells)
     }
@@ -895,7 +896,7 @@ impl GpuSim {
                     cells.moved[i][0],
                     cells.moved[i][1],
                     cells.moved[i][2],
-                    0.0,
+                    cells.organ[i],
                 ]
             })
             .collect();

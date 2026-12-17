@@ -361,6 +361,8 @@ pub fn lay(p: &Params, capacity: usize, hormone: f32) -> Result<Cells, String> {
                 repressor: 0.0,
                 wall: 0.0,
                 moved: [0.0; 3],
+                // Cotyledons are organs: their genes keep the meristem's identity off.
+                organ: if part == COTYLEDON { 1.0 } else { 0.0 },
                 sap,
                 meristem: if tip { 1.0 } else { 0.0 },
                 axis: base,
@@ -406,8 +408,10 @@ mod tests {
 
     #[test]
     fn the_round_seed_stays_when_the_embryo_is_off() {
-        let p = seedling();
-        assert_eq!(p.embryo, 0.0);
+        let p = Params {
+            embryo: 0.0,
+            ..seedling()
+        };
         assert_eq!(Cells::start(&p, 64, 1.0), Ok(Cells::seed(&p, 64, 1.0)));
         assert!(Cells::start(&embryo(), 1 << 14, 1.0).is_ok_and(|c| c.count > 100));
     }

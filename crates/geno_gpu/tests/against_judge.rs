@@ -451,8 +451,10 @@ fn the_bench_seedling_lives_like_on_the_judge() -> Result<(), EngineError> {
             ..bench
         };
         // And with cells drawn toward the moves of their neighbours.
+        // (and with the genes of an organ keeping some cells out of the meristem).
         let glued = Params {
             slide_drag: 0.6,
+            organ_silences: 1.0,
             ..bench
         };
         for p in [
@@ -481,6 +483,8 @@ fn the_bench_seedling_lives_like_on_the_judge() -> Result<(), EngineError> {
                 start.origin[i] = (i % 6) as u32;
                 // Walls from soft to rigid.
                 start.wall[i] = (i % 4) as f32 / 3.0;
+                // Some cells of an organ.
+                start.organ[i] = (i % 2) as f32;
                 // Last moves every way.
                 start.moved[i] = [0.01 * (t * 1.3).sin(), 0.01 * t.cos(), 0.005 * (i % 3) as f32];
             }

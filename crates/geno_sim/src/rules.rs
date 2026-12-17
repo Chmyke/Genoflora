@@ -610,7 +610,9 @@ pub fn finish(me: &Cell, g: &Gathered, p: &Params) -> Cell {
         p,
         me.meristem,
         (ca / (p.youth_half + ca) + told + me.bud).min(1.0),
-        (p.bud_leaves * me.bud).min(1.0),
+        // A new organ leaving the meristem (`bud_leaves`), or an organ that already is one
+        // (`organ_silences`), keeps the identity off.
+        (p.bud_leaves * me.bud + p.organ_silences * me.organ).min(1.0),
     );
     // The flank of a shoot answers auxin in its own way: where the auxin of the skin peaks, its
     // cells switch on genes that make them proliferate (AINTEGUMENTA and PLETHORA, through
@@ -687,6 +689,7 @@ pub fn finish(me: &Cell, g: &Gathered, p: &Params) -> Cell {
         repressor,
         wall,
         moved,
+        organ: me.organ,
         origin: me.origin,
     }
 }
@@ -859,6 +862,7 @@ pub fn divide(cells: &mut Cells, p: &Params, epoch: u32) -> usize {
         let repressor = cells.repressor[i] * 0.5;
         let wall = cells.wall[i];
         let moved = cells.moved[i];
+        let organ = cells.organ[i];
         let origin = cells.origin[i];
         for (k, side) in [(i, -1.0), (j, 1.0)] {
             let (pr, shape, lost) = half(&m, &s, &d, side);
@@ -880,6 +884,7 @@ pub fn divide(cells: &mut Cells, p: &Params, epoch: u32) -> usize {
                     repressor,
                     wall,
                     moved,
+                    organ,
                     origin,
                 },
             );
@@ -1120,6 +1125,7 @@ mod tests {
             repressor: 0.0,
             wall: 0.0,
             moved: [0.0; 3],
+            organ: 0.0,
             origin: 0,
         }
     }
@@ -1312,6 +1318,38 @@ mod tests {
         // On, it leaves the meristem and its own genes keep it as young.
         let (m, y) = settle(&Params { bud_leaves: 1.0, ..p });
         assert!(m < 0.25 && (y - 0.8).abs() < 0.01, "{m} {y}");
+    }
+
+    #[test]
+    fn an_organ_never_takes_the_meristem_identity_whatever_calls_it() {
+        let p = Params {
+            identity_rate: 0.05,
+            identity_self: 0.6,
+            commit_half: 0.3,
+            commit_steep: 4.0,
+            ..bare()
+        };
+        // A cell of a cotyledon, not meristematic, soaked in relay (the tip's call).
+        let settle = |p: &Params| {
+            let mut c = cell([0.0, p.surface + 20.0, 0.0], 1.0, [0.0; 2]);
+            (c.meristem, c.organ) = (0.0, 1.0);
+            c.h[3] = 1.0e4;
+            for _ in 0..3000 {
+                c.meristem = finish(&c, &Gathered::default(), p).meristem;
+            }
+            c.meristem
+        };
+        // Off, the call makes it meristematic.
+        assert!(settle(&p) > 0.9);
+        // On, its organ genes keep it out; and they pass to its daughters with nothing else.
+        let on = Params {
+            organ_silences: 1.0,
+            ..p
+        };
+        assert!(settle(&on) < 1e-6);
+        let mut c = cell([0.0, p.surface + 20.0, 0.0], 1.0, [0.0; 2]);
+        c.organ = 1.0;
+        assert_eq!(finish(&c, &Gathered::default(), &on).organ, 1.0);
     }
 
     #[test]
