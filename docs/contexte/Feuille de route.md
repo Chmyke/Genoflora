@@ -4581,3 +4581,33 @@ Lecture.
 - Vigilance : les PIF étirent aussi la racine, à l'obscurité dans le sol (84 contre 56). Dans le
   réel, la racine a sa propre zone d'allongement ; à mesurer quand on regardera la racine.
 - Rien d'adopté ; `pif_stretch` reste éteint.
+
+### Pourquoi l'hypocotyle s'élargit : ses cellules glissent (2026-12-17, lot 6)
+
+Choix de Mickaël : continuer ici, sur ce qui élargit l'hypocotyle. Avant de coder les
+microfibrilles, mesure de la cause.
+
+- Biais de mesure trouvé et corrigé : la silhouette ajoutait aux bords le rayon d'une boule de
+  même volume que la cellule ; une cellule 7 fois plus longue que large a un tel rayon presque
+  deux fois sa demi-largeur. Les bords ajoutent maintenant la demi-longueur (le long de l'organe)
+  et la demi-largeur (en travers) de la cellule elle-même. Test
+  `a_column_of_long_cells_is_as_wide_as_one_cell_not_as_its_volume` (l'ancienne largeur le fait
+  échouer). Graine 1 du lot 5 au pas 8000 : 76,4 x 20,1 (rapport 3,8) et non 67,9 x 21,8.
+- Nouvelles colonnes : largeur moyenne des cellules en travers de leur axe ; largeur de l'organe
+  tranche par tranche (`girth`, médiane de dix tranches : un organe qui se courbe n'y paraît pas
+  plus large).
+
+| Graine 1, génome du lot 5 | Hypocotyle | Largeur par tranches | Largeur des cellules | Étirement |
+|---|---|---|---|---|
+| Pas 0 | 18,7 x 11,8 | 11,7 | 1,70 | 1,00 |
+| Pas 2000 | 48,0 x 18,0 | 18,0 | 1,71 | 4,85 |
+| Pas 4000 | 68,1 x 19,3 | 19,1 | 1,73 | 6,85 |
+
+Lecture : les cellules ne grossissent pas (1,70 à 1,73) et l'organe ne se courbe pas (largeur par
+tranches égale à la largeur). Ce sont les cellules qui glissent les unes contre les autres :
+418 cellules allongées 4,85 fois, laissées dans leurs files, feraient un organe d'environ 90 de
+long à largeur constante ; il fait 48 sur 18, des cellules d'une même file se sont rangées côte à
+côte. Les microfibrilles en travers n'y changeraient rien : une cellule végétale ne glisse pas,
+collée à ses voisines par la lamelle moyenne. C'est la cause déjà désignée sur la peau
+(2026-12-05 et suivants) et laissée en choix d'architecture ; l'hypocotyle, qui ne fait que
+s'allonger sans se diviser, en est le cas le plus net. Soumis à Mickaël.

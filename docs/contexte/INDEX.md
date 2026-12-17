@@ -49,4 +49,5 @@
 | Silhouette (`geno_sim::silhouette`), parois qui durcissent (`wall_hardens`, `Cell::wall`), allongement de l'hypocotyle, essais | Feuille de route, « L'embryon, lots 2 et 3 » (fin du journal) |
 | Pointe de tige qui dort à l'obscurité (`tor_auxin`, sucre et auxine, Li 2017), ce qui nourrit l'allongement | Feuille de route, « Une pointe de tige qui dort à l'obscurité » |
 | Levée : PIF qui étirent à l'obscurité (`pif_stretch`), pointe qui se réveille à l'air | Feuille de route, « La levée » |
+| Hypocotyle qui s'élargit : cellules qui glissent, mesure de largeur corrigée (`girth`, largeur des cellules) | Feuille de route, « Pourquoi l'hypocotyle s'élargit » |
 | Embryon de la graine : design, plan, lot 1 (`geno_sim::embryo`, `Cells::start`, `Cell::origin`, `rules::SEND`) ; la réserve rajeunit l'embryon | `docs/Embryon de la graine.md`, `docs/Plan de l'embryon.md`, Feuille de route, « L'embryon posé » |

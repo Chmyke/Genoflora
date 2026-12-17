@@ -27,6 +27,12 @@ pub struct Part {
     pub aligned: f32,
     /// Median length over width of its cells (1 for round cells).
     pub stretch: f32,
+    /// Mean width of its cells, across their long axis.
+    pub cell_width: f32,
+    /// Its width where it stands, slice by slice along its axis: median over ten slices of
+    /// twice the distance from the slice's own centre within which nine cells in ten lie, cells
+    /// included. Unlike `width`, a part that bends is not counted wider for it.
+    pub girth: f32,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -49,10 +55,12 @@ impl std::fmt::Display for Silhouette {
         let s = self;
         write!(
             f,
-            "shoot {:.1} long x {:.1} wide ({} cells, aligned {:.2}, stretched {:.2}), root {:.1} x {:.1}, in the air {:.2}, ",
+            "shoot {:.1} long x {:.1} wide ({} cells {:.2} wide, girth {:.1}, aligned {:.2}, stretched {:.2}), root {:.1} x {:.1}, in the air {:.2}, ",
             s.shoot.length,
             s.shoot.width,
             s.shoot.cells,
+            s.shoot.cell_width,
+            s.shoot.girth,
             s.shoot.aligned,
             s.shoot.stretch,
             s.root.length,
@@ -104,7 +112,20 @@ pub fn part(c: &Cells, p: &Params, among: &[usize]) -> Part {
         }
         axis = next.map(|v| v / norm);
     }
-    let radius = among.iter().map(|&i| c.pr[i][3]).sum::<f32>() / nf;
+    // The edges add the cells' own half-length along the part and half-width across it, not the
+    // radius of a ball of the same volume: a cell seven times longer than wide has a volume
+    // radius nearly twice its half-width (measured 2026-12-17: the hypocotyl seemed to widen as
+    // its cells stretched).
+    let half_length = among
+        .iter()
+        .map(|&i| crate::cut::longest(&c.shape[i]))
+        .sum::<f32>()
+        / nf;
+    let half_width = among
+        .iter()
+        .map(|&i| crate::cut::longest(&c.shape[i]) / length_over_width(&c.shape[i]) as f32)
+        .sum::<f32>()
+        / nf;
     let mut along = Vec::with_capacity(n);
     let mut off = Vec::with_capacity(n);
     for &i in among {
@@ -131,14 +152,41 @@ pub fn part(c: &Cells, p: &Params, among: &[usize]) -> Part {
         .map(|&i| length_over_width(&c.shape[i]) as f32)
         .collect();
     stretch.sort_by(f32::total_cmp);
+    let span = (highest - lowest).max(1e-6);
+    let mut girths: Vec<f32> = (0..10)
+        .filter_map(|slice| {
+            let inside: Vec<usize> = (0..n)
+                .filter(|&k| (((along[k] - lowest) / span * 10.0) as usize).min(9) == slice)
+                .collect();
+            if inside.len() < 3 {
+                return None;
+            }
+            let m = inside.len() as f32;
+            let mid = [0, 1, 2].map(|k| inside.iter().map(|&j| c.pr[among[j]][k]).sum::<f32>() / m);
+            let mut d: Vec<f32> = inside
+                .iter()
+                .map(|&j| {
+                    let v = [0, 1, 2].map(|k| c.pr[among[j]][k] - mid[k]);
+                    let a = (0..3).map(|k| v[k] * axis[k]).sum::<f32>();
+                    ((0..3).map(|k| v[k] * v[k]).sum::<f32>() - a * a).max(0.0).sqrt()
+                })
+                .collect();
+            d.sort_by(f32::total_cmp);
+            Some(2.0 * (d[(d.len() * 9 / 10).min(d.len() - 1)] + half_width))
+        })
+        .collect();
+    girths.sort_by(f32::total_cmp);
+    let girth = girths.get(girths.len() / 2).copied().unwrap_or(0.0);
     off.sort_by(f32::total_cmp);
     let ninth = off[(n * 9 / 10).min(n - 1)];
     Part {
         cells: n,
-        length: highest - lowest + 2.0 * radius,
-        width: 2.0 * (ninth + radius),
+        length: highest - lowest + 2.0 * half_length,
+        width: 2.0 * (ninth + half_width),
         aligned,
         stretch: stretch[n / 2],
+        cell_width: 2.0 * half_width,
+        girth,
     }
 }
 
@@ -226,6 +274,31 @@ mod tests {
         assert_eq!(s.cotyledons, None);
         // Round cells.
         assert!((s.stretch.0 - 1.0).abs() < 1e-3 && (s.stretch.1 - 1.0).abs() < 1e-3);
+    }
+
+    #[test]
+    fn a_column_of_long_cells_is_as_wide_as_one_cell_not_as_its_volume() {
+        let p = seedling();
+        let mut c = column(&p, 12, 0);
+        let r = c.pr[0][3];
+        // Each cell seven times longer than wide, along the column, laid end to end.
+        for k in 0..12 {
+            c.shape[k] = crate::shape::grow_along(&c.shape[k], &[0.0, 1.0, 0.0], 6.0);
+            c.pr[k] = [
+                0.0,
+                p.surface + (k as f32 + 0.5) * 14.0 * r,
+                0.0,
+                r * 7.0_f32.cbrt(),
+            ];
+        }
+        let s = silhouette(&c, &p);
+        assert!((s.shoot.width - 2.0 * r).abs() < 1e-2 * r, "{:?}", s.shoot);
+        assert!(
+            (s.shoot.length - 12.0 * 14.0 * r).abs() < 0.1 * r,
+            "{:?}",
+            s.shoot
+        );
+        assert!((s.shoot.stretch - 7.0).abs() < 1e-2, "{:?}", s.shoot);
     }
 
     #[test]
