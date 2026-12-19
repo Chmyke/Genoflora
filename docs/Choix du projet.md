@@ -132,3 +132,12 @@ Consigne de Mickaël : « prends la décision qui te semble la meilleure et ench
 réel et la graine ronde ne pousse plus bien sous les règles adoptées ; les cotylédons qui
 prennent l'identité de méristème sont une erreur mesurée, corrigée par une cause réelle.
 Comment annuler : retirer ces deux réglages de `seedling()`.
+
+## La mémoire de l'identité de méristème passe par la cytokinine (2026-12-19)
+
+Question posée à Mickaël après le lot « Des ébauches qui deviennent organes » : les bosses du
+flanc sont des cellules de tige réveillées, qui gardent l'identité de méristème parce que sa
+mémoire (`identity_self`) se tient seule dans chaque cellule. Choix (A1) : la mémoire de STM ne
+vaut que là où la cytokinine est entendue (boucle STM et cytokinine, Jasinski et al. 2005, Yanai
+et al. 2005), plutôt qu'une extinction à l'allongement (A2) ou que de lever d'abord le plafond
+des ébauches (A3). Elle touche la pointe enterrée et la racine, à garder par leurs propres causes.

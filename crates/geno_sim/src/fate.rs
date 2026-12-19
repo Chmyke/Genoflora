@@ -34,9 +34,12 @@ use crate::params::Params;
 /// stay too weak.
 /// A cell whose meristem genes are being silenced (`silenced`, 0 to 1: a new organ, see
 /// `Params::bud_leaves`) is called down to `1 - silenced` of that.
+/// The identity calls itself only as far as the cell hears cytokinin (`heard`, 0 to 1), as far
+/// as `identity_ck` says (see there).
 #[inline]
-pub fn identity(p: &Params, meristem: f32, called: f32, silenced: f32) -> f32 {
-    switch(p, meristem, called, silenced, p.identity_rate)
+pub fn identity(p: &Params, meristem: f32, called: f32, silenced: f32, heard: f32) -> f32 {
+    let memory = 1.0 - p.identity_ck + p.identity_ck * heard;
+    switch(p, meristem, called, silenced, memory, p.identity_rate)
 }
 
 /// New organ identity of a cell that holds `organ` (0 to 1, `Cell::organ`) and answers auxin as
@@ -47,15 +50,16 @@ pub fn identity(p: &Params, meristem: f32, called: f32, silenced: f32) -> f32 {
 /// stays an organ when the auxin peak has moved on; a weak call never makes one.
 #[inline]
 pub fn founds(p: &Params, organ: f32, bud: f32) -> f32 {
-    switch(p, organ, bud, 0.0, p.bud_organ)
+    switch(p, organ, bud, 0.0, 1.0, p.bud_organ)
 }
 
 /// A fate switch with memory: toward a steep function of what calls it plus what it calls itself
-/// (`identity_self`), half at `commit_half`, as steep as `commit_steep` (in proportion when it is
-/// zero), held down to `1 - silenced` of that, at `rate` per step.
+/// (`identity_self`, as far as `memory` lets it), half at `commit_half`, as steep as
+/// `commit_steep` (in proportion when it is zero), held down to `1 - silenced` of that, at
+/// `rate` per step.
 #[inline]
-fn switch(p: &Params, state: f32, called: f32, silenced: f32, rate: f32) -> f32 {
-    let drive = (called + p.identity_self * state).min(1.0);
+fn switch(p: &Params, state: f32, called: f32, silenced: f32, memory: f32, rate: f32) -> f32 {
+    let drive = (called + p.identity_self * memory * state).min(1.0);
     let target = if p.commit_steep > 0.0 {
         let d = drive.max(0.0).powf(p.commit_steep);
         d / (p.commit_half.powf(p.commit_steep) + d)
@@ -92,7 +96,7 @@ mod tests {
         };
         let settle = |mut m: f32, called: f32| {
             for _ in 0..2000 {
-                m = identity(&p, m, called, 0.0);
+                m = identity(&p, m, called, 0.0, 0.0);
             }
             m
         };
@@ -106,13 +110,53 @@ mod tests {
         // A strong call sets it up.
         assert!(settle(0.0, 0.6) > 0.9);
         // Off: nothing moves.
-        assert_eq!(identity(&Params::default(), 0.4, 1.0, 0.0), 0.4);
+        assert_eq!(identity(&Params::default(), 0.4, 1.0, 0.0, 0.0), 0.4);
         // Silenced by a new organ, a meristematic cell falls under the same strong call.
         let mut m = 1.0;
         for _ in 0..2000 {
-            m = identity(&p, m, 1.0, 0.9);
+            m = identity(&p, m, 1.0, 0.9, 0.0);
         }
         assert!(m < 0.11, "{m}");
+    }
+
+    #[test]
+    fn the_identity_holds_itself_only_where_cytokinin_is_heard_as_far_as_identity_ck_says() {
+        let p = Params {
+            commit_half: 0.3,
+            commit_steep: 4.0,
+            identity_rate: 0.1,
+            identity_self: 0.6,
+            identity_ck: 1.0,
+            ..Params::default()
+        };
+        // A meristematic cell under no call but its own, hearing `heard` of cytokinin.
+        let settle = |p: &Params, heard: f32| {
+            let mut m = 1.0;
+            for _ in 0..2000 {
+                m = identity(p, m, 0.0, 0.0, heard);
+            }
+            m
+        };
+        // Hearing it in full, the memory holds as before; hearing none, it falls for good.
+        let full = settle(
+            &Params {
+                identity_ck: 0.0,
+                ..p
+            },
+            0.0,
+        );
+        assert!(full > 0.9, "{full}");
+        assert_eq!(settle(&p, 1.0), full);
+        assert!(settle(&p, 0.0) < 0.01, "{}", settle(&p, 0.0));
+        // Hearing little, it falls too: the memory is a loop with the cytokinin around it.
+        assert!(settle(&p, 0.3) < 0.01, "{}", settle(&p, 0.3));
+        // At half strength, only half of the memory needs the cytokinin.
+        let half = Params {
+            identity_ck: 0.5,
+            ..p
+        };
+        assert!(settle(&half, 0.0) < 0.01);
+        assert!(settle(&half, 1.0) > 0.9);
     }
 
     #[test]

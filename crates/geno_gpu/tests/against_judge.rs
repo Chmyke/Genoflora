@@ -465,6 +465,12 @@ fn the_bench_seedling_lives_like_on_the_judge() -> Result<(), EngineError> {
             organ_silences: 1.0,
             ..bench
         };
+        // The meristem identity held by the cytokinin it makes.
+        let looped = Params {
+            identity_ck: 1.0,
+            stm_ck: 0.05,
+            ..bench
+        };
         for p in [
             bench,
             committed,
@@ -476,6 +482,7 @@ fn the_bench_seedling_lives_like_on_the_judge() -> Result<(), EngineError> {
             etiolated,
             glued,
             founded,
+            looped,
         ] {
             let mut start = lattice(500, 4096, &p);
             for i in 0..start.count {

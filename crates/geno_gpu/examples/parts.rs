@@ -107,6 +107,53 @@ fn lineage(p: &Params, c: &Cells, step: u32) {
         count(&|i| c.bud[i] > 0.1),
         count(&|i| c.organ[i] > 0.5),
     );
+    // What each group hears of cytokinin (`rules::ck_heard`): the top of the lineage (within
+    // 10 of its highest cell), the rest of it, still young or mature, and the root tip.
+    let heard = |i: usize| {
+        let v = c.pr[i][3].powi(3);
+        geno_sim::rules::ck_heard(p, c.h[i][0] / v, c.h[i][1] / v, c.h[i][RELAY] / v)
+    };
+    let ck = |i: usize| c.h[i][1] / c.pr[i][3].powi(3);
+    let top = tip.iter().map(|&i| c.pr[i][1]).fold(f32::MIN, f32::max);
+    let groups_ck: [(&str, Vec<usize>); 4] = [
+        (
+            "top",
+            tip.iter().copied().filter(|&i| c.pr[i][1] > top - 10.0).collect(),
+        ),
+        (
+            "young_below",
+            tip.iter()
+                .copied()
+                .filter(|&i| c.pr[i][1] <= top - 10.0 && c.youth[i] > YOUNG)
+                .collect(),
+        ),
+        (
+            "mature_below",
+            tip.iter()
+                .copied()
+                .filter(|&i| c.pr[i][1] <= top - 10.0 && c.youth[i] <= YOUNG)
+                .collect(),
+        ),
+        (
+            "root_tip",
+            (0..c.count).filter(|&i| c.origin[i] == ROOT_TIP).collect(),
+        ),
+    ];
+    let read: Vec<String> = groups_ck
+        .iter()
+        .map(|(name, g)| {
+            let n = g.len().max(1) as f32;
+            let mean = |f: &dyn Fn(usize) -> f32| g.iter().map(|&i| f(i)).sum::<f32>() / n;
+            format!(
+                "{name} {} ck {:.3} heard {:.2} meristem {:.2}",
+                g.len(),
+                mean(&ck),
+                mean(&heard),
+                mean(&|i| c.meristem[i])
+            )
+        })
+        .collect();
+    println!("{step} cytokinin {}", read.join(" | "));
     let groups = geno_sim::checks::outgrowths(c, p);
     let shown: Vec<String> = groups
         .iter()

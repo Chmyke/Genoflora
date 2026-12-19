@@ -294,7 +294,9 @@ fn step(@builtin(global_invocation_id) g: vec3<u32>) {
     let auxin = hi.x + P.diffusion * spread.x + P.polar * pumped + made - P.decay * hi.x - burnt;
     // Made where light reaches the cell, as far as ck_skin says only by young skin (mirrors finish).
     let maker = 1.0 - P.ck_skin + P.ck_skin * ski * mine.a.x;
-    let cytokinin = hi.y + P.ck_diffusion * spread.y + P.ck_light * lit * vi * maker - P.ck_decay * hi.y;
+    // A meristematic cell makes its own, too (mirrors finish, Params::stm_ck).
+    let cytokinin = hi.y + P.ck_diffusion * spread.y + P.ck_light * lit * vi * maker - P.ck_decay * hi.y
+        + P.stm_ck * mine.c.x * vi;
     let ca = hi.x / vi;
     let cc = hi.y / vi;
     let cw = hi.w / vi;
@@ -470,7 +472,9 @@ fn step(@builtin(global_invocation_id) g: vec3<u32>) {
     if (on && P.bud_leaves > 0.0) {
         calls = min(min(ca / (P.youth_half + ca) + told + fed, 1.0) * held_in + mine.c.y, 1.0);
     }
-    let drive_id = min(min(ca / (P.youth_half + ca) + told + mine.c.y, 1.0) + P.identity_self * mine.c.x, 1.0);
+    // It holds itself only as far as the cell hears cytokinin (mirrors fate::identity, identity_ck).
+    let memory_id = 1.0 - P.identity_ck + P.identity_ck * hears;
+    let drive_id = min(min(ca / (P.youth_half + ca) + told + mine.c.y, 1.0) + P.identity_self * memory_id * mine.c.x, 1.0);
     var target_id = drive_id;
     if (P.commit_steep > 0.0) {
         let dc = pow(max(drive_id, 0.0), P.commit_steep);
@@ -483,7 +487,7 @@ fn step(@builtin(global_invocation_id) g: vec3<u32>) {
     // with memory, called by its bud (mirrors fate::founds, Params::bud_organ).
     var organ = mine.f.w;
     if (P.bud_organ > 0.0) {
-        let drive_o = min(mine.c.y + P.identity_self * mine.f.w, 1.0);
+        let drive_o = min(mine.c.y + P.identity_self * 1.0 * mine.f.w, 1.0);
         var target_o = drive_o;
         if (P.commit_steep > 0.0) {
             let dc_o = pow(max(drive_o, 0.0), P.commit_steep);

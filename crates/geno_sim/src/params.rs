@@ -307,6 +307,19 @@ pub struct Params {
     /// becomes an organ but those laid so.
     /// PROTOTYPE (2026-12-19), judge and card, off by default.
     pub bud_organ: f32,
+    /// How far the meristem identity holds itself only where the cell hears cytokinin
+    /// (`fate::identity`), from 0 (a memory of the cell alone, as before) to 1. STM keeps itself
+    /// on through cytokinin: it switches on cytokinin making (IPT7), and cytokinin keeps STM on
+    /// (Jasinski et al. 2005, Yanai et al. 2005); a cell that leaves the cytokinin of the tip
+    /// loses it. Measured 2026-12-19: the mature stem kept the identity (0.93) and its cells
+    /// woke as branches.
+    /// PROTOTYPE (2026-12-19), judge and card, off by default.
+    pub identity_ck: f32,
+    /// Cytokinin a meristematic cell makes, per volume and step, as far as it is meristematic:
+    /// the other half of that loop (STM switches on IPT7, Yanai et al. 2005). 0: only light
+    /// makes cytokinin (`ck_light`).
+    /// PROTOTYPE (2026-12-19), judge and card, off by default.
+    pub stm_ck: f32,
     /// Auxin a cell holds, by volume, at which sugar wakes it half as far as it could
     /// (`tor_auxin`).
     pub tor_auxin_half: f32,
@@ -609,6 +622,8 @@ impl Params {
             "slide_drag" => &mut self.slide_drag,
             "organ_silences" => &mut self.organ_silences,
             "bud_organ" => &mut self.bud_organ,
+            "identity_ck" => &mut self.identity_ck,
+            "stm_ck" => &mut self.stm_ck,
             "tor_auxin_half" => &mut self.tor_auxin_half,
             "relay_half" => &mut self.relay_half,
             "restraint_made" => &mut self.restraint_made,
@@ -775,6 +790,8 @@ impl Default for Params {
             slide_drag: 0.0,
             organ_silences: 0.0,
             bud_organ: 0.0,
+            identity_ck: 0.0,
+            stm_ck: 0.0,
             tor_auxin_half: 1.0,
             relay_half: 2.0,
             // BALANCE: sets the size of the shoot tip. Measured 2026-12-03 at 32768 cells, step

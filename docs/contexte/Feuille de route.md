@@ -4776,3 +4776,50 @@ Lecture.
   est entendue, et les cellules qui sortent de la pointe la perdent. Elle touche aussi la racine
   (dont l'identité suit l'auxine, PLETHORA) : choix d'architecture du prochain lot.
 - Aucun essai adopté ; `bud_organ` reste, éteint.
+
+### La mémoire de l'identité par la cytokinine : la racine et la pointe enterrée la perdent (2026-12-19)
+
+Décision de Mickaël (A1, `docs/Choix du projet.md`) : la mémoire de STM ne vaut que là où la
+cytokinine est entendue. Sonde `parts`, ligne neuve « cytokinin » : cytokinine par volume, ce que
+la cellule en entend (`rules::ck_heard`) et identité, pour le haut de la lignée de la pointe (à
+moins de 10 de sa cellule la plus haute), ses cellules plus bas jeunes ou mûres, et la pointe de
+racine.
+
+Mesure d'abord (plantule de banc, pas 16000) : le haut entend 0,22, la tige mûre 0,12, les bosses
+jeunes 0,28, la pointe de racine 0,00 (elle garde pourtant son identité, 0,93). Toute cellule
+éclairée fait de la cytokinine (`ck_light`) : entendue seule, elle ne sépare pas la pointe de la
+tige. D'où les deux moitiés de la boucle réelle, deux règles (juge et carte, éteintes par
+défaut) :
+- `identity_ck` : la mémoire (`identity_self`) ne compte qu'autant que la cellule entend la
+  cytokinine (`fate::identity`, test
+  `the_identity_holds_itself_only_where_cytokinin_is_heard_as_far_as_identity_ck_says`) ;
+- `stm_ck` : une cellule de méristème fait de la cytokinine à mesure de son identité (STM allume
+  IPT7, Yanai et al. 2005).
+Carte contre juge : onzième plantule (`looped`) ; bloc des paramètres 184 nombres (736 octets).
+
+Critère fixé avant (pas 16000) : identité de la tige mûre sous 0,5 ; haut de la lignée au-dessus
+de 0,5 avec des cellules jeunes ; pointe de racine au-dessus de 0,5 ; pointe enterrée au-dessus
+de 0,5 au pas 4000 ; plus grosse bosse jeune sous 20 cellules.
+
+| Essai | Pointe enterrée, pas 4000 (identité) | Pointe de racine, pas 4000 / 16000 | Lignée au pas 16000 | Critère |
+|---|---|---|---|---|
+| plantule de banc | 0,93 | 0,94 / 0,93 | 3360 à l'air, toutes à 0,94 ; 26 bosses (64 cellules au plus) | |
+| 1 : `identity_ck=1` | 0,00 (27 cellules, ne sort jamais) | 0,03 / 0,06 | 27 | manqué |
+| 2 : 1 plus `stm_ck=0.1` | 0,00 | 0,21 / 0,08 | 4367 jeunes au pas 12000 (entendu 0,86 à 0,89), puis 30 111 cellules toutes mûres | manqué |
+
+Planche `sorties/films/planche_memoire_cytokinine.png` (lignes : plantule de banc, essai 1,
+essai 2), GIF `sorties/films/memoire_cytokinine.gif`. À la capacité des films (131 072), l'essai 2
+ne s'emballe pas : la pointe reste éteinte comme à l'essai 1 (l'ordre des sommes change avec la
+capacité, voir « Les ébauches »).
+
+Lecture.
+- Enterrée, la pointe entend 0,24 de cytokinine : sans relais, les freins la tiennent loin, et
+  l'identité tombe en 200 pas, avant que sa propre cytokinine (essai 2) ne s'accumule. La pointe
+  de racine n'en entend pas : sa mémoire tombe aussi.
+- Essai 2 : sortie à la lumière, la boucle STM et cytokinine s'emballe (rien ne la borne), toute
+  la lignée devient méristème puis mûrit d'un coup.
+- Cause désignée : le modèle n'a qu'une identité de méristème pour la tige et la racine. Dans le
+  réel elles sont deux, posées dès l'embryon et exclusives : STM et sa boucle avec la cytokinine
+  en haut, PLETHORA tenue par l'auxine en bas (Aida et al. 2004, Galinha et al. 2007). La mémoire
+  par la cytokinine ne vaut que pour la première. Choix d'architecture présenté à Mickaël.
+- Aucun essai adopté ; `identity_ck` et `stm_ck` restent, éteints.

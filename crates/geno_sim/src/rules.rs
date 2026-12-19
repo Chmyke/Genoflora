@@ -469,8 +469,10 @@ pub fn finish(me: &Cell, g: &Gathered, p: &Params) -> Cell {
     // Cytokinin is made where light reaches the cell, as far as `ck_skin` says only by young skin,
     // then wanders with no preferred direction.
     let maker = 1.0 - p.ck_skin + p.ck_skin * me.skin * me.youth;
-    let cytokinin =
-        hi[1] + p.ck_diffusion * g.spread[1] + p.ck_light * lit * volume * maker - p.ck_decay * hi[1];
+    // A meristematic cell makes its own, too (`stm_ck`).
+    let cytokinin = hi[1] + p.ck_diffusion * g.spread[1] + p.ck_light * lit * volume * maker
+        - p.ck_decay * hi[1]
+        + p.stm_ck * me.meristem * volume;
     // Even growth, up to the dividing size: holding a lot of auxin, or holding cytokinin while
     // auxin is scarce.
     let (ca, cc, cw) = (hi[0] / volume, hi[1] / volume, hi[3] / volume);
@@ -613,6 +615,8 @@ pub fn finish(me: &Cell, g: &Gathered, p: &Params) -> Cell {
         // A new organ leaving the meristem (`bud_leaves`), or an organ that already is one
         // (`organ_silences`), keeps the identity off.
         (p.bud_leaves * me.bud + p.organ_silences * me.organ).min(1.0),
+        // It holds itself only as far as the cell hears cytokinin (`identity_ck`).
+        hears,
     );
     // The flank of a shoot answers auxin in its own way: where the auxin of the skin peaks, its
     // cells switch on genes that make them proliferate (AINTEGUMENTA and PLETHORA, through
