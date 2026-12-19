@@ -689,7 +689,12 @@ pub fn finish(me: &Cell, g: &Gathered, p: &Params) -> Cell {
         repressor,
         wall,
         moved,
-        organ: me.organ,
+        // Where it answers as a new organ, the cell may become an organ for good (`bud_organ`).
+        organ: if p.bud_organ > 0.0 {
+            fate::founds(p, me.organ, me.bud)
+        } else {
+            me.organ
+        },
         origin: me.origin,
     }
 }

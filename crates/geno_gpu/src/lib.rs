@@ -277,7 +277,7 @@ fn params_bytes(p: &Params, grid: &Grid, sky: &Lattice, capacity: usize) -> Vec<
         f(p.tor_auxin_half),
         f(p.slide_drag),
         f(p.organ_silences),
-        f(0.0),
+        f(p.bud_organ),
         f(0.0),
     ])
     .chain(sky.rays.iter().flat_map(|r| [f(r[0]), f(r[1]), f(r[2]), f(0.0)]))

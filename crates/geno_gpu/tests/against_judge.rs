@@ -457,6 +457,14 @@ fn the_bench_seedling_lives_like_on_the_judge() -> Result<(), EngineError> {
             organ_silences: 1.0,
             ..bench
         };
+        // New organs founded where the cells answer as organs, for good.
+        let founded = Params {
+            bud_organ: 0.05,
+            bud_rate: 0.01,
+            bud_leaves: 2.0,
+            organ_silences: 1.0,
+            ..bench
+        };
         for p in [
             bench,
             committed,
@@ -467,6 +475,7 @@ fn the_bench_seedling_lives_like_on_the_judge() -> Result<(), EngineError> {
             auxin_woken,
             etiolated,
             glued,
+            founded,
         ] {
             let mut start = lattice(500, 4096, &p);
             for i in 0..start.count {

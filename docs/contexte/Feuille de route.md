@@ -4720,3 +4720,59 @@ Lecture.
   côté. Dans le réel, les filles quittent la pointe dans les ébauches de feuilles, qui deviennent
   à leur tour des organes : chantier des organes, à reprendre maintenant sur l'embryon, avec
   `organ` comme état d'arrivée d'une ébauche.
+
+### Des ébauches qui deviennent organes pour de bon (2026-12-19)
+
+Consigne de Mickaël : enchaîner sur le chantier des feuilles, ici. Sonde `parts`, lignes neuves
+« lineage » (la lignée de la pointe de tige à l'air : peau, jeunes, identité de méristème
+au-dessus de 0,5, `bud` au-dessus de 0,1, organes, `bud` maximal, auxine maximale de la peau) et
+« outgrowths » (les bosses jeunes hors de la pointe, `checks::outgrowths`, avec leur `bud`, leur
+identité et leur part d'organe).
+
+Mesure (embryon, plantule de banc, carte 32 768, graine par défaut, pas 16000) :
+
+| Génome | Lignée à l'air | Méristème > 0,5 | Jeunes | `bud` max | Bosses jeunes (cellules : `bud` / méristème / organe) |
+|---|---|---|---|---|---|
+| plantule de banc | 3360 | 3360 | 245 | 0 | 26 ; 64 : 0 / 0,99 / 0 ; 41 : 0 / 0,99 / 0 |
+| plus ébauches (`pin_steep=100 bud_rate=0.01 bud_leaves=3 skin_axis=0.3`) | 4486 | 4432 | 235 | 0,46 | 55 ; 25 : 0,04 / 0,85 / 0 ; 14 : 0,14 / 0,64 / 0 |
+
+Lecture : avec les ébauches, des cellules du flanc répondent en organe le temps du pic (`bud`
+jusqu'à 0,46), perdent un peu d'identité, puis le pic passe, `bud` retombe et l'identité revient
+(mémoire à 0,6) : rien ne garde la trace d'avoir été une ébauche.
+
+Cause réelle : dans les cellules fondatrices, MONOPTEROS allume AS1, qui avec AS2 se tient
+allumé et tient KNOX éteint, pour de bon (Polycomb ; Byrne et al. 2000, Lodha et al. 2013).
+Règle `bud_organ` (juge et carte, éteinte par défaut) : `fate::founds`, le même interrupteur à
+mémoire que l'identité de méristème (`fate::identity`, partagé par `fate::switch`), appelé par
+`bud`, mène `Cell::organ` (posé jusqu'ici par l'embryon seul dans les cotylédons) ; un appel tenu
+au-dessus d'environ 0,4 du seuil fonde un organe qui reste quand le pic s'en va. Test
+`a_strong_organ_call_founds_an_organ_for_good_and_a_weak_one_never_does` ; carte contre juge
+(dixième plantule, `founded`), voie libre du bloc des paramètres (taille inchangée).
+
+Critère fixé avant (même génome avec ébauches, pas 16000) : au moins la moitié des cellules des
+bosses jeunes sont organes (au-dessus de 0,5) et hors du méristème (sous 0,5) ; pointe vivante.
+
+| Essai | Lignée à l'air | Méristème > 0,5 | Organes | Bosses jeunes (cellules : `bud` / méristème / organe) | Critère |
+|---|---|---|---|---|---|
+| 1 : `bud_organ=0.01` | 2882 | 2398 | 476 | 47 ; 34 : 0,09 / 0,73 / 0,11 ; 25 : 0,02 / 0,89 / 0 | manqué |
+| 2 : `bud_organ=0.05` | 1853 | 1465 | 389 | 22 ; 34 : 0,04 / 0,87 / 0,02 ; 7 : 0,04 / 0,85 / 0,13 | manqué |
+
+Planche `sorties/films/planche_organe_fonde.png`, GIF `sorties/films/organe_fonde.gif`
+(jeunesse, ébauches sans puis avec `bud_organ=0.01`).
+
+Lecture.
+- La règle fait ce qu'elle dit : 400 à 500 cellules de la lignée deviennent organes et le
+  restent ; de petites bosses nées d'un pic (2 cellules, `bud` 0,3 à 0,4) sont organes à 0,8.
+  La pointe vit ; à 0,05, la lignée grandit moins (la pointe elle-même fonde des organes trop
+  tôt).
+- Mais les bosses jeunes qui comptent ne sont pas des ébauches : leur `bud` est presque nul
+  (0,02 à 0,09) et leur identité reste haute (0,73 à 0,93). Ce sont des cellules de la lignée,
+  mûres, qui ont gardé l'identité de méristème (83 % de la lignée à l'air au-dessus de 0,5) et
+  qu'un pic d'auxine de la peau ou le sucre réveille (`calls` multiplié par l'identité).
+- Cause suivante désignée : l'identité de méristème se tient seule dans toute cellule qui l'a eue
+  (`identity_self=0.6`, une mémoire propre à la cellule), même loin de la pointe. Dans le réel,
+  STM se tient par une boucle avec la cytokinine (STM fait faire de la cytokinine, qui entretient
+  STM : Jasinski et al. 2005, Yanai et al. 2005) : sa mémoire ne vaut que là où la cytokinine
+  est entendue, et les cellules qui sortent de la pointe la perdent. Elle touche aussi la racine
+  (dont l'identité suit l'auxine, PLETHORA) : choix d'architecture du prochain lot.
+- Aucun essai adopté ; `bud_organ` reste, éteint.

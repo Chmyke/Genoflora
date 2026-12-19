@@ -298,6 +298,15 @@ pub struct Params {
     /// proliferated).
     /// PROTOTYPE (2026-12-17), judge and card, off by default.
     pub organ_silences: f32,
+    /// Share of the way per step a cell that answers auxin as a new organ (`Cell::bud`) moves
+    /// toward being an organ for good (`Cell::organ`, through `fate::founds`): the genes of the
+    /// organ (AS1, AS2) are switched on where the auxin of a flank peaks and then hold
+    /// themselves on, KNOX off (Byrne et al. 2000; Lodha et al. 2013). Measured 2026-12-19 on the
+    /// embryo: the flank outgrowths answer as organs (`bud` 0.1 to 0.46) only while the peak
+    /// lasts, keep the meristem's identity (0.64 to 0.85) and grow as branches. 0: no cell ever
+    /// becomes an organ but those laid so.
+    /// PROTOTYPE (2026-12-19), judge and card, off by default.
+    pub bud_organ: f32,
     /// Auxin a cell holds, by volume, at which sugar wakes it half as far as it could
     /// (`tor_auxin`).
     pub tor_auxin_half: f32,
@@ -599,6 +608,7 @@ impl Params {
             "pif_stretch" => &mut self.pif_stretch,
             "slide_drag" => &mut self.slide_drag,
             "organ_silences" => &mut self.organ_silences,
+            "bud_organ" => &mut self.bud_organ,
             "tor_auxin_half" => &mut self.tor_auxin_half,
             "relay_half" => &mut self.relay_half,
             "restraint_made" => &mut self.restraint_made,
@@ -764,6 +774,7 @@ impl Default for Params {
             pif_stretch: 0.0,
             slide_drag: 0.0,
             organ_silences: 0.0,
+            bud_organ: 0.0,
             tor_auxin_half: 1.0,
             relay_half: 2.0,
             // BALANCE: sets the size of the shoot tip. Measured 2026-12-03 at 32768 cells, step

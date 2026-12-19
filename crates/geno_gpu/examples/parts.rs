@@ -80,4 +80,52 @@ fn print(p: &Params, c: &Cells, step: u32) {
         );
     }
     println!("silhouette: {}", geno_sim::silhouette::silhouette(c, p));
+    lineage(p, c, step);
+}
+
+/// Where the daughters of the shoot tip go: of its lineage above the soil, how many are skin,
+/// young, still meristematic, answering as a new organ (`bud`), organs (`Cell::organ`); the
+/// richest auxin of its skin; then the young outgrowths apart from the tip (`checks::outgrowths`),
+/// each as cells, mean `bud`, meristem identity and organ.
+fn lineage(p: &Params, c: &Cells, step: u32) {
+    let tip: Vec<usize> = (0..c.count)
+        .filter(|&i| c.origin[i] == SHOOT_TIP && c.pr[i][1] > p.surface)
+        .collect();
+    let count = |f: &dyn Fn(usize) -> bool| tip.iter().filter(|&&i| f(i)).count();
+    let skin_auxin = tip
+        .iter()
+        .filter(|&&i| c.skin[i] > 0.5)
+        .map(|&i| c.h[i][0] / c.pr[i][3].powi(3))
+        .fold(0.0_f32, f32::max);
+    let bud_max = tip.iter().map(|&i| c.bud[i]).fold(0.0_f32, f32::max);
+    println!(
+        "{step} lineage aired {} skin {} young {} meristem {} bud>0.1 {} organ {} bud_max {bud_max:.2} skin_auxin_max {skin_auxin:.2}",
+        tip.len(),
+        count(&|i| c.skin[i] > 0.5),
+        count(&|i| c.youth[i] > YOUNG),
+        count(&|i| c.meristem[i] > 0.5),
+        count(&|i| c.bud[i] > 0.1),
+        count(&|i| c.organ[i] > 0.5),
+    );
+    let groups = geno_sim::checks::outgrowths(c, p);
+    let shown: Vec<String> = groups
+        .iter()
+        .take(6)
+        .map(|g| {
+            let n = g.len() as f32;
+            let mean = |f: &dyn Fn(usize) -> f32| g.iter().map(|&i| f(i)).sum::<f32>() / n;
+            format!(
+                "{}:{:.2}/{:.2}/{:.2}",
+                g.len(),
+                mean(&|i| c.bud[i]),
+                mean(&|i| c.meristem[i]),
+                mean(&|i| c.organ[i])
+            )
+        })
+        .collect();
+    println!(
+        "{step} outgrowths {} (cells:bud/meristem/organ) {}",
+        groups.len(),
+        shown.join(" ")
+    );
 }

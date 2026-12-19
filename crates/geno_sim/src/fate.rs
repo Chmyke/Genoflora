@@ -36,14 +36,33 @@ use crate::params::Params;
 /// `Params::bud_leaves`) is called down to `1 - silenced` of that.
 #[inline]
 pub fn identity(p: &Params, meristem: f32, called: f32, silenced: f32) -> f32 {
-    let drive = (called + p.identity_self * meristem).min(1.0);
+    switch(p, meristem, called, silenced, p.identity_rate)
+}
+
+/// New organ identity of a cell that holds `organ` (0 to 1, `Cell::organ`) and answers auxin as
+/// a new organ as far as `bud` says: the same switch with memory as the meristem's, called by
+/// `bud`, at `bud_organ` per step. Where the auxin of a flank peaks, MONOPTEROS switches on AS1
+/// in the founder cells, and AS1 with AS2 keeps itself on and KNOX off, for good, through
+/// Polycomb (Byrne et al. 2000; Lodha et al. 2013): once the call has passed the half, the cell
+/// stays an organ when the auxin peak has moved on; a weak call never makes one.
+#[inline]
+pub fn founds(p: &Params, organ: f32, bud: f32) -> f32 {
+    switch(p, organ, bud, 0.0, p.bud_organ)
+}
+
+/// A fate switch with memory: toward a steep function of what calls it plus what it calls itself
+/// (`identity_self`), half at `commit_half`, as steep as `commit_steep` (in proportion when it is
+/// zero), held down to `1 - silenced` of that, at `rate` per step.
+#[inline]
+fn switch(p: &Params, state: f32, called: f32, silenced: f32, rate: f32) -> f32 {
+    let drive = (called + p.identity_self * state).min(1.0);
     let target = if p.commit_steep > 0.0 {
         let d = drive.max(0.0).powf(p.commit_steep);
         d / (p.commit_half.powf(p.commit_steep) + d)
     } else {
         drive
     } * (1.0 - silenced);
-    meristem + p.identity_rate * (target - meristem)
+    state + rate * (target - state)
 }
 
 /// How far a cell as young as `youth` can still be called young, from 0 to 1: 1 while the switch
@@ -94,6 +113,40 @@ mod tests {
             m = identity(&p, m, 1.0, 0.9);
         }
         assert!(m < 0.11, "{m}");
+    }
+
+    #[test]
+    fn a_strong_organ_call_founds_an_organ_for_good_and_a_weak_one_never_does() {
+        let p = Params {
+            commit_half: 0.3,
+            commit_steep: 4.0,
+            identity_self: 0.6,
+            bud_organ: 0.05,
+            ..Params::default()
+        };
+        // `bud` held at `call` for `on` steps, then gone for 3000 steps.
+        let after = |call: f32, on: u32| {
+            let mut o = 0.0;
+            for _ in 0..on {
+                o = founds(&p, o, call);
+            }
+            for _ in 0..3000 {
+                o = founds(&p, o, 0.0);
+            }
+            o
+        };
+        // A peak that has passed the half for a while leaves an organ that holds by itself.
+        assert!(after(0.45, 400) > 0.9, "{}", after(0.45, 400));
+        // A weak call, however long, leaves nothing (with this memory, under about 0.4 of the half).
+        assert!(after(0.1, 3000) < 0.1, "{}", after(0.1, 3000));
+        // Held long enough a bit above that, it founds one.
+        assert!(after(0.15, 3000) > 0.9, "{}", after(0.15, 3000));
+        // A strong call too short to found it leaves nothing either.
+        assert!(after(0.45, 5) < 0.01, "{}", after(0.45, 5));
+        // Off: nothing ever moves.
+        let off = Params { bud_organ: 0.0, ..p };
+        assert_eq!(founds(&off, 0.0, 1.0), 0.0);
+        assert_eq!(founds(&off, 0.7, 0.0), 0.7);
     }
 
     #[test]
