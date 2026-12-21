@@ -323,6 +323,13 @@ pub struct Params {
     /// cell's own memory alone.
     /// PROTOTYPE (2026-12-19), judge and card, off by default.
     pub identity_auxin: f32,
+    /// What the competence to make the relay (`relay_young`) is read on, from 0 (the cell's
+    /// youth: it divides) to 1 (its meristem identity: it is a cell of the meristem, dividing or
+    /// not). WUS needs the meristem state, STM, not division (Su et al. 2020): an arrested shoot
+    /// tip, buried in the dark, keeps it. Measured 2026-12-21: the buried tip held its identity
+    /// (0.93) but lost its youth (0.04), and the relay never came back once in the light.
+    /// PROTOTYPE (2026-12-21), judge and card, off by default.
+    pub relay_identity: f32,
     /// Cytokinin a meristematic cell makes, per volume and step, as far as it is meristematic:
     /// the other half of that loop (STM switches on IPT7, Yanai et al. 2005). 0: only light
     /// makes cytokinin (`ck_light`).
@@ -632,6 +639,7 @@ impl Params {
             "bud_organ" => &mut self.bud_organ,
             "identity_ck" => &mut self.identity_ck,
             "identity_auxin" => &mut self.identity_auxin,
+            "relay_identity" => &mut self.relay_identity,
             "stm_ck" => &mut self.stm_ck,
             "tor_auxin_half" => &mut self.tor_auxin_half,
             "relay_half" => &mut self.relay_half,
@@ -801,6 +809,7 @@ impl Default for Params {
             bud_organ: 0.0,
             identity_ck: 0.0,
             identity_auxin: 0.0,
+            relay_identity: 0.0,
             stm_ck: 0.0,
             tor_auxin_half: 1.0,
             relay_half: 2.0,

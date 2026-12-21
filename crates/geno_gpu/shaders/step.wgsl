@@ -336,7 +336,9 @@ fn step(@builtin(global_invocation_id) g: vec3<u32>) {
     let reading = ck_push * (P.restraint_half / (P.restraint_half + hi.z / vi));
     // Only a meristematic cell switches the relay on, and sugar calls it too through TOR (mirrors
     // finish and sugar::calls).
-    let competent = (1.0 - P.relay_young + P.relay_young * mine.a.x) * (1.0 - P.relay_inner * ski);
+    // Read on youth, or on the meristem identity as far as relay_identity says.
+    let state = mine.a.x + P.relay_identity * (mine.c.x - mine.a.x);
+    let competent = (1.0 - P.relay_young + P.relay_young * state) * (1.0 - P.relay_inner * ski);
     var induced = reading;
     if (P.tor_relay > 0.0) { induced = min(reading + P.tor_relay * fill, 1.0); }
     if (P.tor_gates > 0.0) { induced = induced * (1.0 - P.tor_gates + P.tor_gates * fill); }

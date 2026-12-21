@@ -505,7 +505,10 @@ pub fn finish(me: &Cell, g: &Gathered, p: &Params) -> Cell {
     // that has matured has lost that competence (WUS is held to the organising centre, where the
     // cytokinin receptor AHK4 is, Gordon et al. 2009).
     // Nor the skin, as far as `relay_inner` says: WUS is made under the outer layers.
-    let competent = (1.0 - p.relay_young + p.relay_young * me.youth) * (1.0 - p.relay_inner * me.skin);
+    // That competence is the cell's youth, or its meristem identity as far as `relay_identity`
+    // says.
+    let state = me.youth + p.relay_identity * (me.meristem - me.youth);
+    let competent = (1.0 - p.relay_young + p.relay_young * state) * (1.0 - p.relay_inner * me.skin);
     // Sugar switches the relay on too, through TOR, even with no cytokinin heard (`sugar::calls`).
     let induced = sugar::calls(p, reading, cr / (p.reserve_half + cr));
     // Under the skin, the repressor it sends keeps the relay from being made (`skin_represses`).
@@ -2207,6 +2210,22 @@ mod tests {
         assert_eq!(in_skin(1.0, 1.0), 0.0);
         assert!((in_skin(0.5, 1.0) - 0.5 * in_skin(0.0, 1.0)).abs() < 1e-7);
         assert_eq!(in_skin(1.0, 0.0), in_skin(0.0, 0.0));
+        // Read on the identity (`relay_identity`): an old cell of the meristem makes it as a
+        // young one would, a young cell out of the meristem makes none.
+        let read_on = |relay_identity: f32, youth: f32, meristem: f32| {
+            let mut c = cell([0.0, p.surface + 20.0, 0.0], 1.0, [0.0, 3.0]);
+            (c.youth, c.meristem) = (youth, meristem);
+            let q = Params {
+                relay_young: 1.0,
+                relay_identity,
+                ..p
+            };
+            finish(&c, &Gathered::default(), &q).h[3]
+        };
+        assert_eq!(read_on(1.0, 0.0, 1.0), made(0.0, 1.0));
+        assert_eq!(read_on(1.0, 1.0, 0.0), 0.0);
+        assert_eq!(read_on(0.0, 0.0, 1.0), 0.0);
+        assert!((read_on(0.5, 0.0, 1.0) - 0.5 * made(0.0, 1.0)).abs() < 1e-7);
     }
 
     /// Gruel et al. 2016: the skin sends a repressor that keeps the relay out of the layers under

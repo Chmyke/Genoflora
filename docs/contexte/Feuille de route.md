@@ -4896,3 +4896,38 @@ autant), et la pointe enterrée n'en a presque pas. Une mémoire tenue par lui s
 celle tenue par la cytokinine : la règle n'est pas codée. C'est la cible
 `a_relay_that_sustains_its_own_making_sets_a_young_tip_apart_from_the_stem`, non atteinte : le
 centre WUS et CLV3 doit émerger avant qu'une mémoire s'y adosse.
+
+### La compétence au relais lue sur l'identité : un cal, pas une plantule (2026-12-21)
+
+Mesure d'abord (plantule de banc, sonde `parts`) : enterrée, la pointe garde son identité (0,93)
+mais perd sa jeunesse (0,04 au pas 4000) ; or la compétence à faire le relais se lit sur la
+jeunesse (`relay_young`, règle d'avant la mémoire d'identité). Sortie à la lumière, la pointe ne
+peut plus rallumer le relais. Dans le réel, c'est l'état de méristème (STM) qui rend une cellule
+capable de faire WUS, pas la division (Su et al. 2020).
+
+Règle (juge et carte, éteinte par défaut) : `relay_identity`, la compétence se lit sur l'identité
+plutôt que sur la jeunesse, de 0 à 1. Test
+`a_mature_cell_makes_no_relay_as_far_as_relay_young_says` complété ; carte contre juge : douzième
+plantule (`competent`), à repasser (machine saturée par d'autres projets, voir plus bas).
+
+Critère fixé avant (pas 16000) : le relais dit au moins 0,3 au sommet et moins de 0,1 dans la tige
+mûre ; la plante sort et pousse (plus de 100 cellules à l'air, des jeunes au sommet).
+
+| Essai | À l'air, pas 4000 | À l'air, pas 16000 (jeunes) | Relais dit : sommet / tige mûre | Critère |
+|---|---|---|---|---|
+| plantule de banc | 27 (pas encore sortie) | 2520 (210) | 0,10 / 0,03 | |
+| 1 : `relay_identity=1` | 344 | 6158 (445) | 0,34 / 0,18 | manqué (tige) |
+| 2 : `relay_identity=0.5` | 93 | 5015 (359) | 0,27 / 0,15 | manqué |
+
+Planche `sorties/films/planche_relais_identite.png`, GIF `sorties/films/relais_identite.gif`.
+
+Lecture.
+- Les chiffres semblaient dire que la plantule sort plus tôt ; l'image dit autre chose : l'essai 1
+  ne fait ni tige ni racine qui descende, l'embryon prolifère en galette à fleur de sol. Les
+  cellules « à l'air » sont celles de cet amas qui déborde. Toute cellule garde l'identité (0,98),
+  donc toute cellule peut faire le relais : c'est un cal (WUS partout).
+- Les quatre lots de ce chantier butent sur la même cause : rien ne fait perdre l'identité de
+  méristème à une cellule qui quitte la pointe. Tant qu'elle est partout, toute règle lue sur elle
+  vaut partout.
+- Non adoptée ; la règle reste, éteinte. Leçon de méthode : la sonde compte les cellules au-dessus
+  du sol, pas une tige ; un critère de sortie doit se vérifier à l'image.

@@ -281,7 +281,7 @@ fn params_bytes(p: &Params, grid: &Grid, sky: &Lattice, capacity: usize) -> Vec<
         f(p.identity_ck),
         f(p.stm_ck),
         f(p.identity_auxin),
-        f(0.0),
+        f(p.relay_identity),
         f(0.0),
     ])
     .chain(sky.rays.iter().flat_map(|r| [f(r[0]), f(r[1]), f(r[2]), f(0.0)]))

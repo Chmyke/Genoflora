@@ -472,6 +472,12 @@ fn the_bench_seedling_lives_like_on_the_judge() -> Result<(), EngineError> {
             stm_ck: 0.05,
             ..bench
         };
+        // The competence to make the relay read on the meristem identity, not on youth.
+        let competent = Params {
+            relay_young: 1.0,
+            relay_identity: 0.7,
+            ..bench
+        };
         for p in [
             bench,
             committed,
@@ -484,6 +490,7 @@ fn the_bench_seedling_lives_like_on_the_judge() -> Result<(), EngineError> {
             glued,
             founded,
             looped,
+            competent,
         ] {
             let mut start = lattice(500, 4096, &p);
             for i in 0..start.count {
