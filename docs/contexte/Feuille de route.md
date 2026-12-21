@@ -4878,3 +4878,21 @@ Lecture.
   tient avec WUS (Su et al. 2020). La mémoire de STM se tiendrait par le relais que la cellule
   porte, motif déjà borné, plutôt que par la cytokinine. Question pour Mickaël.
 - Aucun essai adopté, rien de neuf dans le code.
+
+### Le relais ne fait pas de centre : la mémoire ne peut pas s'y adosser (2026-12-21)
+
+Décision de Mickaël (A1) : tenir la mémoire de STM par le relais (WUS). Mesure d'abord, sonde
+`parts`, ligne « cytokinin » complétée de `told` (ce que le relais porté dit à la cellule,
+`rules::finish`), plantule de banc sans mémoire par signal.
+
+| Pas | Sommet | Jeunes plus bas | Tige mûre | Pointe de racine |
+|---|---|---|---|---|
+| 4000 (pointe enterrée) | 0,03 | | 0,01 | 0,01 |
+| 12000 | 0,07 | 0,18 | 0,06 | 0,00 |
+| 16000 | 0,10 | 0,12 | 0,03 | 0,00 |
+
+Lecture : le relais ne marque pas de centre au sommet (les cellules jeunes plus bas en portent
+autant), et la pointe enterrée n'en a presque pas. Une mémoire tenue par lui s'éteindrait comme
+celle tenue par la cytokinine : la règle n'est pas codée. C'est la cible
+`a_relay_that_sustains_its_own_making_sets_a_young_tip_apart_from_the_stem`, non atteinte : le
+centre WUS et CLV3 doit émerger avant qu'une mémoire s'y adosse.

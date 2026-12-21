@@ -114,6 +114,11 @@ fn lineage(p: &Params, c: &Cells, step: u32) {
         geno_sim::rules::ck_heard(p, c.h[i][0] / v, c.h[i][1] / v, c.h[i][RELAY] / v)
     };
     let ck = |i: usize| c.h[i][1] / c.pr[i][3].powi(3);
+    // And how far the relay it holds tells it (`told` in `rules::finish`).
+    let told = |i: usize| {
+        let r = c.h[i][RELAY] / c.pr[i][3].powi(3);
+        r / (p.relay_half + r)
+    };
     let top = tip.iter().map(|&i| c.pr[i][1]).fold(f32::MIN, f32::max);
     let groups_ck: [(&str, Vec<usize>); 4] = [
         (
@@ -145,10 +150,11 @@ fn lineage(p: &Params, c: &Cells, step: u32) {
             let n = g.len().max(1) as f32;
             let mean = |f: &dyn Fn(usize) -> f32| g.iter().map(|&i| f(i)).sum::<f32>() / n;
             format!(
-                "{name} {} ck {:.3} heard {:.2} meristem {:.2}",
+                "{name} {} ck {:.3} heard {:.2} told {:.2} meristem {:.2}",
                 g.len(),
                 mean(&ck),
                 mean(&heard),
+                mean(&told),
                 mean(&|i| c.meristem[i])
             )
         })
