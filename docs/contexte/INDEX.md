@@ -56,4 +56,5 @@
 | Ébauches qui deviennent organes pour de bon (`bud_organ`, `fate::founds`) ; identité qui se tient loin de la pointe | Feuille de route, « Des ébauches qui deviennent organes » |
 | Mémoire de l'identité par la cytokinine (`identity_ck`, `stm_ck`) ; une seule identité pour tige et racine | Feuille de route, « La mémoire de l'identité par la cytokinine » |
 | Deux identités de méristème (`Cell::shoot`, `identity_auxin`, `fate::memory`) ; mémoire trop faible ou emballée | Feuille de route, « Deux identités de méristème » |
+| Cytokinine faite par la peau jeune (`ck_skin`) contre la boucle du méristème ; tout-ou-rien | Feuille de route, « La cytokinine faite par la peau jeune » |
 | Embryon de la graine : design, plan, lot 1 (`geno_sim::embryo`, `Cells::start`, `Cell::origin`, `rules::SEND`) ; la réserve rajeunit l'embryon | `docs/Embryon de la graine.md`, `docs/Plan de l'embryon.md`, Feuille de route, « L'embryon posé » |

@@ -4855,3 +4855,26 @@ Lecture.
 - Aucun essai adopté ; `identity_auxin` et `Cell::shoot` restent, éteints.
 - Contrôle : ce jour-là, le test carte contre juge sur WARP a bloqué 7 heures, code d'avant le lot
   compris : le processeur était pris à 100 % par des programmes d'autres projets.
+
+### La cytokinine faite par la peau jeune ne borne pas la boucle (2026-12-21)
+
+Décision de Mickaël (A1, `docs/Choix du projet.md`) : chercher la cause dans la cytokinine active,
+faite au sommet. La règle existait (`ck_skin`, 2026-12-09, juge et carte) : mesure sans code neuf,
+`ck_skin=1 identity_ck=1`, mémoire de racine laissée à elle-même (`identity_auxin=0`), même
+critère.
+
+| Essai | Pointe de tige, pas 4000 | Tige mûre, pas 4000 (cytokinine, entendu, identité) | Pointe de racine, pas 16000 | Critère |
+|---|---|---|---|---|
+| 1 : `stm_ck=1` | 2249 cellules, 0,98 | 87,6, 0,85, 0,98 ; toute la lignée méristème jusqu'au pas 12000 | 0,99 (pas 12000) | manqué |
+| 2 : `stm_ck=0.1` | 27 cellules, 0,00 (ne sort jamais) | 0,40, 0,02, 0,00 | 0,94 | manqué |
+
+Lecture.
+- Même tout-ou-rien qu'aux deux lots d'avant : la cytokinine faite par le méristème domine celle
+  de la peau ; forte, elle sature partout (87 contre `ck_half` 1, freins compris), faible, la
+  pointe enterrée n'en a pas.
+- Cause désignée : une boucle qui se renforce par un signal qui diffuse n'a pas de borne dans
+  l'espace ; elle s'éteint ou envahit. Le réel borne le centre du méristème par une paire
+  activateur et inhibiteur : WUS et CLV3, déjà dans le modèle (le relais et la retenue). STM y
+  tient avec WUS (Su et al. 2020). La mémoire de STM se tiendrait par le relais que la cellule
+  porte, motif déjà borné, plutôt que par la cytokinine. Question pour Mickaël.
+- Aucun essai adopté, rien de neuf dans le code.

@@ -158,3 +158,12 @@ cytokinine que toute cellule éclairée fait et qui porte loin ; faible, la poin
 toute la tige reste méristème. Choix (A1) : chercher la cause dans la cytokinine elle-même, dont
 la forme active est faite au sommet (LOG4 de l'épiderme) et vit peu, plutôt qu'un interrupteur
 raide propre à la cellule (A2) ou que de revenir aux ébauches par un autre bout (A3).
+
+## La mémoire de STM se tient par le relais (2026-12-21)
+
+Question posée à Mickaël après le lot « La cytokinine faite par la peau jeune » : trois lots de
+suite donnent le même tout-ou-rien, une mémoire tenue par un signal qui diffuse s'éteint ou
+envahit la tige. Choix (A1) : l'identité de tige se tient là où la cellule porte le relais (WUS),
+motif déjà borné par la retenue (CLV3) ; STM et WUS se tiennent ensemble (Su et al. 2020).
+Écartés : la retenue qui éteindrait directement la mémoire (A2, CLV3 n'agit pas sur STM),
+laisser la mémoire (A3).
