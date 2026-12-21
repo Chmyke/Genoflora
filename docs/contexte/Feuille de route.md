@@ -4931,3 +4931,15 @@ Lecture.
   vaut partout.
 - Non adoptée ; la règle reste, éteinte. Leçon de méthode : la sonde compte les cellules au-dessus
   du sol, pas une tige ; un critère de sortie doit se vérifier à l'image.
+
+### Remise en question : l'évolution avant la pointe (2026-12-21)
+
+Après quatre lots bloqués sur la mémoire de l'identité (toute boucle à mémoire réglée à la main
+s'éteint ou envahit), séance de remise en question (`docs/Choix du projet.md`, cœur, pesé,
+écarté). Trois regards neufs, aveugles au projet, ont proposé six pistes. Décisions de Mickaël :
+garder les règles nommées ; avancer maintenant la boucle d'évolution sous pression physique
+(« Pression évolutive », 2026-12-11), qui réglera le génome au lieu des lots à la main ; puis un
+canon d'expériences classiques (décapitation, plante couchée, lumière de côté, mutants) pour
+juger le réalisme sans jamais sélectionner sur lui ; la pointe et les feuilles reprennent ensuite
+avec ces deux outils. Prochain chantier : concevoir la boucle d'évolution (score, mutations,
+budget de calcul, ce que le juge vérifie sur chaque gagnant).

@@ -1,6 +1,62 @@
 # Choix du projet
 
-## Pression évolutive (2026-12-11, pour avancer)
+Tenu par Claude (skill `remise-en-question` et règle du socle). Seul le cœur est une
+contrainte ; un choix « pour avancer » se conteste librement. Séance de remise en question du
+2026-12-21 : après quatre lots bloqués sur la mémoire de l'identité de méristème.
+
+## Cœur
+
+1. Genoflora fait pousser une plante en trois dimensions à partir de cellules qui portent toutes
+   le même pseudo ADN.
+2. La forme de la plante n'est écrite nulle part : elle émerge de ce que chaque cellule sent
+   autour d'elle et de ce qu'elle fait en réponse.
+3. Seules des causes locales réelles entrent dans les règles : on ne code jamais un résultat
+   visible, aucun chiffre observé dans la nature ne sert à construire, et aucune règle ne donne
+   à un signal un rôle qu'il n'a pas dans le réel pour qu'un résultat arrive plus vite.
+4. Le but est le réalisme : la plante doit ressembler à une vraie, et cette ressemblance se
+   mesure après coup, jamais en la visant dans une règle.
+5. La vie commence par un embryon déjà organisé, enfoui dans le sol, qui doit lever comme une
+   vraie graine.
+6. C'est un délire numérique plus qu'une recherche : ni jeu, ni fond d'écran.
+
+- Cellules au même pseudo ADN, forme émergente · design · Mickaël · 2026-12-21
+- Causes locales réelles seulement, jamais de béquille · design · Mickaël · 2026-12-21
+- Réalisme mesuré après coup · design · Mickaël · 2026-12-21
+- Embryon organisé enfoui qui lève · design · Mickaël · 2026-12-21
+
+## Pesé
+
+- Règles écrites par molécule nommée (auxine, cytokinine, relais WUS, retenue CLV3, sucre et
+  TOR, STM), gardées contre un réseau de gènes générique : lisibles cause par cause, le blocage
+  vient du réglage · code · Mickaël · 2026-12-21
+- Juge CPU qui vérifie la carte cellule par cellule · code · Mickaël · 2026-12-21
+- Simulation déterministe · code · Mickaël · 2026-12-21
+- Lumière d'un ciel diffus qui traverse le tissu, ombre propre · design · Mickaël · 2026-12-21
+- Cellules ellipsoïdes libres, gardées contre les parois partagées (moteur à refaire) et les
+  sphères à ressorts · code · Mickaël · 2026-12-21
+
+## Pour avancer
+
+- Le génome est réglé par une évolution sous pression physique (sucre mis en réserve), avancée
+  maintenant, plutôt qu'à la main lot par lot : quand elle bloque, elle désigne la cause qui
+  manque · code · Mickaël · 2026-12-21
+- Le réalisme se juge aussi par un canon d'expériences classiques (décapitation, plante couchée,
+  lumière de côté, mutants), en plus des sept cibles de silhouette ; il ne sert jamais à
+  sélectionner · design · Mickaël · 2026-12-21
+- Ordre : la boucle d'évolution, puis le canon d'expériences, puis la pointe et les feuilles
+  reprises avec eux · design · Mickaël · 2026-12-21
+- États de cellule continus à interrupteurs à mémoire · code · Mickaël · 2026-12-21
+
+## Écarté
+
+- Grille de voxels : ses cases impriment leurs angles dans la plante · code · Mickaël ·
+  2026-12-21
+- Temps réel sans horloge globale : des semaines par levée, aucune recherche de cause possible ·
+  code · Mickaël · 2026-12-21
+
+## Journal des décisions
+
+### Pression évolutive (2026-12-11, pour avancer)
 
 Le génome (`Params`) ne se règle plus seulement à la main : il évoluera sous des pressions
 physiques, comme dans la nature, où c'est la sélection qui a donné leur forme aux plantes.
@@ -17,7 +73,7 @@ physiques, comme dans la nature, où c'est la sélection qui a donné leur forme
   cellules, puis la boucle d'évolution. Viendront ensuite la concurrence entre plantes voisines,
   la mécanique (poids contre rigidité), le sol, puis les accidents et les herbivores.
 
-## Ombre propre : un ciel diffus, proche exact et grille au loin (2026-12-11, pour avancer)
+### Ombre propre : un ciel diffus, proche exact et grille au loin (2026-12-11, pour avancer)
 
 La lumière vient d'un ciel couvert, échantillonné en neuf directions (le zénith et huit autour),
 et traverse le tissu (Beer-Lambert). Elle remplace l'ombre des seules voisines directes. Les
@@ -62,7 +118,7 @@ Décision de Mickaël (2026-12-13) : le sucre converge avec la cytokinine sur TO
 juge et carte, éteint). Deux essais, aucun adopté : la pointe vit de la réserve de la graine, puis
 meurt de faim ; aucun organe source ne la nourrit à la germination.
 
-## La graine porte un embryon déjà organisé (2026-12-13)
+### La graine porte un embryon déjà organisé (2026-12-13)
 
 Constat : après deux semaines de lots sur l'auxine et les organes, la plante reste un cylindre
 trapu (hauteur sur largeur environ 3), enfoui aux trois quarts. Une vraie plantule est un fil.
@@ -80,7 +136,7 @@ et la germination est d'abord un allongement de ce qui existe déjà (Gendreau 1
   polarité, réserves), à quelle taille, et la mesure de silhouette qui jugera les lots.
 - Comment annuler : revenir à la graine boule (`seed_*` actuels) ; rien n'est encore codé.
 
-## Les organes attendent l'embryon organisé (2026-12-15, pour avancer)
+### Les organes attendent l'embryon organisé (2026-12-15, pour avancer)
 
 Choix de Mickaël (A2, entre la compétence de l'ébauche en interrupteur, attendre l'embryon, ou
 mettre les organes de côté) : le chantier des organes reprend quand la graine aura un dedans.
@@ -90,7 +146,7 @@ Restent alors, dans cet ordre : `relay_inner` sur l'embryon, puis la compétence
 interrupteur (la boucle de `bud` qui fuit dans une feuille). Détail : Feuille de route, « Lever le
 plafond ».
 
-## Une identité de méristème qui se tient seule (2026-12-16, pour avancer)
+### Une identité de méristème qui se tient seule (2026-12-16, pour avancer)
 
 Constat (Feuille de route, « Le sucre réveille l'embryon entier ») : la porte du sucre
 (`tor_gates`) empêche l'embryon de rajeunir en entier, mais la pointe de tige enterrée perd
@@ -102,7 +158,7 @@ noir, la pointe est au repos mais reste un méristème), sur l'embryon puis sur 
 ciel. Risque suivi : un flanc devenu méristème qui le reste, que l'ébauche doit alors en sortir.
 Comment annuler : `identity_self` revient à 0,2.
 
-## Le ciel entre dans `main`, les tests de tige deviennent des cibles (2026-12-16)
+### Le ciel entre dans `main`, les tests de tige deviennent des cibles (2026-12-16)
 
 Constat : sous la vraie lumière, aucun génome ne fait encore de tige (meilleur candidat, hauteur
 sur largeur 1,5 au lieu de 2,5) ; les sept tests de tige d'`emergence.rs` ne tenaient que par la
@@ -113,7 +169,7 @@ non par `check.ps1` sans le rendre rouge. Tout le travail suivant se fait sous l
 Comment annuler : sortir les tests du module `target` (le check redevient rouge) ou revenir avant
 la fusion.
 
-## La plantule de banc adopte les règles de la levée (2026-12-17)
+### La plantule de banc adopte les règles de la levée (2026-12-17)
 
 Choix de Mickaël (« ok, fais la suite », à la question d'adopter les règles de la levée) :
 `checks::seedling()` reçoit `tor_relay=0 tor_gates=1 identity_self=0.6 dark_stretch=4
@@ -125,7 +181,7 @@ l'embryon, décision à part. Les valeurs par défaut de `Params` ne changent pa
 Comment annuler : rendre à `seedling()` ses valeurs d'avant (`tor_relay=1`, `identity_self=0.2`,
 sans les autres).
 
-## La plantule de banc part de l'embryon, ses cotylédons sont des organes (2026-12-17, pour avancer)
+### La plantule de banc part de l'embryon, ses cotylédons sont des organes (2026-12-17, pour avancer)
 
 Consigne de Mickaël : « prends la décision qui te semble la meilleure et enchaîne ». Décidé :
 `embryo=1` et `organ_silences=1` dans `checks::seedling()`. Raisons : l'embryon est le départ
@@ -133,7 +189,7 @@ réel et la graine ronde ne pousse plus bien sous les règles adoptées ; les co
 prennent l'identité de méristème sont une erreur mesurée, corrigée par une cause réelle.
 Comment annuler : retirer ces deux réglages de `seedling()`.
 
-## La mémoire de l'identité de méristème passe par la cytokinine (2026-12-19)
+### La mémoire de l'identité de méristème passe par la cytokinine (2026-12-19)
 
 Question posée à Mickaël après le lot « Des ébauches qui deviennent organes » : les bosses du
 flanc sont des cellules de tige réveillées, qui gardent l'identité de méristème parce que sa
@@ -142,7 +198,7 @@ vaut que là où la cytokinine est entendue (boucle STM et cytokinine, Jasinski 
 et al. 2005), plutôt qu'une extinction à l'allongement (A2) ou que de lever d'abord le plafond
 des ébauches (A3). Elle touche la pointe enterrée et la racine, à garder par leurs propres causes.
 
-## Deux identités de méristème, de tige et de racine (2026-12-19)
+### Deux identités de méristème, de tige et de racine (2026-12-19)
 
 Question posée à Mickaël après le lot « La mémoire de l'identité par la cytokinine » : la mémoire
 par la cytokinine éteint la pointe enterrée et la pointe de racine, parce que le modèle n'a
@@ -151,7 +207,7 @@ une de racine, exclusives et héritées ; la tige tient sa mémoire par la cytok
 l'auxine. Écartés : une seule identité tenue par l'une ou l'autre (A2), l'extinction à
 l'allongement (A3).
 
-## La cytokinine active est faite à la pointe (2026-12-21)
+### La cytokinine active est faite à la pointe (2026-12-21)
 
 Question posée à Mickaël après le lot « Deux identités de méristème » : la mémoire relit une
 cytokinine que toute cellule éclairée fait et qui porte loin ; faible, la pointe s'éteint, forte,
@@ -159,7 +215,7 @@ toute la tige reste méristème. Choix (A1) : chercher la cause dans la cytokini
 la forme active est faite au sommet (LOG4 de l'épiderme) et vit peu, plutôt qu'un interrupteur
 raide propre à la cellule (A2) ou que de revenir aux ébauches par un autre bout (A3).
 
-## La mémoire de STM se tient par le relais (2026-12-21)
+### La mémoire de STM se tient par le relais (2026-12-21)
 
 Question posée à Mickaël après le lot « La cytokinine faite par la peau jeune » : trois lots de
 suite donnent le même tout-ou-rien, une mémoire tenue par un signal qui diffuse s'éteint ou
