@@ -141,3 +141,20 @@ mémoire (`identity_self`) se tient seule dans chaque cellule. Choix (A1) : la m
 vaut que là où la cytokinine est entendue (boucle STM et cytokinine, Jasinski et al. 2005, Yanai
 et al. 2005), plutôt qu'une extinction à l'allongement (A2) ou que de lever d'abord le plafond
 des ébauches (A3). Elle touche la pointe enterrée et la racine, à garder par leurs propres causes.
+
+## Deux identités de méristème, de tige et de racine (2026-12-19)
+
+Question posée à Mickaël après le lot « La mémoire de l'identité par la cytokinine » : la mémoire
+par la cytokinine éteint la pointe enterrée et la pointe de racine, parce que le modèle n'a
+qu'une identité de méristème pour les deux. Choix (A1) : l'embryon pose une identité de tige et
+une de racine, exclusives et héritées ; la tige tient sa mémoire par la cytokinine, la racine par
+l'auxine. Écartés : une seule identité tenue par l'une ou l'autre (A2), l'extinction à
+l'allongement (A3).
+
+## La cytokinine active est faite à la pointe (2026-12-21)
+
+Question posée à Mickaël après le lot « Deux identités de méristème » : la mémoire relit une
+cytokinine que toute cellule éclairée fait et qui porte loin ; faible, la pointe s'éteint, forte,
+toute la tige reste méristème. Choix (A1) : chercher la cause dans la cytokinine elle-même, dont
+la forme active est faite au sommet (LOG4 de l'épiderme) et vit peu, plutôt qu'un interrupteur
+raide propre à la cellule (A2) ou que de revenir aux ébauches par un autre bout (A3).

@@ -615,8 +615,8 @@ pub fn finish(me: &Cell, g: &Gathered, p: &Params) -> Cell {
         // A new organ leaving the meristem (`bud_leaves`), or an organ that already is one
         // (`organ_silences`), keeps the identity off.
         (p.bud_leaves * me.bud + p.organ_silences * me.organ).min(1.0),
-        // It holds itself only as far as the cell hears cytokinin (`identity_ck`).
-        hears,
+        // It holds itself by what keeps it at the cell's pole (`fate::memory`).
+        fate::memory(p, me.shoot, hears, ca / (p.youth_half + ca)),
     );
     // The flank of a shoot answers auxin in its own way: where the auxin of the skin peaks, its
     // cells switch on genes that make them proliferate (AINTEGUMENTA and PLETHORA, through
@@ -699,6 +699,7 @@ pub fn finish(me: &Cell, g: &Gathered, p: &Params) -> Cell {
         } else {
             me.organ
         },
+        shoot: me.shoot,
         origin: me.origin,
     }
 }
@@ -872,6 +873,7 @@ pub fn divide(cells: &mut Cells, p: &Params, epoch: u32) -> usize {
         let wall = cells.wall[i];
         let moved = cells.moved[i];
         let organ = cells.organ[i];
+        let shoot = cells.shoot[i];
         let origin = cells.origin[i];
         for (k, side) in [(i, -1.0), (j, 1.0)] {
             let (pr, shape, lost) = half(&m, &s, &d, side);
@@ -894,6 +896,7 @@ pub fn divide(cells: &mut Cells, p: &Params, epoch: u32) -> usize {
                     wall,
                     moved,
                     organ,
+                    shoot,
                     origin,
                 },
             );
@@ -1135,6 +1138,7 @@ mod tests {
             wall: 0.0,
             moved: [0.0; 3],
             organ: 0.0,
+            shoot: 0.0,
             origin: 0,
         }
     }

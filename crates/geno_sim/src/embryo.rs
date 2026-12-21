@@ -363,6 +363,12 @@ pub fn lay(p: &Params, capacity: usize, hormone: f32) -> Result<Cells, String> {
                 moved: [0.0; 3],
                 // Cotyledons are organs: their genes keep the meristem's identity off.
                 organ: if part == COTYLEDON { 1.0 } else { 0.0 },
+                // The root and its tip are the root's pole; the rest the shoot's.
+                shoot: if part == ROOT || part == ROOT_TIP {
+                    0.0
+                } else {
+                    1.0
+                },
                 sap,
                 meristem: if tip { 1.0 } else { 0.0 },
                 axis: base,
@@ -469,6 +475,17 @@ mod tests {
         assert!(bottom(SHOOT_TIP) > top(HYPOCOTYL) - CELL);
         assert!(top(ROOT_TIP) < bottom(ROOT) + CELL);
         assert!(bottom(ROOT_TIP) < bottom(ROOT));
+    }
+
+    #[test]
+    fn the_root_and_its_tip_are_the_root_pole_and_the_rest_the_shoot_pole() {
+        let c = laid(&embryo());
+        for part in [ROOT, ROOT_TIP] {
+            assert!(of(&c, part).iter().all(|&i| c.shoot[i] == 0.0), "part {part}");
+        }
+        for part in [HYPOCOTYL, COTYLEDON, SHOOT_TIP] {
+            assert!(of(&c, part).iter().all(|&i| c.shoot[i] == 1.0), "part {part}");
+        }
     }
 
     #[test]

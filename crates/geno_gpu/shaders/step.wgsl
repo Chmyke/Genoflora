@@ -472,8 +472,9 @@ fn step(@builtin(global_invocation_id) g: vec3<u32>) {
     if (on && P.bud_leaves > 0.0) {
         calls = min(min(ca / (P.youth_half + ca) + told + fed, 1.0) * held_in + mine.c.y, 1.0);
     }
-    // It holds itself only as far as the cell hears cytokinin (mirrors fate::identity, identity_ck).
-    let memory_id = 1.0 - P.identity_ck + P.identity_ck * hears;
+    // It holds itself by what keeps it at the cell's pole, g.x (mirrors fate::memory).
+    let memory_id = 1.0 - mine.g.x * P.identity_ck * (1.0 - hears)
+        - (1.0 - mine.g.x) * P.identity_auxin * (1.0 - ca / (P.youth_half + ca));
     let drive_id = min(min(ca / (P.youth_half + ca) + told + mine.c.y, 1.0) + P.identity_self * memory_id * mine.c.x, 1.0);
     var target_id = drive_id;
     if (P.commit_steep > 0.0) {
@@ -531,5 +532,7 @@ fn step(@builtin(global_invocation_id) g: vec3<u32>) {
         // The axis follows where the pumps sat, slowly (mirrors rules::follow_axis).
         // e.w is the lineage tag (Cell::origin): kept as it is.
         vec4<f32>(mine.e.xyz + P.axis_rate * (qi - mine.e.xyz), mine.e.w),
-        vec4<f32>(moved, organ));
+        vec4<f32>(moved, organ),
+        // g.x is the pole (Cell::shoot): kept as it is.
+        mine.g);
 }

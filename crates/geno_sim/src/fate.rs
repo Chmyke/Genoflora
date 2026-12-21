@@ -34,12 +34,21 @@ use crate::params::Params;
 /// stay too weak.
 /// A cell whose meristem genes are being silenced (`silenced`, 0 to 1: a new organ, see
 /// `Params::bud_leaves`) is called down to `1 - silenced` of that.
-/// The identity calls itself only as far as the cell hears cytokinin (`heard`, 0 to 1), as far
-/// as `identity_ck` says (see there).
+/// The identity calls itself only as far as `memory` lets it (0 to 1, `memory` below).
 #[inline]
-pub fn identity(p: &Params, meristem: f32, called: f32, silenced: f32, heard: f32) -> f32 {
-    let memory = 1.0 - p.identity_ck + p.identity_ck * heard;
+pub fn identity(p: &Params, meristem: f32, called: f32, silenced: f32, memory: f32) -> f32 {
     switch(p, meristem, called, silenced, memory, p.identity_rate)
+}
+
+/// How far the meristem identity of a cell can call itself, from 0 to 1, from the pole it
+/// belongs to (`shoot`, `Cell::shoot`), the cytokinin it hears (`ck`, `rules::ck_heard`) and
+/// the auxin it hears (`auxin`, 0 to 1). At the shoot's pole the identity is STM's, which holds
+/// itself through cytokinin as far as `identity_ck` says; at the root's it is PLETHORA's, which
+/// follows auxin as far as `identity_auxin` says (Aida et al. 2004, Galinha et al. 2007). Both
+/// off: 1, the cell's own memory, as before.
+#[inline]
+pub fn memory(p: &Params, shoot: f32, ck: f32, auxin: f32) -> f32 {
+    1.0 - shoot * p.identity_ck * (1.0 - ck) - (1.0 - shoot) * p.identity_auxin * (1.0 - auxin)
 }
 
 /// New organ identity of a cell that holds `organ` (0 to 1, `Cell::organ`) and answers auxin as
@@ -96,7 +105,7 @@ mod tests {
         };
         let settle = |mut m: f32, called: f32| {
             for _ in 0..2000 {
-                m = identity(&p, m, called, 0.0, 0.0);
+                m = identity(&p, m, called, 0.0, 1.0);
             }
             m
         };
@@ -110,13 +119,36 @@ mod tests {
         // A strong call sets it up.
         assert!(settle(0.0, 0.6) > 0.9);
         // Off: nothing moves.
-        assert_eq!(identity(&Params::default(), 0.4, 1.0, 0.0, 0.0), 0.4);
+        assert_eq!(identity(&Params::default(), 0.4, 1.0, 0.0, 1.0), 0.4);
         // Silenced by a new organ, a meristematic cell falls under the same strong call.
         let mut m = 1.0;
         for _ in 0..2000 {
-            m = identity(&p, m, 1.0, 0.9, 0.0);
+            m = identity(&p, m, 1.0, 0.9, 1.0);
         }
         assert!(m < 0.11, "{m}");
+    }
+
+    #[test]
+    fn each_pole_holds_its_identity_by_its_own_signal() {
+        let p = Params {
+            identity_ck: 1.0,
+            identity_auxin: 1.0,
+            ..Params::default()
+        };
+        // Off, the memory is the cell's own, whatever it hears.
+        assert_eq!(memory(&Params::default(), 1.0, 0.0, 0.0), 1.0);
+        assert_eq!(memory(&Params::default(), 0.0, 0.0, 0.0), 1.0);
+        // At the shoot's pole, by cytokinin alone; at the root's, by auxin alone.
+        assert_eq!(memory(&p, 1.0, 0.7, 0.0), 0.7);
+        assert_eq!(memory(&p, 1.0, 0.0, 1.0), 0.0);
+        assert!((memory(&p, 0.0, 0.0, 0.4) - 0.4).abs() < 1e-6);
+        assert_eq!(memory(&p, 0.0, 1.0, 0.0), 0.0);
+        // Each as far as its own setting says.
+        let half = Params {
+            identity_ck: 0.5,
+            ..p
+        };
+        assert_eq!(memory(&half, 1.0, 0.0, 0.0), 0.5);
     }
 
     #[test]
@@ -133,7 +165,7 @@ mod tests {
         let settle = |p: &Params, heard: f32| {
             let mut m = 1.0;
             for _ in 0..2000 {
-                m = identity(p, m, 0.0, 0.0, heard);
+                m = identity(p, m, 0.0, 0.0, memory(p, 1.0, heard, 0.0));
             }
             m
         };

@@ -468,6 +468,7 @@ fn the_bench_seedling_lives_like_on_the_judge() -> Result<(), EngineError> {
         // The meristem identity held by the cytokinin it makes.
         let looped = Params {
             identity_ck: 1.0,
+            identity_auxin: 1.0,
             stm_ck: 0.05,
             ..bench
         };
@@ -501,6 +502,7 @@ fn the_bench_seedling_lives_like_on_the_judge() -> Result<(), EngineError> {
                 start.wall[i] = (i % 4) as f32 / 3.0;
                 // Some cells of an organ.
                 start.organ[i] = (i % 2) as f32;
+                start.shoot[i] = ((i / 2) % 2) as f32;
                 // Last moves every way.
                 start.moved[i] = [0.01 * (t * 1.3).sin(), 0.01 * t.cos(), 0.005 * (i % 3) as f32];
             }

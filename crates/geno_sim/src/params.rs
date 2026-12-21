@@ -307,14 +307,22 @@ pub struct Params {
     /// becomes an organ but those laid so.
     /// PROTOTYPE (2026-12-19), judge and card, off by default.
     pub bud_organ: f32,
-    /// How far the meristem identity holds itself only where the cell hears cytokinin
-    /// (`fate::identity`), from 0 (a memory of the cell alone, as before) to 1. STM keeps itself
+    /// How far the meristem identity of a cell of the shoot's pole (`Cell::shoot`) holds itself
+    /// only where the cell hears cytokinin (`fate::memory`), from 0 (a memory of the cell alone,
+    /// as before) to 1. STM keeps itself
     /// on through cytokinin: it switches on cytokinin making (IPT7), and cytokinin keeps STM on
     /// (Jasinski et al. 2005, Yanai et al. 2005); a cell that leaves the cytokinin of the tip
     /// loses it. Measured 2026-12-19: the mature stem kept the identity (0.93) and its cells
     /// woke as branches.
     /// PROTOTYPE (2026-12-19), judge and card, off by default.
     pub identity_ck: f32,
+    /// How far the meristem identity of a cell of the root's pole holds itself only where the
+    /// cell hears auxin (`fate::memory`), from 0 (a memory of the cell alone) to 1: PLETHORA
+    /// follows the auxin maximum of the root tip (Aida et al. 2004, Galinha et al. 2007).
+    /// Measured 2026-12-19: the root tip hears no cytokinin and kept its identity (0.93) by the
+    /// cell's own memory alone.
+    /// PROTOTYPE (2026-12-19), judge and card, off by default.
+    pub identity_auxin: f32,
     /// Cytokinin a meristematic cell makes, per volume and step, as far as it is meristematic:
     /// the other half of that loop (STM switches on IPT7, Yanai et al. 2005). 0: only light
     /// makes cytokinin (`ck_light`).
@@ -623,6 +631,7 @@ impl Params {
             "organ_silences" => &mut self.organ_silences,
             "bud_organ" => &mut self.bud_organ,
             "identity_ck" => &mut self.identity_ck,
+            "identity_auxin" => &mut self.identity_auxin,
             "stm_ck" => &mut self.stm_ck,
             "tor_auxin_half" => &mut self.tor_auxin_half,
             "relay_half" => &mut self.relay_half,
@@ -791,6 +800,7 @@ impl Default for Params {
             organ_silences: 0.0,
             bud_organ: 0.0,
             identity_ck: 0.0,
+            identity_auxin: 0.0,
             stm_ck: 0.0,
             tor_auxin_half: 1.0,
             relay_half: 2.0,

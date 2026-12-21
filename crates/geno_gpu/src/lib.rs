@@ -115,7 +115,7 @@ const PARAMS_BYTES: usize = 736;
 /// its meristem identity, how far it has switched on a new organ, the repressor of the skin, the
 /// stiffness of its wall, its sap, then its own axis and the part of the embryo it comes from (`Life` in
 /// `shaders/common.wgsl`).
-const LIFE_FLOATS: usize = 24;
+const LIFE_FLOATS: usize = 28;
 const YOUTH_BYTES: usize = 4 * LIFE_FLOATS;
 /// Bytes of one cell's hormones.
 const HORMONE_BYTES: usize = 16;
@@ -280,7 +280,7 @@ fn params_bytes(p: &Params, grid: &Grid, sky: &Lattice, capacity: usize) -> Vec<
         f(p.bud_organ),
         f(p.identity_ck),
         f(p.stm_ck),
-        f(0.0),
+        f(p.identity_auxin),
         f(0.0),
         f(0.0),
     ])
@@ -854,6 +854,7 @@ impl GpuSim {
             cells.origin[i] = life[19] as u32;
             cells.moved[i].copy_from_slice(&life[20..23]);
             cells.organ[i] = life[23];
+            cells.shoot[i] = life[24];
         }
         Ok(cells)
     }
@@ -901,6 +902,10 @@ impl GpuSim {
                     cells.moved[i][1],
                     cells.moved[i][2],
                     cells.organ[i],
+                    cells.shoot[i],
+                    0.0,
+                    0.0,
+                    0.0,
                 ]
             })
             .collect();

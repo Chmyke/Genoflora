@@ -36,7 +36,7 @@ struct Params {
     skin_represses: f32, repress_diffusion: f32, repress_decay: f32, repress_half: f32,
     wall_hardens: f32, wall_longest: f32, tor_auxin: f32, tor_auxin_half: f32,
     slide_drag: f32, organ_silences: f32, bud_organ: f32, identity_ck: f32,
-    stm_ck: f32, pad_z1: f32, pad_z2: f32, pad_z3: f32,
+    stm_ck: f32, identity_auxin: f32, pad_z2: f32, pad_z3: f32,
     sky_rays: array<vec4<f32>, 9>,
 }
 struct State { count: u32, epoch: u32, pad0: u32, pad1: u32 }
@@ -52,7 +52,7 @@ struct Tagged { h: vec4<f32>, id: u32 }
 // number). Mirrors Cell::felt, Cell::meristem, Cell::bud, Cell::repressor, Cell::wall, Cell::sap,
 // Cell::axis and Cell::origin.
 // f = (how far the cell moved at its last step, organ genes), see Cell::moved and Cell::organ.
-struct Life { a: vec4<f32>, b: vec4<f32>, c: vec4<f32>, d: vec4<f32>, e: vec4<f32>, f: vec4<f32> }
+struct Life { a: vec4<f32>, b: vec4<f32>, c: vec4<f32>, d: vec4<f32>, e: vec4<f32>, f: vec4<f32>, g: vec4<f32> }
 
 // Cell shape, mirrors geno_sim::shape (same 112 bytes): the ellipsoid x^T N x = 1 and the growth
 // direction. a = (n00, n11, n22, n01), b = (n02, n12, dir x, dir y), c = (dir z, half-length, -,

@@ -4823,3 +4823,35 @@ Lecture.
   en haut, PLETHORA tenue par l'auxine en bas (Aida et al. 2004, Galinha et al. 2007). La mémoire
   par la cytokinine ne vaut que pour la première. Choix d'architecture présenté à Mickaël.
 - Aucun essai adopté ; `identity_ck` et `stm_ck` restent, éteints.
+
+### Deux identités de méristème : trop faibles ou emballées (2026-12-21)
+
+Décision de Mickaël (A1, `docs/Choix du projet.md`) : l'embryon pose une identité de tige et une
+de racine. Code (juge et carte, éteint par défaut) : `Cell::shoot` (le pôle, posé par l'embryon :
+0 pour la racine et sa pointe, 1 ailleurs, hérité à la division, test
+`the_root_and_its_tip_are_the_root_pole_and_the_rest_the_shoot_pole`) ; `identity_auxin` : au pôle
+racine, la mémoire ne compte qu'autant que la cellule entend l'auxine (PLETHORA) ;
+`fate::memory` réunit les deux pôles (test `each_pole_holds_its_identity_by_its_own_signal`).
+Carte : `Life` passe à 7 vec4 (28 nombres), `g.x` porte le pôle.
+
+Critère, le même qu'au lot précédent, fixé avant.
+
+| Essai | Pointe de tige, pas 4000 (cellules, identité) | Pointe de racine, pas 4000 / 16000 | Lignée à l'air | Critère |
+|---|---|---|---|---|
+| 1 : `identity_ck=1 identity_auxin=1` | 27, 0,00 (ne sort jamais) | 0,08 / 0,05 | 27 | manqué |
+| 2 : 1 plus `stm_ck=0.1` | 27, 0,00 | 0,12 / 0,06 | 27 | manqué |
+| 3 : 1 plus `stm_ck=1` | 2534, 0,98 | 0,62 / 0,07 (pas 8000) | 1784 au pas 4000, toutes méristème ; effondrée au pas 8000 | manqué |
+
+Lecture.
+- Essais 1 et 2 : chaque mémoire relit le signal de l'appel à la même échelle, et ce signal est
+  faible : la pointe entend 0,25 de cytokinine, la pointe de racine lit son auxine à 0,08
+  (0,9 contre `youth_half` 10). La mémoire n'ajoute presque rien : tout s'éteint.
+- Essai 3 : la cytokinine faite par le méristème diffuse ; toute la tige l'entend (0,86) et garde
+  l'identité. Faible, rien ne tient ; fort, tout tient.
+- Cause désignée : la cytokinine du modèle est un signal de tout le tissu (`ck_light` dans toute
+  cellule éclairée, longue portée), alors que dans le réel la forme active est faite à la pointe
+  seulement (LOG4 dans l'épiderme du sommet, Chickarmane et al. 2012) et vit peu : elle marque la
+  pointe, pas la tige. Côté racine, l'échelle de l'appel ne dit pas celle de PLETHORA.
+- Aucun essai adopté ; `identity_auxin` et `Cell::shoot` restent, éteints.
+- Contrôle : ce jour-là, le test carte contre juge sur WARP a bloqué 7 heures, code d'avant le lot
+  compris : le processeur était pris à 100 % par des programmes d'autres projets.
