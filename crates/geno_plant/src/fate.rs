@@ -81,16 +81,19 @@ pub fn outward(t: &Tissue, i: usize) -> Vec3 {
     let rests = &w.rest[..w.len()];
     let known = t.cells[i].out;
     let mut out = if known == Vec3::ZERO { -rests.iter().sum::<Vec3>().normalize_or_zero() } else { known };
-    let mut sheet = Mat3::ZERO;
+    let (mut sheet, mut under) = (Mat3::ZERO, Vec3::ZERO);
     for (r, &j) in rests.iter().zip(&w.to) {
         if t.cells[j as usize].skin {
             let r = r.normalize_or_zero();
             sheet += Mat3::from_cols(r * r.x, r * r.y, r * r.z);
+        } else {
+            under += r.normalize_or_zero();
         }
     }
     let all = sheet.x_axis.x + sheet.y_axis.y + sheet.z_axis.z;
     for _ in 0..4 {
-        out = (out * all - sheet * out).normalize_or(out);
+        // The cells underneath settle it on a sharp edge, where the sheet folds.
+        out = (out * all - sheet * out - under * 0.5).normalize_or(out);
     }
     out
 }
