@@ -122,7 +122,15 @@ impl Scene {
             }
             let reach = |a: Vec3, k: f32| (0.5 * k * (3.0 * a.dot(m * a)).sqrt()).max(0.15);
             let axis = |a: Vec3, k: f32| (t.turn[i] * a).extend(reach(a, k)).to_array();
-            let out = if c.skin { t.turn[i] * c.out } else { Vec3::ZERO };
+            // The surface as the eye reads it: evened out with the skin around.
+            let mut out = Vec3::ZERO;
+            if c.skin {
+                out = t.turn[i] * c.out * 1.5;
+                for &j in &w.to[..w.len()] {
+                    out += t.turn[j as usize] * t.cells[j as usize].out;
+                }
+                out = out.normalize_or(t.turn[i] * c.out);
+            }
             s.bodies.push(Body {
                 pos: p.extend((s.walls.len() - first) as f32).to_array(),
                 axes: [axis(u, 1.7), axis(v, 1.7), axis(n, 1.15)],

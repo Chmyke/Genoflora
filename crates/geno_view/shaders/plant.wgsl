@@ -126,7 +126,7 @@ fn paint(i: Corner) -> Paint {
     if !h.ok { discard; }
     let cell = cells[i.id];
     var n = h.n;
-    if dot(cell.out.xyz, cell.out.xyz) > 0.5 { n = normalize(mix(h.n, cell.out.xyz, 0.45)); }
+    if dot(cell.out.xyz, cell.out.xyz) > 0.5 { n = normalize(mix(h.n, cell.out.xyz, 0.7)); }
     let eye = normalize(view.eye.xyz - h.p);
     let sun = view.sun.xyz;
     let base = cell.colour.rgb;

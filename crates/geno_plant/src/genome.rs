@@ -116,7 +116,7 @@ genome! {
     /// Swelling of an organ just founded, which gives way to the blade.
     grow_bud = 0.012;
     /// Age at which that swelling is over.
-    bud_ends = 0.1;
+    bud_ends = 0.05;
     grow_leaf = 0.011;
     grow_blade = 0.011;
     grow_thick = 0.0005;
@@ -156,6 +156,8 @@ genome! {
     /// Share of its growth a skin cell makes by itself; the body stretches it for the rest.
     skin_free = 0.2;
     skin_free_leaf = 0.7;
+    /// How firmly the outer wall of the skin resists bending.
+    stiffness = 0.2;
     /// Speed at which growing walls yield to the stress they carry.
     yielding = 0.1;
 

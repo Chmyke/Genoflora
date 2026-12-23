@@ -74,6 +74,27 @@ fn around(t: &Tissue, i: usize, g: &Genome) -> Around {
     a
 }
 
+/// Outward direction of a skin cell: square to the sheet its skin neighbours make, on the side it
+/// already knew. Holds in a hollow as on a bump.
+pub fn outward(t: &Tissue, i: usize) -> Vec3 {
+    let w = &t.walls[i];
+    let rests = &w.rest[..w.len()];
+    let known = t.cells[i].out;
+    let mut out = if known == Vec3::ZERO { -rests.iter().sum::<Vec3>().normalize_or_zero() } else { known };
+    let mut sheet = Mat3::ZERO;
+    for (r, &j) in rests.iter().zip(&w.to) {
+        if t.cells[j as usize].skin {
+            let r = r.normalize_or_zero();
+            sheet += Mat3::from_cols(r * r.x, r * r.y, r * r.z);
+        }
+    }
+    let all = sheet.x_axis.x + sheet.y_axis.y + sheet.z_axis.z;
+    for _ in 0..4 {
+        out = (out * all - sheet * out).normalize_or(out);
+    }
+    out
+}
+
 /// A cell after one step: its growth, the room it takes from its neighbours, its shift between them.
 type Life = (Cell, Mat3, Mat3, Vec3);
 
@@ -104,7 +125,7 @@ fn live(t: &Tissue, i: usize, g: &Genome, fed: f32) -> Life {
     let w = &t.walls[i];
     c.shape = t.moment(i);
     if c.skin {
-        c.out = -w.rest[..w.len()].iter().sum::<Vec3>().normalize_or_zero();
+        c.out = outward(t, i);
     }
     let a = around(t, i, g);
     c.bend = a.bend.reject_from(c.along.normalize_or(Vec3::Y));
@@ -234,6 +255,16 @@ fn live(t: &Tissue, i: usize, g: &Genome, fed: f32) -> Life {
     if c.skin {
         // Never through the skin: on a dome, that would pull it into the body.
         ease = ease.reject_from(c.out);
+        // The thick outer wall resists bending: what bulges more than the skin around sinks back.
+        let mut around = (0.0, 0.0, 1e-3f32);
+        for k in 0..w.len() {
+            let n = &t.cells[w.to[k] as usize];
+            if n.skin {
+                around = (around.0 + w.rest[k].dot(c.out), around.1 + n.dent, around.2 + 1.0);
+            }
+        }
+        c.dent = around.0 / around.2;
+        ease += c.out * (g.stiffness * soft * (c.dent - around.1 / around.2)).clamp(-0.05, 0.05);
     }
     (c, grow, room, ease)
 }

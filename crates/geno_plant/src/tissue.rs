@@ -78,6 +78,8 @@ pub struct Cell {
     pub volume: f32,
     /// Pressure: how much more the cell holds than the room its walls leave it (log of a length).
     pub press: f32,
+    /// How far the skin around a skin cell sits above it (under 0 on a bump).
+    pub dent: f32,
     /// Second moment of the walls: the cell's proportions.
     pub shape: Mat3,
     /// Which organ the cell belongs to (0: none). Read by the measures only, never by a rule.
