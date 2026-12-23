@@ -215,7 +215,7 @@ fn live(t: &Tissue, i: usize, g: &Genome, fed: f32) -> Life {
         let bend = (1.0 + if c.shoot { pull } else { -pull }).clamp(0.0, 2.5);
         let stretch = if c.shoot { 1.0 + g.dark_stretch * dark } else { 1.0 };
         let girth = if c.shoot { g.grow_girth * soft * lit } else { 0.0 };
-        one(c.along) * (g.grow_stem * soft * bend * stretch - girth)
+        one(c.along) * (if c.shoot { g.grow_stem } else { g.grow_root } * soft * bend * stretch - girth)
             + Mat3::from_diagonal(Vec3::splat(girth))
     } * fed;
     if c.skin {
@@ -237,7 +237,7 @@ fn live(t: &Tissue, i: usize, g: &Genome, fed: f32) -> Life {
         let push = (g.pressing * (c.press - near)).clamp(-0.03, 0.03);
         let yields = if organ {
             Mat3::IDENTITY - one(c.across)
-        } else if in_tip {
+        } else if in_tip && c.shoot {
             Mat3::IDENTITY
         } else {
             one(c.along)

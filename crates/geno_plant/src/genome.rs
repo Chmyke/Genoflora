@@ -77,10 +77,10 @@ genome! {
     /// Pumps of the skin of a young organ, turned to the cells underneath.
     pin_vein = 1.0;
     /// Side pumps of elongating cells, turned down by their starch grains.
-    pin_gravity = 0.05;
+    pin_gravity = 0.2;
     /// Same pumps, turned by the bend the cell feels in its own axis, for a bend of one turn of
     /// unit angle per length: what brings an organ back straight.
-    pin_bend = 0.6;
+    pin_bend = 1.0;
 
     // Organs.
     /// Auxin that turns a young flank cell into the founder of an organ.
@@ -104,22 +104,23 @@ genome! {
     face_bias = 1.0;
 
     // Growth, as rates of length per step.
-    grow_young = 0.0065;
+    grow_young = 0.008;
     /// How much slower the cells of the centre grow.
     grow_centre = 0.6;
     /// How much the slope of the stem factor turns the axis a cell shares with its neighbours.
-    heed_tip = 0.15;
+    heed_tip = 0.6;
     /// Share of that growth that widens the root.
     grow_wide = 0.1;
     grow_stem = 0.008;
+    grow_root = 0.02;
     grow_girth = 0.0022;
     /// Swelling of an organ just founded, which gives way to the blade.
     grow_bud = 0.012;
     /// Age at which that swelling is over.
     bud_ends = 0.05;
-    grow_leaf = 0.011;
-    grow_blade = 0.011;
-    grow_thick = 0.0005;
+    grow_leaf = 0.013;
+    grow_blade = 0.013;
+    grow_thick = 0.0;
     /// Extra lengthening of the upper face in the light, of the lower face in the bud.
     grow_face = 0.05;
     /// How much auxin gathered on one side changes the lengthening of that side.
@@ -154,7 +155,7 @@ genome! {
     turgor = 0.2;
     swelling = 0.1;
     /// Share of its growth a skin cell makes by itself; the body stretches it for the rest.
-    skin_free = 0.2;
+    skin_free = 0.5;
     skin_free_leaf = 0.7;
     /// How firmly the outer wall of the skin resists bending.
     stiffness = 0.2;
