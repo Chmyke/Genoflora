@@ -1,0 +1,60 @@
+//! The plant: its tissue, its sugar, and one step of its life.
+
+use crate::tissue::Tissue;
+use crate::{Genome, embryo, fate, light, mechanics, signals};
+use rayon::prelude::*;
+
+/// Steps between two looks at the sky.
+const LOOK: u32 = 4;
+
+pub struct Plant {
+    pub genome: Genome,
+    pub tissue: Tissue,
+    pub step: u32,
+    /// Sugar the whole plant shares: sap evens it out much faster than tissue grows.
+    pub sugar: f32,
+}
+
+impl Plant {
+    pub fn seed(genome: Genome) -> Self {
+        let mut tissue = embryo::embryo(&genome);
+        for i in 0..tissue.len() {
+            tissue.cells[i].shape = tissue.moment(i);
+        }
+        Self { genome, tissue, step: 0, sugar: genome.reserve }
+    }
+
+    /// Share of its growth the sugar left allows.
+    pub fn fed(&self) -> f32 {
+        let s = (self.sugar / self.genome.reserve.max(1.0)).max(0.0);
+        s / (s + self.genome.sugar_half)
+    }
+
+    pub fn step(&mut self) {
+        let g = &self.genome;
+        if self.step.is_multiple_of(LOOK) {
+            light::shine(&mut self.tissue, g);
+        }
+        signals::exchange(&mut self.tissue, g);
+        let fed = self.fed();
+        let gained = fate::live_all(&mut self.tissue, g, fed, self.step);
+        mechanics::settle(&mut self.tissue, g);
+        let made: f64 = self
+            .tissue
+            .cells
+            .par_chunks(mechanics::CHUNK)
+            .map(|cells| {
+                cells
+                    .iter()
+                    .filter(|c| c.skin && c.shoot)
+                    .map(|c| (c.light * c.volume.max(0.0).powf(2.0 / 3.0)) as f64)
+                    .sum::<f64>()
+            })
+            .collect::<Vec<_>>()
+            .iter()
+            .sum();
+        self.sugar += made as f32 * g.sugar_made - gained * g.sugar_cost - self.tissue.len() as f32 * g.sugar_upkeep;
+        self.sugar = self.sugar.max(0.0);
+        self.step += 1;
+    }
+}

@@ -1,0 +1,166 @@
+//! The genome: the numbers every cell of the plant shares.
+//!
+//! Lengths are in diameters of a newborn meristem cell, times in steps. None of these numbers is
+//! copied from a real plant: they set what a cell senses and does, never what the plant looks like.
+
+macro_rules! genome {
+    ($($(#[$doc:meta])* $name:ident = $value:expr;)*) => {
+        #[derive(Clone, Copy, Debug, PartialEq)]
+        pub struct Genome { $($(#[$doc])* pub $name: f32,)* }
+
+        impl Default for Genome {
+            fn default() -> Self { Self { $($name: $value,)* } }
+        }
+
+        impl Genome {
+            /// Every gene with its value, in order.
+            pub fn genes(&self) -> Vec<(&'static str, f32)> { vec![$((stringify!($name), self.$name),)*] }
+
+            /// Changes one gene by name.
+            pub fn set(&mut self, name: &str, value: &str) -> Result<(), String> {
+                let value: f32 = value.parse().map_err(|_| format!("{name}: `{value}` is not a number"))?;
+                match name {
+                    $(stringify!($name) => self.$name = value,)*
+                    _ => return Err(format!("no gene is called {name}")),
+                }
+                Ok(())
+            }
+        }
+    };
+}
+
+genome! {
+    /// Seed of every random draw.
+    seed = 1.0;
+
+    // Seed and soil.
+    /// Depth of the seed under the soil surface.
+    depth = 40.0;
+    /// Tilt of the buried embryo from the vertical, in degrees.
+    tilt = 25.0;
+    /// How firmly soil resists being pushed aside, against the pull of the walls.
+    soil_holds = 0.01;
+    /// Sugar packed in the seed, in volumes of newborn cells it can build.
+    reserve = 150000.0;
+
+    // Centre of a tip: WUS (`centre`) keeps itself on; CLV3 (`restraint`), which it calls, holds
+    // it back and travels farther. Together they hold a spot of their own size.
+    /// Speed at which the centre state settles.
+    centre_rate = 0.02;
+    /// Centre a cell must feel in and around itself to keep the state on, without restraint.
+    centre_half = 0.3;
+    /// Restraint that doubles that need.
+    restraint_half = 0.45;
+    /// Spread of the centre state to touching cells.
+    centre_spread = 0.005;
+    /// Making, decay and spread of the restraint.
+    restraint_made = 0.12;
+    restraint_decay = 0.06;
+    restraint_spread = 0.8;
+
+    // Stem factor: a protein made by the centre that seeps into the cells around it and is lost
+    // slowly (mobile WUS and cytokinin in the shoot, PLETHORA in the root). Its dose keeps young.
+    stem_made = 0.15;
+    stem_decay = 0.04;
+    stem_spread = 0.45;
+    /// Dose under which a cell leaves the meristem and starts maturing.
+    stem_leave = 0.25;
+
+    // Auxin.
+    auxin_made = 0.02;
+    auxin_decay = 0.02;
+    auxin_spread = 1.0;
+    /// Strength of the PIN pumps of young skin, turned towards the neighbour richest in auxin.
+    pin_pump = 8.0;
+    /// How sharply pumps choose the richest neighbour.
+    pin_steep = 1.6;
+    /// Pumps of the skin of a young organ, turned to the cells underneath.
+    pin_vein = 1.0;
+    /// Side pumps of elongating cells, turned down by their starch grains.
+    pin_gravity = 0.05;
+    /// Same pumps, turned by the bend the cell feels in its own axis, for a bend of one turn of
+    /// unit angle per length: what brings an organ back straight.
+    pin_bend = 0.6;
+
+    // Organs.
+    /// Auxin that turns a young flank cell into the founder of an organ.
+    organ_auxin = 2.2;
+    /// Share of that auxin that is enough for a cell touching a young organ, and age at which the
+    /// organ stops winning cells over.
+    organ_join = 0.25;
+    organ_open = 0.2;
+    /// Stem factor above which auxin founds nothing (the centre does not hear it).
+    organ_deaf = 0.55;
+    /// Speed at which a founder commits.
+    organ_rate = 0.05;
+
+    // Two faces: a face identity that keeps itself on and is balanced by a mobile signal, so that
+    // an organ holds one upper and one lower side; the side of the centre tips it at birth.
+    face_rate = 0.05;
+    face_balance = 2.0;
+    face_spread = 1.0;
+    face_bias = 1.0;
+
+    // Growth, as rates of length per step.
+    grow_young = 0.0065;
+    /// How much slower the cells of the centre grow.
+    grow_centre = 0.6;
+    /// How much the slope of the stem factor turns the axis a cell shares with its neighbours.
+    heed_tip = 0.15;
+    /// Share of that growth that widens the root.
+    grow_wide = 0.1;
+    grow_stem = 0.008;
+    grow_girth = 0.0022;
+    /// Swelling of an organ just founded, which gives way to the blade.
+    grow_bud = 0.012;
+    grow_leaf = 0.011;
+    grow_blade = 0.011;
+    grow_thick = 0.0005;
+    /// Extra lengthening of the upper face in the light, of the lower face in the bud.
+    grow_face = 0.05;
+    /// How much auxin gathered on one side changes the lengthening of that side.
+    bend_auxin = 0.5;
+    /// Lengthening added in the dark (PIF).
+    dark_stretch = 0.8;
+
+    // Ageing: from 0 (just out of the meristem) to 1 (walls set, no growth).
+    age_stem = 0.0045;
+    age_leaf = 0.0035;
+    age_root = 0.006;
+    /// Share of that speed left in the dark.
+    age_dark = 0.15;
+    /// Age past which a cell no longer divides, only swells.
+    divide_until = 0.45;
+    divide_leaf = 0.45;
+    /// Signal of the organ's foot that keeps the blade narrow (petiole).
+    foot_spread = 0.8;
+    foot_decay = 0.03;
+    foot_half = 0.12;
+
+    // Walls.
+    /// Volume, in newborn cells, at which a cell divides.
+    divide_at = 1.6;
+    /// Speed at which a soft cell settles midway between its neighbours, as pressure makes it.
+    evening = 0.05;
+    /// Speed at which a squeezed cell takes room from its neighbours.
+    pressing = 0.2;
+    /// Share of its growth a skin cell makes by itself; the body stretches it for the rest.
+    skin_free = 0.2;
+    /// Speed at which growing walls yield to the stress they carry.
+    yielding = 0.1;
+
+    // Light and sugar.
+    /// Light left after one length of soil.
+    soil_dims = 0.6;
+    /// Light lost from one cell to the next inside the tissue.
+    glow_loss = 0.1;
+    /// Speed at which lit cells make chlorophyll.
+    greening = 0.02;
+    sugar_made = 0.012;
+    /// Sugar one newborn cell volume of growth costs.
+    sugar_cost = 1.0;
+    /// Upkeep of one living cell per step.
+    sugar_upkeep = 0.0004;
+    /// Share of the reserve under which growth slows by half.
+    sugar_half = 0.05;
+}

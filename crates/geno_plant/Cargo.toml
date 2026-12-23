@@ -1,0 +1,12 @@
+[package]
+name = "geno_plant"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+glam = "0.30"
+rayon = "1"
+
+[lints]
+workspace = true

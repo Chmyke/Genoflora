@@ -1,0 +1,290 @@
+//! What each cell does with what it senses: ageing, founding an organ, growing, dividing.
+
+use crate::Genome;
+use crate::mechanics::CHUNK;
+use crate::signals::young;
+use crate::tissue::{Cell, Tissue, draw};
+use glam::{Mat3, Vec3};
+use rayon::prelude::*;
+
+/// Turns `v` towards `to`, as unit vectors, by a share of the way.
+fn lean(v: Vec3, to: Vec3, share: f32) -> Vec3 {
+    let to = to.normalize_or_zero();
+    (v + (to - v) * share).try_normalize().unwrap_or(v)
+}
+
+/// What the neighbours show a cell, in its own frame.
+struct Around {
+    stem: Vec3,
+    /// Away from the foot of the organ.
+    away: Vec3,
+    face: Vec3,
+    along: Vec3,
+    across: Vec3,
+    glow: f32,
+    bend: Vec3,
+    /// Touches an organ young enough to win cells over.
+    organ: bool,
+}
+
+fn around(t: &Tissue, i: usize, g: &Genome) -> Around {
+    let (w, c) = (&t.walls[i], &t.cells[i]);
+    let mut a = Around {
+        stem: Vec3::ZERO,
+        away: Vec3::ZERO,
+        face: Vec3::ZERO,
+        along: Vec3::ZERO,
+        across: Vec3::ZERO,
+        glow: 0.0,
+        bend: Vec3::ZERO,
+        organ: false,
+    };
+    let back = t.turn[i].inverse();
+    for k in 0..w.len() {
+        let j = w.to[k] as usize;
+        let (n, r) = (&t.cells[j], w.rest[k]);
+        a.stem += r * (n.stem - c.stem);
+        a.away -= r * (if n.organ > 0.5 { n.foot } else { 1.0 } - c.foot);
+        a.glow = a.glow.max(n.glow);
+        let turn = back * t.turn[j];
+        if (n.organ > 0.5) == (c.organ > 0.5) {
+            a.along += turn * n.along;
+            a.across += turn * n.across;
+            a.face += r * (n.face - c.face);
+        }
+        a.organ |= n.organ > 0.5 && n.age < g.organ_open;
+    }
+    // How the axis turns from the cells behind to the cells ahead, evened out with the neighbours.
+    let (mut turning, mut length) = (Vec3::ZERO, 1e-3);
+    for k in 0..w.len() {
+        let n = &t.cells[w.to[k] as usize];
+        if (n.organ > 0.5) == (c.organ > 0.5) {
+            let turn = back * t.turn[w.to[k] as usize];
+            let ahead = w.rest[k].dot(c.along);
+            turning += (turn * n.along - c.along) * ahead;
+            length += ahead * ahead;
+            a.bend += turn * n.bend / w.len() as f32;
+        }
+    }
+    a.bend = a.bend * 0.9 + turning / length * 0.1;
+    let per = c.shape.inverse() * (1.0 / w.len().max(1) as f32);
+    a.stem = per * a.stem;
+    a.face = per * a.face;
+    a
+}
+
+/// A cell after one step: its growth, the room it takes from its neighbours, its shift between them.
+type Life = (Cell, Mat3, Mat3, Vec3);
+
+/// Pressure of a cell: how much more it holds than the room its walls leave, as a log of length.
+fn pressure(t: &Tissue, i: usize, c: &Cell) -> f32 {
+    if !c.skin {
+        let room = (27.0 * c.shape.determinant().max(1e-6)).sqrt();
+        return (c.volume.max(1e-3) / room).ln() / 3.0;
+    }
+    // A skin cell is a slab: its room is the area its skin neighbours leave.
+    let w = &t.walls[i];
+    let u = c.out.any_orthonormal_vector();
+    let v = c.out.cross(u);
+    let (mut a, mut b, mut ab, mut n) = (1e-3f32, 1e-3f32, 0.0f32, 1e-3f32);
+    for k in 0..w.len() {
+        if t.cells[w.to[k] as usize].skin {
+            let (x, y) = (w.rest[k].dot(u), w.rest[k].dot(v));
+            (a, b, ab, n) = (a + x * x, b + y * y, ab + x * y, n + 1.0);
+        }
+    }
+    let room = 2.0 * (a * b - ab * ab).max(1e-6).sqrt() / n;
+    (c.volume.max(1e-3) / room).ln() / 2.0
+}
+
+/// One step of the life of a cell. `fed`: share of its growth the sugar of the plant allows.
+fn live(t: &Tissue, i: usize, g: &Genome, fed: f32) -> Life {
+    let mut c = t.cells[i];
+    let w = &t.walls[i];
+    c.shape = t.moment(i);
+    if c.skin {
+        c.out = -w.rest[..w.len()].iter().sum::<Vec3>().normalize_or_zero();
+    }
+    let a = around(t, i, g);
+    c.bend = a.bend.reject_from(c.along.normalize_or(Vec3::Y));
+    c.glow = (a.glow * (1.0 - g.glow_loss)).max(if c.skin { c.light } else { 0.0 });
+    let lit = (c.glow * 3.0).min(1.0);
+    if c.shoot {
+        c.green += g.greening * ((c.light * 3.0).min(1.0) - c.green).max(0.0);
+    }
+    let in_tip = young(&c, g);
+    let organ = c.organ > 0.5;
+
+    // Founding: a skin cell of the flank where auxin gathers commits; then the auxin that goes on
+    // flowing to the young organ wins over the cells that touch it, as far as it reaches.
+    if !organ && c.shoot && in_tip && c.stem < g.organ_deaf {
+        let call = if a.organ { g.organ_auxin * g.organ_join } else { g.organ_auxin };
+        if c.auxin > call && (c.skin || a.organ) {
+            c.organ += g.organ_rate;
+        } else {
+            c.organ = (c.organ - g.organ_rate).max(0.0);
+        }
+        if c.organ > 0.5 {
+            c.organ = 1.0;
+            c.age = 0.0;
+            c.along = if c.skin { c.out } else { a.along.normalize_or(c.out) };
+        }
+    }
+
+    // Directions, read while the cell is young, then kept by the walls.
+    if organ {
+        if c.age < 0.5 * g.divide_leaf {
+            // The organ lengthens away from its foot; a skin cell, along the surface.
+            let mut call = a.away.normalize_or_zero() * 0.5 + a.along.normalize_or_zero();
+            if c.skin && c.age > 0.02 {
+                call = call.reject_from(c.out);
+            }
+            c.along = lean(c.along, call, 0.1);
+            c.across = lean(c.across, a.face.normalize_or_zero() + a.across.normalize_or_zero(), 0.1);
+            c.across = c.across.reject_from_normalized(c.along).normalize_or(c.across);
+        }
+    } else if c.stem > 0.3 * g.stem_leave && c.age < 0.3 {
+        let sign = if c.shoot { 1.0 } else { -1.0 };
+        c.along = lean(c.along, a.stem.normalize_or_zero() * sign * g.heed_tip + a.along.normalize_or_zero(), 0.05);
+    }
+
+    // Ageing, once out of the meristem.
+    let dark = 1.0 - lit;
+    if !in_tip {
+        let rate = match (organ, c.shoot) {
+            (true, _) => g.age_leaf * (g.age_dark + (1.0 - g.age_dark) * lit),
+            (_, true) => g.age_stem * (g.age_dark + (1.0 - g.age_dark) * lit),
+            _ => g.age_root,
+        };
+        c.age = (c.age + rate * fed).min(1.0);
+    }
+
+    // Growth of each wall, along the directions the cell keeps.
+    let soft = 1.0 - c.age;
+    let one = |v: Vec3| Mat3::from_cols(v * v.x, v * v.y, v * v.z);
+    let mut grow = if organ {
+        let wide = c.along.cross(c.across);
+        let blade = 1.0 / (1.0 + (c.foot / g.foot_half).powi(2));
+        // First a bud that swells every way, then a blade that lengthens and widens.
+        let bud = (1.0 - c.age / g.organ_open).max(0.0);
+        (one(c.along) * (g.grow_leaf * soft * (0.1 + 0.9 * lit) * (1.0 + g.grow_face * c.face))
+            + one(wide) * (g.grow_blade * soft * lit * blade)
+            + one(c.across) * (g.grow_thick * soft))
+            * (1.0 - bud)
+            + Mat3::from_diagonal(Vec3::splat(g.grow_bud * bud))
+    } else if in_tip {
+        let pace = g.grow_young * (1.0 - g.grow_centre * c.centre);
+        if c.shoot {
+            Mat3::from_diagonal(Vec3::splat(pace * (0.1 + 0.9 * lit)))
+        } else {
+            // Root cells grow in files.
+            let wide = pace * g.grow_wide;
+            one(c.along) * (3.0 * pace - wide) + Mat3::from_diagonal(Vec3::splat(wide))
+        }
+    } else {
+        // Auxin lengthens the shoot and holds the root back.
+        let pull = g.bend_auxin * (c.auxin * g.auxin_decay / g.auxin_made - 1.0);
+        let bend = (1.0 + if c.shoot { pull } else { -pull }).clamp(0.0, 2.5);
+        let stretch = if c.shoot { 1.0 + g.dark_stretch * dark } else { 1.0 };
+        let girth = if c.shoot { g.grow_girth * soft * lit } else { 0.0 };
+        one(c.along) * (g.grow_stem * soft * bend * stretch - girth)
+            + Mat3::from_diagonal(Vec3::splat(girth))
+    } * fed;
+    if c.skin {
+        // The outer wall is thick: a skin cell grows within the skin, and holds back the body, which
+        // stretches it. That tension keeps the surface smooth. The skin of an organ, most of its
+        // cells, grows on its own.
+        let flat = Mat3::IDENTITY - one(c.out);
+        grow = flat * grow * flat * if organ { 1.0 } else { g.skin_free };
+    }
+    let mut room = Mat3::ZERO;
+    c.volume *= 1.0 + grow.x_axis.x + grow.y_axis.y + grow.z_axis.z;
+    // Pressure evens out: a cell more squeezed than its neighbours takes room from them.
+    c.press = pressure(t, i, &c);
+    if c.age < g.divide_until && !w.is_empty() {
+        let near = w.to[..w.len()].iter().map(|&j| t.cells[j as usize].press).sum::<f32>() / w.len() as f32;
+        let push = (g.pressing * (c.press - near)).clamp(-0.03, 0.03);
+        let flat = if c.skin { Mat3::IDENTITY - one(c.out) } else { Mat3::IDENTITY };
+        room = flat * push;
+    }
+    // Pressure centres a soft cell between its neighbours; a skin cell, within the skin.
+    let mut middle = (Vec3::ZERO, 1e-3f32);
+    if c.age < g.divide_until {
+        for k in 0..w.len() {
+            if !c.skin || t.cells[w.to[k] as usize].skin {
+                middle = (middle.0 + w.rest[k], middle.1 + 1.0);
+            }
+        }
+    }
+    let mut ease = middle.0 * (g.evening / middle.1);
+    if c.skin {
+        // Never through the skin: on a dome, that would pull it into the body.
+        ease = ease.reject_from(c.out);
+    }
+    (c, grow, room, ease)
+}
+
+/// The longest direction of a cell (within the skin for a skin cell).
+fn longest(c: &Cell) -> Vec3 {
+    let flat = |v: Vec3| if c.skin { v.reject_from_normalized(c.out) } else { v };
+    let mut v = flat(c.shape * Vec3::new(0.61, 0.53, 0.59));
+    for _ in 0..12 {
+        v = flat(c.shape * v.normalize_or(Vec3::X));
+    }
+    v.normalize_or(Vec3::X)
+}
+
+/// Every cell lives one step; returns the volume the plant gained.
+pub fn live_all(t: &mut Tissue, g: &Genome, fed: f32, step: u32) -> f32 {
+    let lives: Vec<Life> =
+        (0..t.len()).into_par_iter().with_min_len(CHUNK).map(|i| live(t, i, g, fed)).collect();
+    let mut gained = 0.0;
+    let mut founders = Vec::new();
+    for (i, (c, grow, ..)) in lives.iter().enumerate() {
+        gained += c.volume * (grow.x_axis.x + grow.y_axis.y + grow.z_axis.z);
+        if c.organ > 0.5 && c.label == 0 {
+            founders.push(i);
+        }
+        t.cells[i] = *c;
+    }
+    // A wall belongs to the two cells it joins: it stretches by the mean of what they do.
+    let turn = &t.turn;
+    t.walls.par_iter_mut().enumerate().with_min_len(CHUNK).for_each(|(i, w)| {
+        let back = turn[i].inverse();
+        for k in 0..w.len() {
+            let j = w.to[k] as usize;
+            let (r, q) = (w.rest[k], back * turn[j]);
+            let (mine, theirs) = (lives[i].1 + lives[i].2, lives[j].1 + lives[j].2);
+            w.rest[k] += 0.5 * (mine * r + q * (theirs * (q.inverse() * r))) + q * lives[j].3 - lives[i].3;
+        }
+    });
+    name(t, &founders);
+    divide_ripe(t, g, step);
+    gained
+}
+
+/// Gives founders the name of the organ they touch, or a new one. For the measures only.
+fn name(t: &mut Tissue, founders: &[usize]) {
+    for &i in founders {
+        let w = &t.walls[i];
+        let near = w.to[..w.len()]
+            .iter()
+            .map(|&j| &t.cells[j as usize])
+            .filter(|n| n.organ > 0.5 && n.label > 0 && n.age < 0.2)
+            .map(|n| n.label)
+            .max();
+        t.cells[i].label = near.unwrap_or_else(|| t.cells.iter().map(|c| c.label).max().unwrap_or(0) + 1);
+    }
+}
+
+fn divide_ripe(t: &mut Tissue, g: &Genome, step: u32) {
+    for i in 0..t.len() {
+        let c = &t.cells[i];
+        let still = if c.organ > 0.5 { g.divide_leaf } else { g.divide_until };
+        let chance = draw(g.seed as u32, i as u32, c.birth.wrapping_add(7));
+        if c.age < still && c.volume > g.divide_at * (0.85 + 0.3 * chance) {
+            let axis = longest(c);
+            t.divide(i, axis, step);
+        }
+    }
+}
