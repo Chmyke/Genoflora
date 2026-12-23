@@ -88,10 +88,10 @@ genome! {
 
     // Organs.
     /// Auxin that turns a young flank cell into the founder of an organ.
-    organ_auxin = 2.2;
+    organ_auxin = 4.0;
     /// Share of that auxin that is enough for a cell touching a young organ, and age at which the
     /// organ stops winning cells over.
-    organ_join = 0.25;
+    organ_join = 0.2;
     organ_open = 0.2;
     /// Stem factor above which auxin founds nothing (the centre does not hear it).
     organ_deaf = 0.55;
@@ -126,7 +126,7 @@ genome! {
     grow_blade = 0.013;
     grow_thick = 0.0;
     /// Extra lengthening of the upper face in the light, of the lower face in the bud.
-    grow_face = 0.05;
+    grow_face = 0.1;
     /// How much auxin gathered on one side changes the lengthening of that side.
     bend_auxin = 0.5;
     /// Lengthening added in the dark (PIF).
@@ -146,7 +146,7 @@ genome! {
     /// How much the same signal slows down ageing.
     foot_holds = 0.6;
     foot_decay = 0.03;
-    foot_half = 1.0;
+    foot_half = 0.5;
 
     // Walls.
     /// Volume, in newborn cells, at which a cell divides.
