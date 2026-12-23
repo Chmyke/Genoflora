@@ -88,7 +88,7 @@ pub fn exchange(t: &mut Tissue, g: &Genome) {
             let near = || edges.to[at.clone()].iter().zip(&ease[at.clone()]).map(|(&j, &e)| (&t.cells[j as usize], e));
             Fixed {
                 organ,
-                edge: organ && near().any(|(n, _)| n.organ <= 0.5),
+                edge: if organ && near().any(|(n, _)| n.organ <= 0.5) { 1.0 - c.age } else { 0.0 },
                 // A cell that has started to mature can no longer make the centre state.
                 able: if organ { 0.0 } else { (1.0 - c.age * 10.0).max(0.0) },
                 ease: ease[at.clone()].iter().sum(),
@@ -134,8 +134,8 @@ const AUXIN: usize = 3;
 /// What does not change while the signals of one step travel.
 struct Fixed {
     organ: bool,
-    /// Organ cell glued to something else: the foot of the organ.
-    edge: bool,
+    /// Signal made by an organ cell glued to something else: the foot, which weakens as it ages.
+    edge: f32,
     able: f32,
     ease: f32,
     /// Ease of passing to cells of the organ only.
@@ -169,8 +169,8 @@ fn turn_over(c: &[f32; 7], near: &[f32; 7], pumped: f32, f: &Fixed, g: &Genome) 
         let force = face - face.powi(3) + g.face_balance * (side - balance);
         new[4] = (face + g.face_rate * force).clamp(-1.2, 1.2);
         new[5] = (balance + 0.02 * (face + side) + g.face_spread * near[5]) / (1.02 + g.face_spread * f.kin);
-        new[6] = if f.edge {
-            1.0
+        new[6] = if f.edge > 0.0 {
+            f.edge
         } else {
             (foot + g.foot_spread * near[6]) / (1.0 + g.foot_decay + g.foot_spread * f.kin)
         };

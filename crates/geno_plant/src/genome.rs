@@ -113,6 +113,8 @@ genome! {
     grow_girth = 0.0022;
     /// Swelling of an organ just founded, which gives way to the blade.
     grow_bud = 0.012;
+    /// Age at which that swelling is over.
+    bud_ends = 0.1;
     grow_leaf = 0.011;
     grow_blade = 0.011;
     grow_thick = 0.0005;
@@ -125,7 +127,7 @@ genome! {
 
     // Ageing: from 0 (just out of the meristem) to 1 (walls set, no growth).
     age_stem = 0.0045;
-    age_leaf = 0.0035;
+    age_leaf = 0.002;
     age_root = 0.006;
     /// Share of that speed left in the dark.
     age_dark = 0.15;
@@ -134,8 +136,10 @@ genome! {
     divide_leaf = 0.45;
     /// Signal of the organ's foot that keeps the blade narrow (petiole).
     foot_spread = 0.8;
+    /// How much the same signal slows down ageing.
+    foot_holds = 0.8;
     foot_decay = 0.03;
-    foot_half = 0.12;
+    foot_half = 1.0;
 
     // Walls.
     /// Volume, in newborn cells, at which a cell divides.

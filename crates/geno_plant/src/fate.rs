@@ -52,7 +52,8 @@ fn around(t: &Tissue, i: usize, g: &Genome) -> Around {
             a.across += turn * n.across;
             a.face += r * (n.face - c.face);
         }
-        a.organ |= n.organ > 0.5 && n.age < g.organ_open;
+        // Skin leads: what lies deeper than the layer under it is never won over.
+        a.organ |= n.organ > 0.5 && n.skin && n.age < g.organ_open;
     }
     // How the axis turns from the cells behind to the cells ahead, evened out with the neighbours.
     let (mut turning, mut length) = (Vec3::ZERO, 1e-3);
@@ -127,20 +128,22 @@ fn live(t: &Tissue, i: usize, g: &Genome, fed: f32) -> Life {
         if c.organ > 0.5 {
             c.organ = 1.0;
             c.age = 0.0;
-            c.along = if c.skin { c.out } else { a.along.normalize_or(c.out) };
+            c.along = if c.skin { c.out } else { a.along.normalize_or(c.along) };
+            // Its upper side is the one that looks at the tip.
+            c.across = a.stem.reject_from(c.along.normalize_or(Vec3::Y)).normalize_or(c.across);
         }
     }
 
     // Directions, read while the cell is young, then kept by the walls.
     if organ {
-        if c.age < 0.5 * g.divide_leaf {
+        if c.age < g.divide_leaf {
             // The organ lengthens away from its foot; a skin cell, along the surface.
             let mut call = a.away.normalize_or_zero() * 0.5 + a.along.normalize_or_zero();
             if c.skin && c.age > 0.02 {
                 call = call.reject_from(c.out);
             }
             c.along = lean(c.along, call, 0.1);
-            c.across = lean(c.across, a.face.normalize_or_zero() + a.across.normalize_or_zero(), 0.1);
+            c.across = lean(c.across, a.face.normalize_or_zero() * 0.3 + a.across.normalize_or_zero(), 0.1);
             c.across = c.across.reject_from_normalized(c.along).normalize_or(c.across);
         }
     } else if c.stem > 0.3 * g.stem_leave && c.age < 0.3 {
@@ -152,7 +155,8 @@ fn live(t: &Tissue, i: usize, g: &Genome, fed: f32) -> Life {
     let dark = 1.0 - lit;
     if !in_tip {
         let rate = match (organ, c.shoot) {
-            (true, _) => g.age_leaf * (g.age_dark + (1.0 - g.age_dark) * lit),
+            // The foot of a leaf keeps the cells it reaches young: it matures from its tip down.
+            (true, _) => g.age_leaf * (1.0 - g.foot_holds * c.foot.min(1.0)) * (g.age_dark + (1.0 - g.age_dark) * lit),
             (_, true) => g.age_stem * (g.age_dark + (1.0 - g.age_dark) * lit),
             _ => g.age_root,
         };
@@ -166,7 +170,7 @@ fn live(t: &Tissue, i: usize, g: &Genome, fed: f32) -> Life {
         let wide = c.along.cross(c.across);
         let blade = 1.0 / (1.0 + (c.foot / g.foot_half).powi(2));
         // First a bud that swells every way, then a blade that lengthens and widens.
-        let bud = (1.0 - c.age / g.organ_open).max(0.0);
+        let bud = (1.0 - c.age / g.bud_ends).max(0.0);
         (one(c.along) * (g.grow_leaf * soft * (0.1 + 0.9 * lit) * (1.0 + g.grow_face * c.face))
             + one(wide) * (g.grow_blade * soft * lit * blade)
             + one(c.across) * (g.grow_thick * soft))
