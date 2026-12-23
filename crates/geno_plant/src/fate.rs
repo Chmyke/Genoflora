@@ -138,6 +138,7 @@ fn live(t: &Tissue, i: usize, g: &Genome, fed: f32) -> Life {
         c.green += g.greening * ((c.light * 3.0).min(1.0) - c.green).max(0.0);
     }
     let in_tip = young(&c, g);
+    c.left = (c.left + if c.centre > 0.4 { -0.1 } else { g.centre_forgets }).clamp(0.0, 1.0);
     let organ = c.organ > 0.5;
 
     // Founding: a skin cell of the flank where auxin gathers commits; then the auxin that goes on
@@ -233,7 +234,9 @@ fn live(t: &Tissue, i: usize, g: &Genome, fed: f32) -> Life {
         let near = w.to[..w.len()].iter().map(|&j| t.cells[j as usize].press).sum::<f32>() / w.len() as f32;
         // Past what its walls bear, it stretches them, where their fibres let it: in the plane of a
         // leaf, along a stem.
-        let burst = g.swelling * (c.press - g.turgor).max(0.0);
+        // A cell already spread twice as far as its size stretches no further.
+        let spread = (c.shape.x_axis.x + c.shape.y_axis.y + c.shape.z_axis.z).sqrt() / c.volume.max(0.05).cbrt();
+        let burst = g.swelling * (c.press - g.turgor).max(0.0) * (2.0 - spread).clamp(0.0, 1.0);
         let push = (g.pressing * (c.press - near)).clamp(-0.03, 0.03);
         let yields = if organ {
             Mat3::IDENTITY - one(c.across)

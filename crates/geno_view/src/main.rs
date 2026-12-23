@@ -79,6 +79,9 @@ fn film(args: &[String]) -> Result<(), Failure> {
             let to = dir.join((mode as u32 + 1).to_string()).join(format!("{frame:04}.png"));
             std::fs::write(to, png::encode(size.0, size.1, &rgba))?;
         }
+        if plant.tissue.len() > 150_000 {
+            break;
+        }
         if frame < frames {
             (0..every).for_each(|_| plant.step());
         }

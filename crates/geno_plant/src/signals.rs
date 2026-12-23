@@ -89,8 +89,10 @@ pub fn exchange(t: &mut Tissue, g: &Genome) {
             Fixed {
                 organ,
                 edge: if organ && near().any(|(n, _)| n.organ <= 0.5) { 1.0 - c.age } else { 0.0 },
-                // A cell that has started to mature can no longer make the centre state.
-                able: if organ { 0.0 } else { (1.0 - c.age * 10.0).max(0.0) },
+                // A cell that left the centre soon cannot make its state again: the centre stays
+                // where it is instead of fleeing its own restraint.
+                able: if organ { 0.0 } else { 1.0 - c.left },
+                catches: g.restraint_decay * if young(c, g) { 1.0 } else { g.restraint_caught },
                 new: (1.0 - c.age / g.organ_open).max(0.0),
                 ease: ease[at.clone()].iter().sum(),
                 kin: if organ { near().filter(|(n, _)| n.organ > 0.5).map(|(_, e)| e).sum() } else { 0.0 },
@@ -140,6 +142,8 @@ struct Fixed {
     able: f32,
     /// 1 when the organ is founded, 0 once its faces are set.
     new: f32,
+    /// How fast the cell takes the restraint away: receptors catch it outside the meristem.
+    catches: f32,
     ease: f32,
     /// Ease of passing to cells of the organ only.
     kin: f32,
@@ -159,7 +163,7 @@ fn turn_over(c: &[f32; 7], near: &[f32; 7], pumped: f32, f: &Fixed, g: &Genome) 
     let mut new = [
         (centre + r * f.able * held + s * near[0]) / (1.0 + r + s * f.ease),
         (restraint + g.restraint_made * centre + g.restraint_spread * near[1])
-            / (1.0 + g.restraint_decay + g.restraint_spread * f.ease),
+            / (1.0 + f.catches + g.restraint_spread * f.ease),
         (stem + g.stem_made * centre + g.stem_spread * near[2]) / (1.0 + g.stem_decay + g.stem_spread * f.ease),
         (auxin + g.auxin_made + g.auxin_spread * near[AUXIN] + pumped)
             / (1.0 + g.auxin_decay + g.auxin_spread * f.ease + f.out),

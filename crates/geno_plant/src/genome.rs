@@ -50,13 +50,17 @@ genome! {
     /// Centre a cell must feel in and around itself to keep the state on, without restraint.
     centre_half = 0.3;
     /// Restraint that doubles that need.
-    restraint_half = 0.45;
+    restraint_half = 0.2;
+    /// Speed at which a cell out of the centre loses the ability to return to it.
+    centre_forgets = 0.02;
     /// Spread of the centre state to touching cells.
     centre_spread = 0.005;
     /// Making, decay and spread of the restraint.
     restraint_made = 0.12;
-    restraint_decay = 0.06;
-    restraint_spread = 0.8;
+    restraint_decay = 0.02;
+    restraint_spread = 4.0;
+    /// How much faster cells outside the meristem take it away.
+    restraint_caught = 20.0;
 
     // Stem factor: a protein made by the centre that seeps into the cells around it and is lost
     // slowly (mobile WUS and cytokinin in the shoot, PLETHORA in the root). Its dose keeps young.

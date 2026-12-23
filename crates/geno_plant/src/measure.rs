@@ -21,6 +21,8 @@ pub struct Report {
     pub organs: Vec<Organ>,
     /// Cells holding the centre state, in the shoot and in the root.
     pub centre: [usize; 2],
+    /// Separate spots they make, the ones of fewer than five cells left out.
+    pub spots: [usize; 2],
     /// Length, width and thickness of the stem (shoot cells that belong to no organ).
     pub stalk: Vec3,
     pub most_walls: usize,
@@ -51,9 +53,37 @@ pub fn size(points: &[Vec3]) -> (Vec3, Vec3) {
     (Vec3::from_array(out), mean)
 }
 
+/// Number of connected groups of at least five cells holding the centre state, shoot then root.
+fn spots(t: &crate::tissue::Tissue) -> [usize; 2] {
+    let mut seen: Vec<bool> = t.cells.iter().map(|c| c.centre <= 0.5).collect();
+    let mut found = [0, 0];
+    for i in 0..t.len() {
+        if seen[i] {
+            continue;
+        }
+        seen[i] = true;
+        let mut group = vec![i];
+        let mut next = 0;
+        while next < group.len() {
+            let w = &t.walls[group[next]];
+            next += 1;
+            for &j in &w.to[..w.len()] {
+                if !seen[j as usize] {
+                    seen[j as usize] = true;
+                    group.push(j as usize);
+                }
+            }
+        }
+        if group.len() >= 5 {
+            found[usize::from(!t.cells[i].shoot)] += 1;
+        }
+    }
+    found
+}
+
 pub fn report(p: &Plant) -> Report {
     let t = &p.tissue;
-    let mut r = Report { cells: t.len(), top: f32::MIN, bottom: f32::MAX, ..Report::default() };
+    let mut r = Report { cells: t.len(), spots: spots(t), top: f32::MIN, bottom: f32::MAX, ..Report::default() };
     let labels = t.cells.iter().map(|c| c.label).max().unwrap_or(0) as usize;
     let mut sets = vec![Vec::new(); labels + 1];
     let mut stalk = Vec::new();

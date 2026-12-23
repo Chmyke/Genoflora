@@ -50,6 +50,8 @@ pub struct Cell {
     /// Centre of a tip (WUS) and its restraint (CLV3).
     pub centre: f32,
     pub restraint: f32,
+    /// How long ago the cell left the centre, 0 to 1: past 1, it cannot come back.
+    pub left: f32,
     /// Stem factor seeping out of the centre: its dose keeps the cell in the meristem.
     pub stem: f32,
     pub auxin: f32,
