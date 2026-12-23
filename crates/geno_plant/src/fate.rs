@@ -197,9 +197,9 @@ fn live(t: &Tissue, i: usize, g: &Genome, fed: f32) -> Life {
     if c.skin {
         // The outer wall is thick: a skin cell grows within the skin, and holds back the body, which
         // stretches it. That tension keeps the surface smooth. The skin of an organ, most of its
-        // cells, grows on its own.
+        // cells, does more by itself.
         let flat = Mat3::IDENTITY - one(c.out);
-        grow = flat * grow * flat * if organ { 1.0 } else { g.skin_free };
+        grow = flat * grow * flat * if organ { g.skin_free_leaf } else { g.skin_free };
     }
     let mut room = Mat3::ZERO;
     c.volume *= 1.0 + grow.x_axis.x + grow.y_axis.y + grow.z_axis.z;
@@ -207,9 +207,19 @@ fn live(t: &Tissue, i: usize, g: &Genome, fed: f32) -> Life {
     c.press = pressure(t, i, &c);
     if c.age < g.divide_until && !w.is_empty() {
         let near = w.to[..w.len()].iter().map(|&j| t.cells[j as usize].press).sum::<f32>() / w.len() as f32;
+        // Past what its walls bear, it stretches them, where their fibres let it: in the plane of a
+        // leaf, along a stem.
+        let burst = g.swelling * (c.press - g.turgor).max(0.0);
         let push = (g.pressing * (c.press - near)).clamp(-0.03, 0.03);
+        let yields = if organ {
+            Mat3::IDENTITY - one(c.across)
+        } else if in_tip {
+            Mat3::IDENTITY
+        } else {
+            one(c.along)
+        };
         let flat = if c.skin { Mat3::IDENTITY - one(c.out) } else { Mat3::IDENTITY };
-        room = flat * push;
+        room = flat * push + flat * yields * flat * burst.min(0.03);
     }
     // Pressure centres a soft cell between its neighbours; a skin cell, within the skin.
     let mut middle = (Vec3::ZERO, 1e-3f32);

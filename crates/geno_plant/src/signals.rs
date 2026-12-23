@@ -91,6 +91,7 @@ pub fn exchange(t: &mut Tissue, g: &Genome) {
                 edge: if organ && near().any(|(n, _)| n.organ <= 0.5) { 1.0 - c.age } else { 0.0 },
                 // A cell that has started to mature can no longer make the centre state.
                 able: if organ { 0.0 } else { (1.0 - c.age * 10.0).max(0.0) },
+                new: (1.0 - c.age / g.organ_open).max(0.0),
                 ease: ease[at.clone()].iter().sum(),
                 kin: if organ { near().filter(|(n, _)| n.organ > 0.5).map(|(_, e)| e).sum() } else { 0.0 },
                 out: pump[at.clone()].iter().sum(),
@@ -137,6 +138,8 @@ struct Fixed {
     /// Signal made by an organ cell glued to something else: the foot, which weakens as it ages.
     edge: f32,
     able: f32,
+    /// 1 when the organ is founded, 0 once its faces are set.
+    new: f32,
     ease: f32,
     /// Ease of passing to cells of the organ only.
     kin: f32,
@@ -166,9 +169,13 @@ fn turn_over(c: &[f32; 7], near: &[f32; 7], pumped: f32, f: &Fixed, g: &Genome) 
     ];
     if f.organ {
         let side = g.face_bias * stem;
-        let force = face - face.powi(3) + g.face_balance * (side - balance);
+        // Set while the organ is young, by the side that looks at the tip; then each cell keeps its
+        // face and sides with its neighbours, which holds one clean border between the two.
+        let force = face - face.powi(3)
+            + g.face_joins * (near[4] / f.kin.max(1e-3) - face)
+            + g.face_balance * f.new * (side - balance);
         new[4] = (face + g.face_rate * force).clamp(-1.2, 1.2);
-        new[5] = (balance + 0.02 * (face + side) + g.face_spread * near[5]) / (1.02 + g.face_spread * f.kin);
+        new[5] = (balance + 0.02 * (face + f.new * side) + g.face_spread * near[5]) / (1.02 + g.face_spread * f.kin);
         new[6] = if f.edge > 0.0 {
             f.edge
         } else {

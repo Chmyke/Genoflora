@@ -98,6 +98,8 @@ genome! {
     // an organ holds one upper and one lower side; the side of the centre tips it at birth.
     face_rate = 0.05;
     face_balance = 2.0;
+    /// How much a cell sides with the face of its neighbours.
+    face_joins = 0.4;
     face_spread = 1.0;
     face_bias = 1.0;
 
@@ -137,7 +139,7 @@ genome! {
     /// Signal of the organ's foot that keeps the blade narrow (petiole).
     foot_spread = 0.8;
     /// How much the same signal slows down ageing.
-    foot_holds = 0.8;
+    foot_holds = 0.6;
     foot_decay = 0.03;
     foot_half = 1.0;
 
@@ -148,8 +150,12 @@ genome! {
     evening = 0.05;
     /// Speed at which a squeezed cell takes room from its neighbours.
     pressing = 0.2;
+    /// Pressure the walls bear, and speed at which they stretch past it.
+    turgor = 0.2;
+    swelling = 0.1;
     /// Share of its growth a skin cell makes by itself; the body stretches it for the rest.
     skin_free = 0.2;
+    skin_free_leaf = 0.7;
     /// Speed at which growing walls yield to the stress they carry.
     yielding = 0.1;
 
