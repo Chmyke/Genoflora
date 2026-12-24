@@ -35,7 +35,7 @@ genome! {
 
     // Seed and soil.
     /// Depth of the seed under the soil surface.
-    depth = 40.0;
+    depth = 28.0;
     /// Tilt of the buried embryo from the vertical, in degrees.
     tilt = 25.0;
     /// How firmly soil resists being pushed aside, against the pull of the walls.
@@ -119,7 +119,7 @@ genome! {
     grow_root = 0.02;
     grow_girth = 0.0022;
     /// Swelling of an organ just founded, which gives way to the blade.
-    grow_bud = 0.012;
+    grow_bud = 0.007;
     /// Age at which that swelling is over.
     bud_ends = 0.05;
     grow_leaf = 0.013;
@@ -134,7 +134,7 @@ genome! {
 
     // Ageing: from 0 (just out of the meristem) to 1 (walls set, no growth).
     age_stem = 0.0045;
-    age_leaf = 0.002;
+    age_leaf = 0.0014;
     age_root = 0.006;
     /// Share of that speed left in the dark.
     age_dark = 0.15;
