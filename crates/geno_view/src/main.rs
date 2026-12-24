@@ -60,7 +60,7 @@ fn film(args: &[String]) -> Result<(), Failure> {
         std::fs::create_dir_all(dir.join((mode as u32 + 1).to_string()))?;
     }
     let (device, queue) = card()?;
-    let renderer = Renderer::new(device, queue, STILL);
+    let mut renderer = Renderer::new(device, queue, STILL);
     let mut plant = Plant::seed(g);
     let every = (steps / frames.max(1)).max(1);
     let aspect = size.0 as f32 / size.1 as f32;
@@ -76,14 +76,13 @@ fn film(args: &[String]) -> Result<(), Failure> {
             };
         }
         let c = camera.get_or_insert(wanted);
-        c.follow(
-            &wanted,
-            if near > 0.0 {
-                1.0
-            } else {
-                1.0 - 0.985f32.powi(every as i32)
-            },
-        );
+        // Smooth, yet quick enough for a seedling that shoots up: it stays whole in the picture.
+        let share = if near > 0.0 {
+            1.0
+        } else {
+            1.0 - 0.9f32.powi(every as i32)
+        };
+        c.follow(&wanted, share);
         c.pitch = pitch.unwrap_or(c.pitch);
         c.cut = cut;
         c.yaw = wanted.yaw + turn.to_radians() * frame as f32 / frames.max(1) as f32;

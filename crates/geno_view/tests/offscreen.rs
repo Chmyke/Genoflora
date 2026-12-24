@@ -3,14 +3,14 @@
 use geno_plant::{Genome, Plant};
 use geno_view::scene::{Mode, Scene};
 use geno_view::{Camera, Renderer, STILL, card};
-use std::sync::LazyLock;
+use std::sync::{LazyLock, Mutex};
 
 const WIDE: u32 = 300;
 const HIGH: u32 = 400;
 
 struct Studio {
     plant: Plant,
-    renderer: Renderer,
+    renderer: Mutex<Renderer>,
 }
 
 static STUDIO: LazyLock<Studio> = LazyLock::new(|| {
@@ -19,7 +19,7 @@ static STUDIO: LazyLock<Studio> = LazyLock::new(|| {
     let (device, queue) = card().expect("a graphics card");
     Studio {
         plant,
-        renderer: Renderer::new(device, queue, STILL),
+        renderer: Mutex::new(Renderer::new(device, queue, STILL)),
     }
 });
 
@@ -30,6 +30,8 @@ fn camera(scene: &Scene) -> Camera {
 fn picture(scene: &Scene, camera: &Camera) -> Vec<[u8; 4]> {
     let rgba = STUDIO
         .renderer
+        .lock()
+        .expect("the renderer")
         .still(scene, camera, WIDE, HIGH)
         .expect("a picture");
     rgba.as_chunks().0.to_vec()

@@ -255,8 +255,9 @@ impl Renderer {
         [view, shade]
     }
 
-    /// Draws the scene into `colour`, `size` pixels wide and high.
-    pub fn draw(&self, scene: &Scene, camera: &Camera, colour: &TextureView, size: (u32, u32)) {
+    /// Draws the scene into `colour`, `size` pixels wide and high. One picture at a time: the camera of
+    /// the picture being drawn sits on the card.
+    pub fn draw(&mut self, scene: &Scene, camera: &Camera, colour: &TextureView, size: (u32, u32)) {
         use wgpu::util::{BufferInitDescriptor, DeviceExt};
         let views = self.views(scene, camera, size);
         for (buffer, view) in self.views.iter().zip(&views) {
@@ -369,7 +370,13 @@ impl Renderer {
 
     /// Draws one picture off screen at twice its size and hands it back reduced: `width * height`
     /// RGBA pixels, rows from the top. The renderer must have been made for `STILL`.
-    pub fn still(&self, scene: &Scene, camera: &Camera, width: u32, height: u32) -> Result<Vec<u8>, Failure> {
+    pub fn still(
+        &mut self,
+        scene: &Scene,
+        camera: &Camera,
+        width: u32,
+        height: u32,
+    ) -> Result<Vec<u8>, Failure> {
         let (w, h) = (width * 2, height * 2);
         let colour = target(
             &self.device,
