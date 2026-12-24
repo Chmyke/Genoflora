@@ -132,7 +132,7 @@ genome! {
     grow_blade = 0.013;
     grow_thick = 0.0;
     /// Extra lengthening of the upper face in the light, of the lower face in the bud.
-    grow_face = 0.1;
+    grow_face = 0.05;
     /// How much auxin gathered on one side changes the lengthening of that side.
     bend_auxin = 0.5;
     /// Lengthening added in the dark (PIF).
