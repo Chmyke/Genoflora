@@ -4,7 +4,7 @@ pub mod pace;
 pub mod png;
 pub mod scene;
 
-use glam::{Mat4, Vec3};
+use glam::{Mat4, Vec3, Vec4};
 use scene::Scene;
 use wgpu::{Buffer, Device, Queue, RenderPipeline, TextureFormat, TextureUsages, TextureView};
 
@@ -25,7 +25,7 @@ pub struct Camera {
     pub distance: f32,
     pub yaw: f32,
     pub pitch: f32,
-    /// Hides what is nearer than the target.
+    /// Opens the plant along the line between its two tips.
     pub cut: bool,
 }
 
@@ -47,6 +47,21 @@ impl Camera {
     fn away(&self) -> Vec3 {
         let (cp, sp) = (self.pitch.cos(), self.pitch.sin());
         Vec3::new(cp * self.yaw.sin(), sp, cp * self.yaw.cos())
+    }
+
+    /// The plane that opens the plant, normal and offset: of all those that hold both tips, the one
+    /// that faces the camera best. Zero when the plant is whole.
+    fn opening(&self, tips: [Option<Vec3>; 2]) -> Vec4 {
+        let away = self.away();
+        match (self.cut, tips) {
+            (false, _) => Vec4::ZERO,
+            (true, [Some(up), Some(down)]) => {
+                let axis = (up - down).normalize_or(Vec3::Y);
+                let facing = away.reject_from_normalized(axis).normalize_or(away);
+                facing.extend(facing.dot(up))
+            }
+            (true, _) => away.extend(away.dot(self.target)),
+        }
     }
 
     /// Goes part of the way to another framing.
@@ -230,11 +245,6 @@ impl Renderer {
         let round = (high - low).length() * 0.62 + 6.0;
         let sun_clip = Mat4::orthographic_rh(-round, round, -round, round, 0.0, 4.0 * round)
             * Mat4::look_at_rh(middle + sun * 2.0 * round, middle, Vec3::Y);
-        let cut = if camera.cut {
-            away.extend(away.dot(camera.target))
-        } else {
-            glam::Vec4::ZERO
-        };
         let view = View {
             clip: clip.to_cols_array_2d(),
             unclip: clip.inverse().to_cols_array_2d(),
@@ -242,7 +252,7 @@ impl Renderer {
             eye: eye.extend(0.0).to_array(),
             ahead: [0.0, 0.0, 0.0, FIELD / size.1.max(1) as f32],
             sun: sun.extend(0.0).to_array(),
-            cut: cut.to_array(),
+            cut: camera.opening(scene.tips).to_array(),
             face: flat.extend(-3.0).to_array(),
         };
         let shade = View {
@@ -431,5 +441,30 @@ impl Renderer {
             }
         }
         Ok(out)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// WHY: a plane through the middle of the plant missed the stem as soon as the plant leaned.
+    #[test]
+    fn the_cut_goes_through_both_tips_however_the_plant_leans() {
+        for (up, down) in [
+            (Vec3::new(40.0, 170.0, 25.0), Vec3::new(3.0, -210.0, -8.0)),
+            (Vec3::new(-28.0, -10.0, 4.0), Vec3::new(19.0, -14.0, -2.0)),
+        ] {
+            for yaw in [0.0, 0.45, 2.0, 4.5] {
+                let mut camera = Camera::framing(down.min(up), down.max(up), 0.75);
+                (camera.yaw, camera.cut) = (yaw, true);
+                let plane = camera.opening([Some(up), Some(down)]);
+                for tip in [up, down] {
+                    let gap = plane.truncate().dot(tip) - plane.w;
+                    assert!(gap.abs() < 1e-2, "the plane passes {gap} away from a tip");
+                }
+                assert!(plane.truncate().dot(camera.away()) > 0.0, "it opens the far side");
+            }
+        }
     }
 }

@@ -55,8 +55,8 @@ pub struct Scene {
     pub walls: Vec<[f32; 4]>,
     pub low: Vec3,
     pub high: Vec3,
-    /// Middle of the centre of the shoot tip.
-    pub tip: Option<Vec3>,
+    /// Middle of the centre of each tip, shoot then root.
+    pub tips: [Option<Vec3>; 2],
 }
 
 /// Colours are linear light.
@@ -157,7 +157,9 @@ impl Scene {
                 let d = back * (t.pos[j as usize] - p);
                 m += Mat3::from_cols(d * d.x, d * d.y, d * d.z) * (1.0 / w.len() as f32);
             }
-            let reach = |a: Vec3, k: f32| (0.5 * k * (3.0 * a.dot(m * a)).sqrt()).max(0.15);
+            // Never past what its volume can fill: a cell torn from its neighbours would cover a leaf.
+            let most = 2.0 * c.volume.max(0.05).cbrt();
+            let reach = |a: Vec3, k: f32| (0.5 * k * (3.0 * a.dot(m * a)).sqrt()).clamp(0.15, most);
             let axis = |a: Vec3, k: f32| (t.turn[i] * a).extend(reach(a, k)).to_array();
             // The surface as the eye reads it: evened out with the skin around.
             let mut out = Vec3::ZERO;
@@ -176,11 +178,13 @@ impl Scene {
                 more: [c.light, 0.0, 0.0, 0.0],
             });
         }
-        let tip = (0..t.len())
-            .filter(|&i| t.cells[i].shoot && t.cells[i].centre > 0.5)
-            .map(|i| t.pos[i]);
-        let (sum, n) = tip.fold((Vec3::ZERO, 0.0), |(s, n), p| (s + p, n + 1.0));
-        s.tip = (n > 0.0).then(|| sum / n);
+        s.tips = [true, false].map(|shoot| {
+            let centre = (0..t.len())
+                .filter(|&i| t.cells[i].shoot == shoot && t.cells[i].centre > 0.5)
+                .map(|i| t.pos[i]);
+            let (sum, n) = centre.fold((Vec3::ZERO, 0.0), |(s, n), p| (s + p, n + 1.0));
+            (n > 0.0).then(|| sum / n)
+        });
         if s.walls.is_empty() {
             s.walls.push([0.0; 4]);
         }

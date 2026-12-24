@@ -68,7 +68,7 @@ fn film(args: &[String]) -> Result<(), Failure> {
     for frame in 0..=frames {
         let scene = Scene::of(&plant, Mode::Natural, cut);
         let mut wanted = framing(&scene, aspect);
-        if let (true, Some(tip)) = (near > 0.0, scene.tip) {
+        if let (true, Some(tip)) = (near > 0.0, scene.tips[0]) {
             wanted = Camera {
                 distance: near / 0.5,
                 target: tip,
