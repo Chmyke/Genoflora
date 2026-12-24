@@ -15,6 +15,8 @@ pub struct Plant {
     pub sugar: f32,
     /// Rounds of search the last step took to bring the tissue to rest.
     pub rounds: usize,
+    /// Share of the way to rest that the tissue went in the last step.
+    pub share: f32,
 }
 
 impl Plant {
@@ -23,7 +25,14 @@ impl Plant {
         for i in 0..tissue.len() {
             tissue.cells[i].shape = tissue.moment(i);
         }
-        Self { genome, tissue, step: 0, sugar: genome.reserve, rounds: 0 }
+        Self {
+            genome,
+            tissue,
+            step: 0,
+            sugar: genome.reserve,
+            rounds: 0,
+            share: 1.0,
+        }
     }
 
     /// Share of its growth the sugar left allows.
@@ -40,7 +49,7 @@ impl Plant {
         signals::exchange(&mut self.tissue, g);
         let fed = self.fed();
         let gained = fate::live_all(&mut self.tissue, g, fed, self.step);
-        self.rounds = mechanics::settle(&mut self.tissue, g);
+        (self.rounds, self.share) = mechanics::settle(&mut self.tissue, g);
         let made: f64 = self
             .tissue
             .cells
@@ -55,7 +64,8 @@ impl Plant {
             .collect::<Vec<_>>()
             .iter()
             .sum();
-        self.sugar += made as f32 * g.sugar_made - gained * g.sugar_cost - self.tissue.len() as f32 * g.sugar_upkeep;
+        self.sugar +=
+            made as f32 * g.sugar_made - gained * g.sugar_cost - self.tissue.len() as f32 * g.sugar_upkeep;
         self.sugar = self.sugar.max(0.0);
         self.step += 1;
     }

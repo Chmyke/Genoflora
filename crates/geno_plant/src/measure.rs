@@ -18,6 +18,7 @@ pub struct Report {
     pub sugar: f32,
     /// Rounds of search the last step took to bring the tissue to rest.
     pub rounds: usize,
+    pub share: f32,
     pub cells: usize,
     /// Highest and lowest point of the plant, the soil being at 0.
     pub top: f32,
@@ -38,7 +39,7 @@ impl std::fmt::Display for Report {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(
             f,
-            "{:5} cells {:6} top {:6.1} bottom {:6.1} centre {}+{} in {}+{} stalk {:.0}x{:.0}x{:.0} strain {:.3} in {} sugar {:.0} |",
+            "{:5} cells {:6} top {:6.1} bottom {:6.1} centre {}+{} in {}+{} stalk {:.0}x{:.0}x{:.0} strain {:.3} in {} ({:.2}) sugar {:.0} |",
             self.step,
             self.cells,
             self.top,
@@ -52,10 +53,15 @@ impl std::fmt::Display for Report {
             self.stalk.z,
             self.strain,
             self.rounds,
+            self.share,
             self.sugar
         )?;
         for o in self.organs.iter().filter(|o| o.cells > 30) {
-            write!(f, " {}:{}({:.0}x{:.0}x{:.0})", o.label, o.cells, o.size.x, o.size.y, o.size.z)?;
+            write!(
+                f,
+                " {}:{}({:.0}x{:.0}x{:.0})",
+                o.label, o.cells, o.size.x, o.size.y, o.size.z
+            )?;
         }
         Ok(())
     }
@@ -114,7 +120,17 @@ fn spots(t: &crate::tissue::Tissue) -> [usize; 2] {
 
 pub fn report(p: &Plant) -> Report {
     let t = &p.tissue;
-    let mut r = Report { step: p.step, sugar: p.sugar, rounds: p.rounds, cells: t.len(), spots: spots(t), top: f32::MIN, bottom: f32::MAX, ..Report::default() };
+    let mut r = Report {
+        step: p.step,
+        sugar: p.sugar,
+        rounds: p.rounds,
+        share: p.share,
+        cells: t.len(),
+        spots: spots(t),
+        top: f32::MIN,
+        bottom: f32::MAX,
+        ..Report::default()
+    };
     let labels = t.cells.iter().map(|c| c.label).max().unwrap_or(0) as usize;
     let mut sets = vec![Vec::new(); labels + 1];
     let mut stalk = Vec::new();
@@ -145,7 +161,12 @@ pub fn report(p: &Plant) -> Report {
     for (label, set) in sets.iter().enumerate().skip(1) {
         if !set.is_empty() {
             let (size, centre) = size(set);
-            r.organs.push(Organ { label: label as u32, cells: set.len(), size, centre });
+            r.organs.push(Organ {
+                label: label as u32,
+                cells: set.len(),
+                size,
+                centre,
+            });
         }
     }
     r

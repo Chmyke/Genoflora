@@ -13,7 +13,10 @@ pub struct Boxes {
 impl Boxes {
     /// Sorts the given cells in boxes of this side.
     pub fn of(pos: &[Vec3], which: impl Iterator<Item = u32>, side: f32) -> Self {
-        let mut boxes = Self { side, cells: Vec::new() };
+        let mut boxes = Self {
+            side,
+            cells: Vec::new(),
+        };
         boxes.cells = which.map(|i| (boxes.key(pos[i as usize]), i)).collect();
         boxes.cells.par_sort_unstable();
         boxes
@@ -31,7 +34,10 @@ impl Boxes {
         columns.flat_map(move |(x, y)| {
             let (low, high) = ([x, y, a[2]], [x, y, b[2]]);
             let from = self.cells.partition_point(|c| c.0 < low);
-            self.cells[from..].iter().take_while(move |c| c.0 <= high).map(|c| c.1)
+            self.cells[from..]
+                .iter()
+                .take_while(move |c| c.0 <= high)
+                .map(|c| c.1)
         })
     }
 }

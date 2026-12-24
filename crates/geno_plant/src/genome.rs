@@ -135,7 +135,6 @@ genome! {
     bud_ends = 0.05;
     grow_leaf = 0.013;
     grow_blade = 0.013;
-    grow_thick = 0.0;
     /// Extra lengthening of the upper face in the light, of the lower face in the bud.
     grow_face = 0.05;
     /// How much auxin gathered on one side speeds up the lengthening of that side in the shoot, and

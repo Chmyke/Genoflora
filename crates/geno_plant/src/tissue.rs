@@ -180,7 +180,9 @@ impl Tissue {
     pub fn moment(&self, i: usize) -> Mat3 {
         let w = &self.walls[i];
         let bare = ROUND.saturating_sub(w.len()) as f32;
-        let mut m = Mat3::from_diagonal(Vec3::splat(1e-3 + bare * self.cells[i].volume.powf(2.0 / 3.0) / 3.0));
+        let mut m = Mat3::from_diagonal(Vec3::splat(
+            1e-3 + bare * self.cells[i].volume.powf(2.0 / 3.0) / 3.0,
+        ));
         for r in &w.rest[..w.len()] {
             m += Mat3::from_cols(*r * r.x, *r * r.y, *r * r.z);
         }
@@ -191,7 +193,11 @@ impl Tissue {
     /// they all sit on one side.
     pub fn void(&self, i: usize) -> Vec3 {
         let w = &self.walls[i];
-        let away = -w.rest[..w.len()].iter().map(|r| r.normalize_or_zero()).sum::<Vec3>() / w.len().max(1) as f32;
+        let away = -w.rest[..w.len()]
+            .iter()
+            .map(|r| r.normalize_or_zero())
+            .sum::<Vec3>()
+            / w.len().max(1) as f32;
         let open = away.length();
         away * ((open - GAP) / open.max(1e-3)).max(0.0)
     }
@@ -206,11 +212,8 @@ impl Tissue {
         cell.birth = step;
         cell.volume *= 0.5;
         // Halving a body along one axis divides its second moment along it by four.
-        let across = |m: Mat3| {
-            let s = axis.dot(m * axis);
-            m - Mat3::from_cols(axis * axis.x, axis * axis.y, axis * axis.z) * (0.75 * s)
-        };
-        cell.shape = across(shape);
+        let along = Mat3::from_cols(axis * axis.x, axis * axis.y, axis * axis.z);
+        cell.shape = shape - along * (0.75 * axis.dot(shape * axis));
         self.cells[i] = cell;
         let (pos, turn) = (self.pos[i], self.turn[i]);
         let new = self.push(pos + turn * half, cell);
@@ -248,7 +251,7 @@ impl Tissue {
             0 => 0.0,
             n => (0.22 * length).max(sides[n - 1]).max(-sides[sides.len() - n]),
         };
-        for k in 0..old.len() {
+        for (k, &far) in far.iter().enumerate() {
             let j = old.to[k] as usize;
             let rest = old.rest[k];
             let mut side = rest.dot(axis);
@@ -265,10 +268,10 @@ impl Tissue {
             // The other end of the wall, in the neighbour's frame, moves with the daughter.
             let back = self.turn[j].inverse() * (turn * half);
             if side >= 0.0 || shared {
-                self.glue(new, j, rest - half, far[k] + back);
+                self.glue(new, j, rest - half, far + back);
             }
             if side < 0.0 || shared {
-                self.glue(i, j, rest + half, far[k] - back);
+                self.glue(i, j, rest + half, far - back);
             }
         }
         for k in [i, new] {
@@ -305,15 +308,20 @@ impl Tissue {
                 q.distance_squared(p) + q.distance_squared(there) < 1.25 * d2
             })
         };
-        let free = k != i && d2 < near * near && !(c.skin && n.skin) && w.len() <= CROWD && self.walls[k].len() <= CROWD;
+        let free = k != i
+            && d2 < near * near
+            && !(c.skin && n.skin)
+            && w.len() <= CROWD
+            && self.walls[k].len() <= CROWD;
         (free && !self.joined(i, k) && !hidden()).then_some(d2)
     }
 
     /// Glues cell `i` to those of the given cells that it touches, nearest first: each one hides
     /// what lies behind it.
     fn glue_nearest(&mut self, i: usize, some: impl Iterator<Item = u32>) {
-        let mut near: Vec<(f32, usize)> =
-            some.filter_map(|k| self.meets(i, k as usize).map(|d2| (d2, k as usize))).collect();
+        let mut near: Vec<(f32, usize)> = some
+            .filter_map(|k| self.meets(i, k as usize).map(|d2| (d2, k as usize)))
+            .collect();
         near.sort_unstable_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
         near.dedup_by_key(|n| n.1);
         for (_, k) in near {
@@ -360,7 +368,15 @@ impl Tissue {
         let found: Vec<(usize, Vec<u32>)> = loose
             .into_par_iter()
             .with_min_len(256)
-            .map(|i| (i, self.within(i, HOPS).into_iter().filter(|&k| self.meets(i, k as usize).is_some()).collect()))
+            .map(|i| {
+                (
+                    i,
+                    self.within(i, HOPS)
+                        .into_iter()
+                        .filter(|&k| self.meets(i, k as usize).is_some())
+                        .collect(),
+                )
+            })
             .filter(|(_, some): &(usize, Vec<u32>)| !some.is_empty())
             .collect();
         for (i, some) in found {
@@ -395,7 +411,9 @@ impl Tissue {
         for i in some {
             let mut k = 0;
             while k < self.walls[i].len() {
-                let held = self.walls[i].len().min(self.walls[self.walls[i].to[k] as usize].len());
+                let held = self.walls[i]
+                    .len()
+                    .min(self.walls[self.walls[i].to[k] as usize].len());
                 if far(self, i, k) && (held > FEW || self.between(i, k, 1.0)) {
                     self.unglue(i, k);
                 } else {

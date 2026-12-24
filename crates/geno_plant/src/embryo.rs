@@ -125,15 +125,19 @@ pub fn embryo(g: &Genome) -> Tissue {
             }
         }
     }
-    for i in 0..t.len() {
+    for (i, &own) in parts.iter().enumerate() {
         // Skin: some direction leads straight out of the plant.
         let p = t.pos[i];
         t.cells[i].skin = (0..26).any(|k| {
             let k = k + usize::from(k > 12);
-            let way = Vec3::new((k % 3) as f32 - 1.0, (k / 3 % 3) as f32 - 1.0, (k / 9) as f32 - 1.0);
+            let way = Vec3::new(
+                (k % 3) as f32 - 1.0,
+                (k / 3 % 3) as f32 - 1.0,
+                (k / 9) as f32 - 1.0,
+            );
             match part(p + way.normalize() * 0.95) {
                 None => true,
-                Some(there) => there != parts[i] && !joins(parts[i], p, there, p),
+                Some(there) => there != own && !joins(own, p, there, p),
             }
         });
     }
@@ -148,7 +152,9 @@ pub fn embryo(g: &Genome) -> Tissue {
                 && facing
                 && !t.joined(i, j)
                 && joins(parts[i], t.pos[i], parts[j], t.pos[j])
-                && !skin.iter().any(|&k| k != i && k != j && t.pos[k].distance(middle) < 0.48 * far)
+                && !skin
+                    .iter()
+                    .any(|&k| k != i && k != j && t.pos[k].distance(middle) < 0.48 * far)
             {
                 t.glue(i, j, d, -d);
             }

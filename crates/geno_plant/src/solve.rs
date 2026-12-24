@@ -23,7 +23,7 @@ pub struct Body<'a> {
     pub mine: Vec<Vec3>,
     pub theirs: Vec<Vec3>,
     /// What ties each cell to its place: the soil.
-    pub held: Vec<Mat3>,
+    pub held: &'a [Mat3],
     /// Pairs of cells pressed together, with the direction that parts them, listed from both sides.
     pub pressed: Vec<Vec<(u32, Vec3)>>,
 }
@@ -56,13 +56,17 @@ impl Body<'_> {
             .into_par_iter()
             .with_min_len(CHUNK)
             .map(|i| {
-                let (mut total, mut m) = (Vec3::ZERO, Mat3::from_diagonal(Vec3::splat(1e-3)));
+                let (mut total, mut m, mut size) = (Vec3::ZERO, Mat3::ZERO, 1e-3);
                 for u in &self.mine[self.edges.range(i)] {
                     total += *u;
-                    m += Mat3::from_diagonal(Vec3::splat(u.length_squared()))
-                        - Mat3::from_cols(*u * u.x, *u * u.y, *u * u.z);
+                    size += u.length_squared();
+                    m -= Mat3::from_cols(*u * u.x, *u * u.y, *u * u.z);
                 }
-                Turning { total, ease: m.inverse() }
+                // A cell held on one line would spin around it for nothing: a little friction.
+                Turning {
+                    total,
+                    ease: (m + Mat3::from_diagonal(Vec3::splat(size * 1.02))).inverse(),
+                }
             })
             .collect()
     }
@@ -91,7 +95,8 @@ impl Body<'_> {
             .with_min_len(CHUNK)
             .map(|i| {
                 let at = self.edges.range(i);
-                let mut pull = x[i] * at.len() as f32 + 0.5 * turns[i].cross(turning[i].total) + self.held[i] * x[i];
+                let mut pull =
+                    x[i] * at.len() as f32 + 0.5 * turns[i].cross(turning[i].total) + self.held[i] * x[i];
                 for (&j, v) in self.edges.to[at.clone()].iter().zip(&self.theirs[at]) {
                     pull -= x[j as usize] + 0.5 * turns[j as usize].cross(*v);
                 }
@@ -106,7 +111,7 @@ impl Body<'_> {
     /// The move that answers `pull`, how each cell turns with it, and the rounds it took.
     pub fn rest(&self, pos: &[Vec3], pull: Vec<Vec3>) -> (Vec<Vec3>, Vec<Vec3>, usize) {
         let turning = self.turning();
-        let blocks = Blocks::of(self.edges, &self.held, pos);
+        let blocks = Blocks::of(self.edges, self.held, pos);
         let ease: Vec<Mat3> = (0..self.len())
             .into_par_iter()
             .with_min_len(CHUNK)
@@ -138,13 +143,22 @@ impl Body<'_> {
             self.turns(&turning, &p, &mut turns);
             self.pulls(&turning, &p, &turns, &mut q);
             let along = (rz / dot(&p, &q).max(1e-30)) as f32;
-            x.par_iter_mut().zip(&p).with_min_len(CHUNK).for_each(|(x, p)| *x += *p * along);
-            r.par_iter_mut().zip(&q).with_min_len(CHUNK).for_each(|(r, q)| *r -= *q * along);
+            x.par_iter_mut()
+                .zip(&p)
+                .with_min_len(CHUNK)
+                .for_each(|(x, p)| *x += *p * along);
+            r.par_iter_mut()
+                .zip(&q)
+                .with_min_len(CHUNK)
+                .for_each(|(r, q)| *r -= *q * along);
             guess(&r, &mut z);
             let next = dot(&r, &z);
             let keep = (next / rz) as f32;
             rz = next;
-            p.par_iter_mut().zip(&z).with_min_len(CHUNK).for_each(|(p, z)| *p = *z + *p * keep);
+            p.par_iter_mut()
+                .zip(&z)
+                .with_min_len(CHUNK)
+                .for_each(|(p, z)| *p = *z + *p * keep);
         }
         self.turns(&turning, &x, &mut turns);
         (x, turns, rounds)
@@ -214,7 +228,9 @@ fn group(edges: &Edges, n: usize) -> (Vec<u32>, usize) {
     // Crumbs join a block they touch; a crumb joined to a crumb follows it.
     let mut name: Vec<u32> = (0..count).collect();
     for &(b, from) in &small {
-        let around = edges.to[edges.range(from as usize)].iter().map(|&j| of[j as usize]);
+        let around = edges.to[edges.range(from as usize)]
+            .iter()
+            .map(|&j| of[j as usize]);
         name[b as usize] = around.filter(|&a| a != b).min().unwrap_or(b);
     }
     for b in 0..count as usize {
@@ -249,7 +265,11 @@ struct Joint {
 
 /// Matrix that gives the move `w` cross `d` from a turn `w`.
 fn lever(d: DVec3) -> DMat3 {
-    DMat3::from_cols(DVec3::new(0.0, -d.z, d.y), DVec3::new(d.z, 0.0, -d.x), DVec3::new(-d.y, d.x, 0.0))
+    DMat3::from_cols(
+        DVec3::new(0.0, -d.z, d.y),
+        DVec3::new(d.z, 0.0, -d.x),
+        DVec3::new(-d.y, d.x, 0.0),
+    )
 }
 
 fn outer(a: DVec3, b: DVec3) -> DMat3 {
@@ -278,7 +298,12 @@ impl Blocks {
                     let m = (pos[i] + pos[j as usize]).as_dvec3() * 0.5 - middle[a as usize];
                     let list = &mut joints[a as usize];
                     let k = list.iter().position(|l| l.to == b).unwrap_or_else(|| {
-                        list.push(Joint { to: b, walls: 0.0, sum: DVec3::ZERO, square: DMat3::ZERO });
+                        list.push(Joint {
+                            to: b,
+                            walls: 0.0,
+                            sum: DVec3::ZERO,
+                            square: DMat3::ZERO,
+                        });
                         list.len() - 1
                     });
                     list[k].walls += 1.0;
@@ -339,7 +364,12 @@ impl Blocks {
             row[own] = row[own] * 1.0001 + 1e-3;
         }
         let middle = middle.iter().map(|m| m.as_vec3()).collect();
-        let mut s = Self { of, middle, rows, first };
+        let mut s = Self {
+            of,
+            middle,
+            rows,
+            first,
+        };
         s.factor();
         s
     }
@@ -385,7 +415,7 @@ impl Blocks {
                 *b -= a * v;
             }
         }
-        y.chunks_exact(6).map(|c| [c[0], c[1], c[2], c[3], c[4], c[5]]).collect()
+        y.as_chunks().0.to_vec()
     }
 
     fn moved(&self, whole: &[Six], pos: &[Vec3], i: usize) -> Vec3 {

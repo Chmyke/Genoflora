@@ -33,10 +33,17 @@ fn ways(t: &Tissue, g: &Genome) -> Vec<Ways> {
         .with_min_len(CHUNK)
         .map(|i| {
             let (w, c) = (&t.walls[i], &t.cells[i]);
-            let mut way = Ways { ease: [0.0; MOST], pump: [0.0; MOST] };
+            let mut way = Ways {
+                ease: [0.0; MOST],
+                pump: [0.0; MOST],
+            };
             // The skin of the meristem and of the stem just under it pumps auxin towards the cells
             // that respond to it most: up the stem, away from the centre, to the ring between.
-            let climbs = if c.shoot && c.skin && c.organ < 0.5 { (1.0 - c.age / g.pin_climbs).max(0.0) } else { 0.0 };
+            let climbs = if c.shoot && c.skin && c.organ < 0.5 {
+                (1.0 - c.age / g.pin_climbs).max(0.0)
+            } else {
+                0.0
+            };
             // Starch grains of the lengthening cells: only what pulls sideways turns the pumps.
             let falls = if c.organ < 0.5 && !young(c, g) && c.age < 1.0 {
                 let along = t.turn[i] * c.along;
@@ -50,7 +57,11 @@ fn ways(t: &Tissue, g: &Genome) -> Vec<Ways> {
             };
             // A young organ drains its auxin inwards: the first thread of its vein.
             let drains = c.organ > 0.5 && c.skin && c.age < g.organ_open;
-            let inner = w.to[..w.len()].iter().filter(|&&j| !t.cells[j as usize].skin).count().max(1) as f32;
+            let inner = w.to[..w.len()]
+                .iter()
+                .filter(|&&j| !t.cells[j as usize].skin)
+                .count()
+                .max(1) as f32;
             let mut total = 0.0;
             // The more neighbours, the smaller the wall shared with each.
             let part = |n: usize| 6.0 / n.max(8) as f32;
@@ -84,7 +95,10 @@ pub fn exchange(t: &mut Tissue, g: &Genome) {
     let ways = ways(t, g);
     let edges = Edges::of(t);
     let part = |pick: fn(&Ways) -> &[f32; MOST]| -> Vec<f32> {
-        ways.iter().zip(&t.walls).flat_map(|(way, w)| pick(way)[..w.len()].iter().copied()).collect()
+        ways.iter()
+            .zip(&t.walls)
+            .flat_map(|(way, w)| pick(way)[..w.len()].iter().copied())
+            .collect()
     };
     let (ease, pump) = (part(|w| &w.ease), part(|w| &w.pump));
     let pumped_in: Vec<f32> = edges.twin.iter().map(|&e| pump[e as usize]).collect();
@@ -94,17 +108,34 @@ pub fn exchange(t: &mut Tissue, g: &Genome) {
         .map(|i| {
             let (c, at) = (&t.cells[i], edges.range(i));
             let organ = c.organ > 0.5;
-            let near = || edges.to[at.clone()].iter().zip(&ease[at.clone()]).map(|(&j, &e)| (&t.cells[j as usize], e));
+            let near = || {
+                edges.to[at.clone()]
+                    .iter()
+                    .zip(&ease[at.clone()])
+                    .map(|(&j, &e)| (&t.cells[j as usize], e))
+            };
             Fixed {
                 organ,
-                edge: if organ && near().any(|(n, _)| n.organ <= 0.5) { 1.0 - c.age } else { 0.0 },
+                edge: if organ && near().any(|(n, _)| n.organ <= 0.5) {
+                    1.0 - c.age
+                } else {
+                    0.0
+                },
                 able: if organ { 0.0 } else { 1.0 },
                 crowns: if c.skin && young(c, g) { g.crown_made } else { 0.0 },
-                half: if c.shoot { g.restraint_half } else { g.restraint_half_root },
+                half: if c.shoot {
+                    g.restraint_half
+                } else {
+                    g.restraint_half_root
+                },
                 eases: if c.shoot { g.crown_eases } else { 1.0 },
                 new: (1.0 - c.age / g.organ_open).max(0.0),
                 ease: ease[at.clone()].iter().sum(),
-                kin: if organ { near().filter(|(n, _)| n.organ > 0.5).map(|(_, e)| e).sum() } else { 0.0 },
+                kin: if organ {
+                    near().filter(|(n, _)| n.organ > 0.5).map(|(_, e)| e).sum()
+                } else {
+                    0.0
+                },
                 out: pump[at.clone()].iter().sum(),
             }
         })
@@ -112,7 +143,18 @@ pub fn exchange(t: &mut Tissue, g: &Genome) {
     let mut now: Vec<[f32; 8]> = t
         .cells
         .iter()
-        .map(|c| [c.centre, c.restraint, c.stem, c.auxin, c.face, c.balance, c.foot, c.crown])
+        .map(|c| {
+            [
+                c.centre,
+                c.restraint,
+                c.stem,
+                c.auxin,
+                c.face,
+                c.balance,
+                c.foot,
+                c.crown,
+            ]
+        })
         .collect();
     let mut next = Vec::new();
     for _ in 0..ROUNDS {
@@ -138,7 +180,16 @@ pub fn exchange(t: &mut Tissue, g: &Genome) {
         std::mem::swap(&mut now, &mut next);
     }
     for (c, n) in t.cells.iter_mut().zip(&now) {
-        [c.centre, c.restraint, c.stem, c.auxin, c.face, c.balance, c.foot, c.crown] = *n;
+        [
+            c.centre,
+            c.restraint,
+            c.stem,
+            c.auxin,
+            c.face,
+            c.balance,
+            c.foot,
+            c.crown,
+        ] = *n;
     }
 }
 
@@ -170,7 +221,9 @@ fn turn_over(c: &[f32; 8], near: &[f32; 8], pumped: f32, f: &Fixed, g: &Genome) 
     let [centre, restraint, stem, auxin, face, balance, foot, crown] = *c;
     // The skin's signal deafens the cell to the restraint: what counts is how much centre there is
     // for so much young skin, whatever the size of the tip.
-    let need = g.centre_half * (1.0 + restraint / (f.half * (1.0 - f.eases + f.eases * crown)).max(1e-3)) * (1.0 + (g.crown_half / crown.max(1e-3)).powi(2));
+    let need = g.centre_half
+        * (1.0 + restraint / (f.half * (1.0 - f.eases + f.eases * crown)).max(1e-3))
+        * (1.0 + (g.crown_half / crown.max(1e-3)).powi(2));
     // The state is kept up by the cell and the cells around together: stray cells lose it, a spot
     // holds as one.
     let around = 0.5 * (centre + near[0] / f.ease.max(1e-3));
@@ -180,7 +233,8 @@ fn turn_over(c: &[f32; 8], near: &[f32; 8], pumped: f32, f: &Fixed, g: &Genome) 
         (centre + r * f.able * held + s * near[0]) / (1.0 + r + s * f.ease),
         (restraint + g.restraint_made * centre + g.restraint_spread * near[1])
             / (1.0 + g.restraint_decay + g.restraint_spread * f.ease),
-        (stem + g.stem_made * centre + g.stem_spread * near[2]) / (1.0 + g.stem_decay + g.stem_spread * f.ease),
+        (stem + g.stem_made * centre + g.stem_spread * near[2])
+            / (1.0 + g.stem_decay + g.stem_spread * f.ease),
         (auxin + g.auxin_made + g.auxin_spread * near[AUXIN] + pumped)
             / (1.0 + g.auxin_decay + g.auxin_spread * f.ease + f.out),
         0.0,
@@ -196,7 +250,8 @@ fn turn_over(c: &[f32; 8], near: &[f32; 8], pumped: f32, f: &Fixed, g: &Genome) 
             + g.face_joins * (near[4] / f.kin.max(1e-3) - face)
             + g.face_balance * f.new * (side - balance);
         new[4] = (face + g.face_rate * force).clamp(-1.2, 1.2);
-        new[5] = (balance + 0.02 * (face + f.new * side) + g.face_spread * near[5]) / (1.02 + g.face_spread * f.kin);
+        new[5] = (balance + 0.02 * (face + f.new * side) + g.face_spread * near[5])
+            / (1.02 + g.face_spread * f.kin);
         new[6] = if f.edge > 0.0 {
             f.edge
         } else {
