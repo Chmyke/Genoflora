@@ -8,6 +8,9 @@ use glam::{Mat3, Quat, Vec3};
 /// Most neighbours one cell can hold.
 pub const MOST: usize = 28;
 
+/// Neighbours under which a cell shares them all between its daughters.
+const FEW: usize = 9;
+
 /// The walls of one cell.
 #[derive(Clone, Copy, Debug)]
 pub struct Walls {
@@ -93,8 +96,6 @@ pub struct Cell {
 pub struct Tissue {
     pub pos: Vec<Vec3>,
     pub turn: Vec<Quat>,
-    /// Move of the last step: a growing plant keeps moving much the same way.
-    pub drift: Vec<Vec3>,
     pub walls: Vec<Walls>,
     pub cells: Vec<Cell>,
 }
@@ -119,7 +120,6 @@ impl Tissue {
     pub fn push(&mut self, pos: Vec3, cell: Cell) -> usize {
         self.pos.push(pos);
         self.turn.push(Quat::IDENTITY);
-        self.drift.push(Vec3::ZERO);
         self.walls.push(Walls::default());
         self.cells.push(cell);
         self.len() - 1
@@ -191,7 +191,6 @@ impl Tissue {
         let (pos, turn) = (self.pos[i], self.turn[i]);
         let new = self.push(pos + turn * half, cell);
         self.turn[new] = turn;
-        self.drift[new] = self.drift[i];
         self.pos[i] = pos - turn * half;
         // Where the mother sits for each neighbour, in the neighbour's frame.
         let far: Vec<Vec3> = (0..old.len())
@@ -213,7 +212,8 @@ impl Tissue {
             };
             [best(f32::abs), best(|a| std::f32::consts::PI - a.abs())]
         });
-        // Inside, a neighbour beside the new wall touches both daughters; the others keep one.
+        // Inside, a neighbour beside the new wall touches both daughters; the others keep one, unless
+        // the cell had so few that a daughter would hang by a thread.
         for k in 0..old.len() {
             let j = old.to[k] as usize;
             let rest = old.rest[k];
@@ -226,7 +226,7 @@ impl Tissue {
                     side = if from < high - low { 1.0 } else { -1.0 };
                     k == a || k == b
                 }
-                _ => side.abs() < 0.22 * length,
+                _ => old.len() < FEW || side.abs() < 0.22 * length,
             };
             // The other end of the wall, in the neighbour's frame, moves with the daughter.
             let back = self.turn[j].inverse() * (turn * half);
@@ -275,7 +275,19 @@ impl Tissue {
         }
     }
 
-    /// Parts the cells that grew too far from each other to still touch. The skin never opens.
+    /// Whether a cell glued to both ends of wall `k` of cell `i` has come between them.
+    fn between(&self, i: usize, k: usize, slack: f32) -> bool {
+        let w = &self.walls[i];
+        let (j, r) = (w.to[k] as usize, w.rest[k]);
+        (0..w.len()).any(|m| {
+            let s = w.rest[m];
+            m != k
+                && s.length_squared() + (r - s).length_squared() < slack * r.length_squared()
+                && self.joined(j, w.to[m] as usize)
+        })
+    }
+
+    /// Parts the cells that another cell has pushed too far from each other to still touch.
     pub fn part(&mut self, reach: f32) {
         for i in 0..self.len() {
             let mut k = 0;
@@ -284,8 +296,11 @@ impl Tissue {
                 let j = w.to[k] as usize;
                 let far = reach * (self.cells[i].volume.cbrt() + self.cells[j].volume.cbrt());
                 let both_skin = self.cells[i].skin && self.cells[j].skin;
-                let kept = w.len() > 6 && self.walls[j].len() > 6;
-                if j > i && kept && !both_skin && w.rest[k].length_squared() > far * far {
+                if j > i
+                    && !both_skin
+                    && w.rest[k].length_squared() > far * far
+                    && self.between(i, k, 1.0)
+                {
                     self.unglue(i, k);
                 } else {
                     k += 1;
@@ -300,19 +315,10 @@ impl Tissue {
         let mut k = 0;
         while k < self.walls[i].len() {
             let w = &self.walls[i];
-            let (j, r) = (w.to[k] as usize, w.rest[k]);
-            let d2 = r.length_squared();
+            let j = w.to[k] as usize;
             let crowded = w.len() > 9 && self.walls[j].len() > 9;
             let outer = self.cells[i].skin && self.cells[j].skin;
-            let hidden = crowded
-                && !outer
-                && (0..w.len()).any(|m| {
-                    let s = w.rest[m];
-                    m != k
-                        && s.length_squared() + (r - s).length_squared() < 0.9 * d2
-                        && self.joined(j, w.to[m] as usize)
-                });
-            if hidden {
+            if crowded && !outer && self.between(i, k, 0.9) {
                 self.unglue(i, k);
             } else {
                 k += 1;
@@ -320,4 +326,3 @@ impl Tissue {
         }
     }
 }
-

@@ -13,6 +13,7 @@ pub mod measure;
 pub mod mechanics;
 pub mod plant;
 pub mod signals;
+pub mod solve;
 pub mod tissue;
 
 pub use genome::Genome;

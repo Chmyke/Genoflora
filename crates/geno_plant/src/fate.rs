@@ -188,7 +188,8 @@ fn live(t: &Tissue, i: usize, g: &Genome, fed: f32) -> Life {
         c.age = (c.age + rate * fed).min(1.0);
     }
 
-    // Growth of each wall, along the directions the cell keeps.
+    // Growth of each wall, along the directions the cell keeps. A crushed cell cannot swell.
+    let fed = fed * (1.0 - c.press.max(0.0) / g.crushed).max(0.0);
     let soft = 1.0 - c.age;
     let one = |v: Vec3| Mat3::from_cols(v * v.x, v * v.y, v * v.z);
     let mut grow = if organ {
@@ -306,7 +307,10 @@ pub fn live_all(t: &mut Tissue, g: &Genome, fed: f32, step: u32) -> f32 {
             let j = w.to[k] as usize;
             let (r, q) = (w.rest[k], back * turn[j]);
             let (mine, theirs) = (lives[i].1 + lives[i].2, lives[j].1 + lives[j].2);
-            w.rest[k] += 0.5 * (mine * r + q * (theirs * (q.inverse() * r))) + q * lives[j].3 - lives[i].3;
+            let r = r + 0.5 * (mine * r + q * (theirs * (q.inverse() * r))) + q * lives[j].3 - lives[i].3;
+            // Two cells never sink into each other: too close, their bodies push them apart.
+            let least = g.solid * (lives[i].0.volume.cbrt() + lives[j].0.volume.cbrt());
+            w.rest[k] = r * (1.0 + 0.2 * (least / r.length().max(0.05) - 1.0).clamp(0.0, 1.0));
         }
     });
     name(t, &founders);

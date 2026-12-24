@@ -13,6 +13,8 @@ pub struct Plant {
     pub step: u32,
     /// Sugar the whole plant shares: sap evens it out much faster than tissue grows.
     pub sugar: f32,
+    /// Rounds of search the last step took to bring the tissue to rest.
+    pub rounds: usize,
 }
 
 impl Plant {
@@ -21,7 +23,7 @@ impl Plant {
         for i in 0..tissue.len() {
             tissue.cells[i].shape = tissue.moment(i);
         }
-        Self { genome, tissue, step: 0, sugar: genome.reserve }
+        Self { genome, tissue, step: 0, sugar: genome.reserve, rounds: 0 }
     }
 
     /// Share of its growth the sugar left allows.
@@ -38,7 +40,7 @@ impl Plant {
         signals::exchange(&mut self.tissue, g);
         let fed = self.fed();
         let gained = fate::live_all(&mut self.tissue, g, fed, self.step);
-        mechanics::settle(&mut self.tissue, g);
+        self.rounds = mechanics::settle(&mut self.tissue, g);
         let made: f64 = self
             .tissue
             .cells

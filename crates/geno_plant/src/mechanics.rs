@@ -5,16 +5,15 @@
 //! slide past each other; organs that touch without being glued push each other away.
 
 use crate::Genome;
+use crate::solve::{Body, PRESS};
 use crate::tissue::Tissue;
 use glam::{Mat3, Quat, Vec3};
 use rayon::prelude::*;
 
 /// Cells handled by one thread at a time.
 pub const CHUNK: usize = 4096;
-/// Rounds of settling per step.
-const ROUNDS: usize = 10;
-/// Share of the last move kept from one round to the next: long stems settle much sooner.
-const GLIDE: f32 = 0.7;
+/// Rounds of settling per step: each finds the rest of the tissue around its present shape.
+const ROUNDS: usize = 2;
 /// Most foreign cells one skin cell can lean on.
 const TOUCH: usize = 6;
 
@@ -31,54 +30,48 @@ fn turned(q: Quat, pull: Mat3) -> Quat {
     (Quat::from_axis_angle(w / angle, angle.min(0.5)) * q).normalize()
 }
 
-type Touches = [(u32, f32); TOUCH];
-
-/// Skin cells of different surfaces that face each other closely, with the distance they keep.
-fn touches(t: &Tissue) -> Vec<Touches> {
-    const NONE: (u32, f32) = (u32::MAX, 0.0);
-    let radius = |i: usize| 0.45 * t.cells[i].volume.cbrt();
+/// For each cell, the skin cells of other surfaces that press on it, with the distance they keep.
+fn touches(t: &Tissue) -> Vec<Vec<(u32, f32)>> {
+    let mut all = vec![Vec::new(); t.len()];
+    let radius = |i: u32| 0.45 * t.cells[i as usize].volume.cbrt();
     let skin: Vec<u32> = (0..t.len() as u32).filter(|&i| t.cells[i as usize].skin).collect();
-    if skin.is_empty() {
-        return vec![[NONE; TOUCH]; t.len()];
-    }
-    let side = 2.0 * skin.iter().map(|&i| radius(i as usize)).fold(0.5, f32::max);
+    let side = 2.0 * skin.iter().map(|&i| radius(i)).fold(0.5, f32::max);
     let key = |p: Vec3| (p / side).floor().as_ivec3();
     // Skin cells sorted by box: a box is found by bisection, with no hash map.
     let mut boxes: Vec<([i32; 3], u32)> = skin.iter().map(|&i| (key(t.pos[i as usize]).to_array(), i)).collect();
     boxes.par_sort_unstable();
-    let out: Vec<Vec3> = (0..t.len()).into_par_iter().map(|i| t.turn[i] * t.cells[i].out).collect();
-    (0..t.len())
-        .into_par_iter()
-        .with_min_len(CHUNK)
-        .map(|i| {
-            let mut found = [NONE; TOUCH];
-            if !t.cells[i].skin {
-                return found;
-            }
-            let (p, n, ri, mut count) = (t.pos[i], out[i], radius(i), 0);
-            let at = key(p);
-            for dx in -1..=1 {
-                for dy in -1..=1 {
-                    let low = [at.x + dx, at.y + dy, at.z - 1];
-                    let high = [at.x + dx, at.y + dy, at.z + 1];
-                    let from = boxes.partition_point(|b| b.0 < low);
-                    for &(k, j) in &boxes[from..] {
-                        if k > high {
-                            break;
-                        }
-                        let j = j as usize;
-                        let (d, keep) = (t.pos[j] - p, ri + radius(j));
-                        let facing = n.dot(out[j]) < 0.0 && d.dot(n) > 0.0 && d.dot(out[j]) < 0.0;
-                        if count < TOUCH && facing && d.length_squared() < keep * keep && !t.joined(i, j) {
-                            found[count] = (j as u32, keep);
-                            count += 1;
-                        }
-                    }
-                }
-            }
-            found
+    let out = |i: u32| t.turn[i as usize] * t.cells[i as usize].out;
+    let mut pairs: Vec<(u32, u32)> = skin
+        .par_iter()
+        .with_min_len(CHUNK / 4)
+        .flat_map_iter(|&i| {
+            let (p, n, at) = (t.pos[i as usize], out(i), key(t.pos[i as usize]));
+            let columns = (-1..=1).flat_map(|dx| (-1..=1).map(move |dy| (dx, dy)));
+            let near = columns.flat_map(|(dx, dy)| {
+                let low = [at.x + dx, at.y + dy, at.z - 1];
+                let high = [at.x + dx, at.y + dy, at.z + 1];
+                let from = boxes.partition_point(|b| b.0 < low);
+                boxes[from..].iter().take_while(move |b| b.0 <= high).map(|b| b.1)
+            });
+            let pressing = move |&j: &u32| {
+                let (d, keep) = (t.pos[j as usize] - p, radius(i) + radius(j));
+                j > i
+                    && d.length_squared() < keep * keep
+                    && d.dot(n) > 0.0
+                    && n.dot(out(j)) < 0.0
+                    && d.dot(out(j)) < 0.0
+                    && !t.joined(i as usize, j as usize)
+            };
+            near.filter(pressing).take(TOUCH).map(move |j| (i, j)).collect::<Vec<_>>()
         })
-        .collect()
+        .collect();
+    pairs.sort_unstable();
+    for (i, j) in pairs {
+        let keep = radius(i) + radius(j);
+        all[i as usize].push((j, keep));
+        all[j as usize].push((i, keep));
+    }
+    all
 }
 
 /// The walls of the whole tissue side by side, as the rounds of settling read them.
@@ -114,98 +107,98 @@ impl Edges {
     }
 }
 
-/// Lets the tissue settle after its walls have grown.
-pub fn settle(t: &mut Tissue, g: &Genome) {
-    let touches = touches(t);
-    let start = t.pos.clone();
-    // The plant goes on moving as it did: only what changed is left to settle.
-    let mut last: Vec<Vec3> = t.drift.iter().map(|d| (*d * g.coasts).clamp_length_max(1.0)).collect();
-    t.pos.par_iter_mut().zip(&last).for_each(|(p, d)| *p += *d);
-    last.par_iter_mut().for_each(|d| *d = Vec3::ZERO);
-    let edges = Edges::of(t);
-    let mine: Vec<Vec3> = t.walls.iter().flat_map(|w| w.rest[..w.len()].iter().copied()).collect();
-    let theirs: Vec<Vec3> = edges.twin.par_iter().with_min_len(CHUNK).map(|&e| mine[e as usize]).collect();
-    // What the soil does to each cell: along its axis, or not at all in the air.
-    let held: Vec<(Vec3, bool)> = (0..t.len())
-        .map(|i| {
-            let c = &t.cells[i];
-            // A grown root cell is held by the soil (hairs): it stays where it is.
-            (if t.pos[i].y > 0.0 { Vec3::ZERO } else { t.turn[i] * c.along }, !c.shoot && c.age > 0.6)
-        })
-        .collect();
-    for _ in 0..ROUNDS {
-        let pos = &t.pos;
-        t.turn.par_iter_mut().enumerate().with_min_len(CHUNK).for_each(|(i, q)| {
-            let at = edges.range(i);
-            let mut pull = Mat3::ZERO;
-            for (&j, &r) in edges.to[at.clone()].iter().zip(&mine[at]) {
-                let d = pos[j as usize] - pos[i];
-                pull += Mat3::from_cols(d * r.x, d * r.y, d * r.z);
-            }
+/// Turns each cell the way its walls and the places of its neighbours best agree.
+fn face(t: &mut Tissue, edges: &Edges, rest: &[Vec3]) {
+    let pos = &t.pos;
+    t.turn.par_iter_mut().enumerate().with_min_len(CHUNK).for_each(|(i, q)| {
+        let at = edges.range(i);
+        let mut pull = Mat3::ZERO;
+        for (&j, &r) in edges.to[at.clone()].iter().zip(&rest[at]) {
+            let d = pos[j as usize] - pos[i];
+            pull += Mat3::from_cols(d * r.x, d * r.y, d * r.z);
+        }
+        for _ in 0..3 {
             *q = turned(*q, pull);
-        });
-        let turn = &t.turn;
-        let frames: Vec<Mat3> = turn.par_iter().with_min_len(CHUNK).map(|q| Mat3::from_quat(*q)).collect();
-        let moves: Vec<Vec3> = (0..pos.len())
-            .into_par_iter()
-            .with_min_len(CHUNK)
-            .map(|i| {
-                let at = edges.range(i);
-                let mut weight = at.len() as f32;
-                let (mut sum, mut own) = (Vec3::ZERO, Vec3::ZERO);
-                for e in at {
-                    let j = edges.to[e] as usize;
-                    sum += pos[j] + 0.5 * (frames[j] * theirs[e]);
-                    own += mine[e];
-                }
-                sum -= 0.5 * (frames[i] * own);
-                for &(j, keep) in touches[i].iter().take_while(|c| c.0 != u32::MAX) {
-                    let d = pos[i] - pos[j as usize];
-                    let far = d.length().max(1e-4);
-                    if far < keep {
-                        sum += 2.0 * (pos[i] + d * (0.5 * (keep - far) / far));
-                        weight += 2.0;
-                    }
-                }
-                let (along, rooted) = held[i];
-                if rooted {
-                    sum += start[i] * 20.0;
-                    weight += 20.0;
-                }
-                if weight == 0.0 {
-                    return Vec3::ZERO;
-                }
-                let go = sum / weight - pos[i];
-                if along == Vec3::ZERO {
-                    return go;
-                }
-                // Soil lets an organ push ahead but resists being shoved aside.
-                let ahead = along * along.dot(go);
-                let aside = (start[i] - pos[i]).reject_from_normalized(along);
-                ahead + ((go - ahead) + aside * g.soil_holds) / (1.0 + g.soil_holds)
-            })
-            .collect();
-        t.pos
-            .par_iter_mut()
-            .zip(&mut last)
-            .zip(&moves)
-            .with_min_len(CHUNK)
-            .for_each(|((p, l), m)| {
-                *l = (*l * GLIDE + *m * 0.8).clamp_length_max(0.5);
-                *p += *l;
-            });
-    }
-    // Kept for the next step, evened out between neighbours: growth moves a tissue smoothly, and
-    // what trembles from cell to cell must not feed itself.
-    let gone: Vec<Vec3> = t.pos.iter().zip(&start).map(|(p, s)| *p - *s).collect();
-    t.drift = (0..t.len())
+        }
+    });
+}
+
+/// Lets the tissue settle after its walls have grown; returns the rounds of search it took.
+pub fn settle(t: &mut Tissue, g: &Genome) -> usize {
+    let edges = Edges::of(t);
+    let close = touches(t);
+    let start = t.pos.clone();
+    let rest: Vec<Vec3> = t.walls.iter().flat_map(|w| w.rest[..w.len()].iter().copied()).collect();
+    // What the soil does to each cell: it resists being shoved aside, much less being pushed along,
+    // and holds a grown root cell (hairs) where it is.
+    let held: Vec<Mat3> = (0..t.len())
         .into_par_iter()
         .with_min_len(CHUNK)
         .map(|i| {
-            let near = &edges.to[edges.range(i)];
-            near.iter().map(|&j| gone[j as usize]).sum::<Vec3>() / near.len().max(1) as f32
+            let (c, walls) = (&t.cells[i], edges.range(i).len() as f32);
+            let mut hold = Mat3::ZERO;
+            if t.pos[i].y < 0.0 {
+                let a = t.turn[i] * c.along;
+                hold = (Mat3::from_diagonal(Vec3::splat(1.02)) - Mat3::from_cols(a * a.x, a * a.y, a * a.z))
+                    * (g.soil_holds * walls);
+            }
+            if !c.shoot && c.age > 0.6 {
+                hold += Mat3::from_diagonal(Vec3::splat(20.0));
+            }
+            hold
         })
         .collect();
+    let mut rounds = 0;
+    for _ in 0..ROUNDS {
+        face(t, &edges, &rest);
+        let (pos, turn) = (&t.pos, &t.turn);
+        let mine: Vec<Vec3> = (0..t.len())
+            .into_par_iter()
+            .with_min_len(CHUNK)
+            .flat_map_iter(|i| {
+                let frame = Mat3::from_quat(turn[i]);
+                rest[edges.range(i)].iter().map(move |r| frame * *r)
+            })
+            .collect();
+        let theirs: Vec<Vec3> = edges.twin.par_iter().with_min_len(CHUNK).map(|&e| mine[e as usize]).collect();
+        let pressed: Vec<Vec<(u32, Vec3, f32)>> = close
+            .par_iter()
+            .enumerate()
+            .with_min_len(CHUNK)
+            .map(|(i, near)| {
+                near.iter()
+                    .filter_map(|&(j, keep)| {
+                        let d = pos[i] - pos[j as usize];
+                        let far = d.length().max(1e-3);
+                        (far < keep).then_some((j, d / far, keep - far))
+                    })
+                    .collect()
+            })
+            .collect();
+        let pull: Vec<Vec3> = (0..t.len())
+            .into_par_iter()
+            .with_min_len(CHUNK)
+            .map(|i| {
+                let mut pull = held[i] * (start[i] - pos[i]);
+                for e in edges.range(i) {
+                    pull += pos[edges.to[e] as usize] - pos[i] - 0.5 * (mine[e] - theirs[e]);
+                }
+                for (_, n, deep) in &pressed[i] {
+                    pull += *n * (PRESS * deep);
+                }
+                pull
+            })
+            .collect();
+        let pressed = pressed.into_iter().map(|v| v.into_iter().map(|(j, n, _)| (j, n)).collect()).collect();
+        let body = Body { edges: &edges, mine, theirs, held: held.clone(), pressed };
+        let (moves, turns, took) = body.rest(pos, pull);
+        rounds += took;
+        t.pos.par_iter_mut().zip(&moves).with_min_len(CHUNK).for_each(|(p, m)| *p += *m);
+        t.turn.par_iter_mut().zip(&turns).with_min_len(CHUNK).for_each(|(q, w)| {
+            *q = (Quat::from_scaled_axis(w.clamp_length_max(0.5)) * *q).normalize();
+        });
+    }
+    face(t, &edges, &rest);
     // Growing walls yield: they take part of the shape the tissue imposed on them.
     let (pos, turn) = (&t.pos, &t.turn);
     t.walls.par_iter_mut().zip(&mut t.cells).enumerate().with_min_len(CHUNK).for_each(|(i, (w, c))| {
@@ -223,4 +216,5 @@ pub fn settle(t: &mut Tissue, g: &Genome) {
         }
         c.volume *= 1.0 + (more / all).clamp(-0.02, 0.02) * if c.skin { 2.0 } else { 3.0 };
     });
+    rounds
 }

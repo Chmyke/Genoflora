@@ -165,9 +165,10 @@ genome! {
     skin_free_leaf = 0.7;
     /// How firmly the outer wall of the skin resists bending.
     stiffness = 0.2;
-    /// Share of its last move a cell keeps going: the rest is lost to the air and to friction.
-    coasts = 0.9;
-    /// Farthest two cells still touch, against the sum of their sizes.
+    /// Pressure that stops a cell from growing.
+    crushed = 0.6;
+    /// Nearest and farthest two touching cells can sit, against the sum of their sizes.
+    solid = 0.3;
     reach = 1.6;
     /// Speed at which growing walls yield to the stress they carry.
     yielding = 0.1;

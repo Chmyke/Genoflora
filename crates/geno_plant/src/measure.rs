@@ -16,6 +16,8 @@ pub struct Organ {
 pub struct Report {
     pub step: u32,
     pub sugar: f32,
+    /// Rounds of search the last step took to bring the tissue to rest.
+    pub rounds: usize,
     pub cells: usize,
     /// Highest and lowest point of the plant, the soil being at 0.
     pub top: f32,
@@ -36,7 +38,7 @@ impl std::fmt::Display for Report {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(
             f,
-            "{:5} cells {:6} top {:6.1} bottom {:6.1} centre {}+{} in {}+{} stalk {:.0}x{:.0}x{:.0} strain {:.3} sugar {:.0} |",
+            "{:5} cells {:6} top {:6.1} bottom {:6.1} centre {}+{} in {}+{} stalk {:.0}x{:.0}x{:.0} strain {:.3} in {} sugar {:.0} |",
             self.step,
             self.cells,
             self.top,
@@ -49,6 +51,7 @@ impl std::fmt::Display for Report {
             self.stalk.y,
             self.stalk.z,
             self.strain,
+            self.rounds,
             self.sugar
         )?;
         for o in self.organs.iter().filter(|o| o.cells > 30) {
@@ -111,7 +114,7 @@ fn spots(t: &crate::tissue::Tissue) -> [usize; 2] {
 
 pub fn report(p: &Plant) -> Report {
     let t = &p.tissue;
-    let mut r = Report { step: p.step, sugar: p.sugar, cells: t.len(), spots: spots(t), top: f32::MIN, bottom: f32::MAX, ..Report::default() };
+    let mut r = Report { step: p.step, sugar: p.sugar, rounds: p.rounds, cells: t.len(), spots: spots(t), top: f32::MIN, bottom: f32::MAX, ..Report::default() };
     let labels = t.cells.iter().map(|c| c.label).max().unwrap_or(0) as usize;
     let mut sets = vec![Vec::new(); labels + 1];
     let mut stalk = Vec::new();
