@@ -51,6 +51,8 @@ genome! {
     centre_half = 0.3;
     /// Restraint that doubles that need.
     restraint_half = 0.2;
+    /// The same in the root, whose pair of signals is another one (CLE40 and WOX5).
+    restraint_half_root = 0.35;
     /// Speed at which a cell out of the centre loses the ability to return to it.
     centre_forgets = 0.02;
     /// Spread of the centre state to touching cells.
@@ -163,6 +165,8 @@ genome! {
     skin_free_leaf = 0.7;
     /// How firmly the outer wall of the skin resists bending.
     stiffness = 0.2;
+    /// Farthest two cells still touch, against the sum of their sizes.
+    reach = 1.6;
     /// Speed at which growing walls yield to the stress they carry.
     yielding = 0.1;
 

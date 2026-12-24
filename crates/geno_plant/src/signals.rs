@@ -92,6 +92,7 @@ pub fn exchange(t: &mut Tissue, g: &Genome) {
                 // A cell that left the centre soon cannot make its state again: the centre stays
                 // where it is instead of fleeing its own restraint.
                 able: if organ { 0.0 } else { 1.0 - c.left },
+                half: if c.shoot { g.restraint_half } else { g.restraint_half_root },
                 catches: g.restraint_decay * if young(c, g) { 1.0 } else { g.restraint_caught },
                 new: (1.0 - c.age / g.organ_open).max(0.0),
                 ease: ease[at.clone()].iter().sum(),
@@ -140,6 +141,8 @@ struct Fixed {
     /// Signal made by an organ cell glued to something else: the foot, which weakens as it ages.
     edge: f32,
     able: f32,
+    /// Dose of restraint that halves the centre's hold.
+    half: f32,
     /// 1 when the organ is founded, 0 once its faces are set.
     new: f32,
     /// How fast the cell takes the restraint away: receptors catch it outside the meristem.
@@ -154,7 +157,7 @@ struct Fixed {
 /// whatever the rates. Outside organs, balance and foot are zero, so sums need no filter.
 fn turn_over(c: &[f32; 7], near: &[f32; 7], pumped: f32, f: &Fixed, g: &Genome) -> [f32; 7] {
     let [centre, restraint, stem, auxin, face, balance, foot] = *c;
-    let need = g.centre_half * (1.0 + (restraint / g.restraint_half).powi(2));
+    let need = g.centre_half * (1.0 + (restraint / f.half).powi(2));
     // The state is kept up by the cell and the cells around together: stray cells lose it, a spot
     // holds as one.
     let around = 0.5 * (centre + near[0] / f.ease.max(1e-3));

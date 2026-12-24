@@ -275,6 +275,25 @@ impl Tissue {
         }
     }
 
+    /// Parts the cells that grew too far from each other to still touch. The skin never opens.
+    pub fn part(&mut self, reach: f32) {
+        for i in 0..self.len() {
+            let mut k = 0;
+            while k < self.walls[i].len() {
+                let w = &self.walls[i];
+                let j = w.to[k] as usize;
+                let far = reach * (self.cells[i].volume.cbrt() + self.cells[j].volume.cbrt());
+                let both_skin = self.cells[i].skin && self.cells[j].skin;
+                let kept = w.len() > 6 && self.walls[j].len() > 6;
+                if j > i && kept && !both_skin && w.rest[k].length_squared() > far * far {
+                    self.unglue(i, k);
+                } else {
+                    k += 1;
+                }
+            }
+        }
+    }
+
     /// Drops walls hidden behind a common neighbour, so that a cell keeps the neighbours it can
     /// really touch.
     pub fn trim(&mut self, i: usize) {
