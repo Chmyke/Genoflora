@@ -2,7 +2,7 @@
 
 use crate::Genome;
 use crate::mechanics::CHUNK;
-use crate::signals::young;
+use crate::signals::{heard, young};
 use crate::tissue::{Cell, Tissue, draw};
 use glam::{Mat3, Vec3};
 use rayon::prelude::*;
@@ -142,9 +142,9 @@ fn live(t: &Tissue, i: usize, g: &Genome, fed: f32) -> Life {
 
     // Founding: a skin cell of the flank where auxin gathers commits; then the auxin that goes on
     // flowing to the young organ wins over the cells that touch it, as far as it reaches.
-    if !organ && c.shoot && in_tip && c.stem < g.organ_deaf {
+    if !organ && c.shoot && in_tip {
         let call = if a.organ { g.organ_auxin * g.organ_join } else { g.organ_auxin };
-        if c.auxin > call && (c.skin || a.organ) {
+        if heard(&c, g) > call && (c.skin || a.organ) {
             c.organ += g.organ_rate;
         } else {
             c.organ = (c.organ - g.organ_rate).max(0.0);

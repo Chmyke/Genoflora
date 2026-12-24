@@ -14,6 +14,13 @@ pub fn young(c: &Cell, g: &Genome) -> bool {
     c.stem > g.stem_leave && c.organ < 0.5
 }
 
+/// Auxin a cell responds to: only the young tissue around the centre hears it fully (MONOPTEROS
+/// is silent in the centre and fades as cells leave the meristem).
+pub fn heard(c: &Cell, g: &Genome) -> f32 {
+    let youth = (c.stem / g.stem_leave).powi(2);
+    c.auxin * youth / (1.0 + youth) / (1.0 + (c.stem / g.organ_deaf).powi(6))
+}
+
 /// Ease of passing through each wall, and share of its auxin a cell pumps through it.
 struct Ways {
     ease: [f32; MOST],
@@ -27,7 +34,9 @@ fn ways(t: &Tissue, g: &Genome) -> Vec<Ways> {
         .map(|i| {
             let (w, c) = (&t.walls[i], &t.cells[i]);
             let mut way = Ways { ease: [0.0; MOST], pump: [0.0; MOST] };
-            let flank = c.shoot && c.skin && young(c, g);
+            // The skin of the meristem and of the stem just under it pumps auxin towards the cells
+            // that respond to it most: up the stem, away from the centre, to the ring between.
+            let climbs = if c.shoot && c.skin && c.organ < 0.5 { (1.0 - c.age / g.pin_climbs).max(0.0) } else { 0.0 };
             // Starch grains of the lengthening cells: only what pulls sideways turns the pumps.
             let falls = if c.organ < 0.5 && !young(c, g) && c.age < 1.0 {
                 let along = t.turn[i] * c.along;
@@ -54,14 +63,14 @@ fn ways(t: &Tissue, g: &Genome) -> Vec<Ways> {
                 if drains && !n.skin {
                     way.pump[k] = g.pin_vein / inner;
                 }
-                if flank && n.skin {
-                    way.pump[k] = (g.pin_steep * (n.auxin - c.auxin)).min(20.0).exp();
+                if climbs > 0.0 && n.skin {
+                    way.pump[k] = heard(n, g).max(1e-4).powf(g.pin_steep);
                     total += way.pump[k];
                 }
             }
             for k in 0..w.len() {
-                if flank && total > 0.0 {
-                    way.pump[k] *= g.pin_pump / total;
+                if total > 0.0 {
+                    way.pump[k] *= climbs * g.pin_pump / total;
                 }
                 let d = t.pos[w.to[k] as usize] - t.pos[i];
                 way.pump[k] += falls.dot(d.normalize_or_zero()).max(0.0);
@@ -92,6 +101,7 @@ pub fn exchange(t: &mut Tissue, g: &Genome) {
                 able: if organ { 0.0 } else { 1.0 },
                 crowns: if c.skin && young(c, g) { g.crown_made } else { 0.0 },
                 half: if c.shoot { g.restraint_half } else { g.restraint_half_root },
+                eases: if c.shoot { g.crown_eases } else { 1.0 },
                 new: (1.0 - c.age / g.organ_open).max(0.0),
                 ease: ease[at.clone()].iter().sum(),
                 kin: if organ { near().filter(|(n, _)| n.organ > 0.5).map(|(_, e)| e).sum() } else { 0.0 },
@@ -145,6 +155,7 @@ struct Fixed {
     crowns: f32,
     /// Dose of restraint that halves the centre's hold.
     half: f32,
+    eases: f32,
     /// 1 when the organ is founded, 0 once its faces are set.
     new: f32,
     ease: f32,
@@ -157,7 +168,9 @@ struct Fixed {
 /// whatever the rates. Outside organs, balance and foot are zero, so sums need no filter.
 fn turn_over(c: &[f32; 8], near: &[f32; 8], pumped: f32, f: &Fixed, g: &Genome) -> [f32; 8] {
     let [centre, restraint, stem, auxin, face, balance, foot, crown] = *c;
-    let need = g.centre_half * (1.0 + restraint / f.half) * (1.0 + (g.crown_half / crown.max(1e-3)).powi(2));
+    // The skin's signal deafens the cell to the restraint: what counts is how much centre there is
+    // for so much young skin, whatever the size of the tip.
+    let need = g.centre_half * (1.0 + restraint / (f.half * (1.0 - f.eases + f.eases * crown)).max(1e-3)) * (1.0 + (g.crown_half / crown.max(1e-3)).powi(2));
     // The state is kept up by the cell and the cells around together: stray cells lose it, a spot
     // holds as one.
     let around = 0.5 * (centre + near[0] / f.ease.max(1e-3));

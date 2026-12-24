@@ -50,9 +50,9 @@ genome! {
     /// Centre a cell must feel in and around itself to keep the state on, without restraint.
     centre_half = 0.3;
     /// Restraint that doubles that need.
-    restraint_half = 0.3;
+    restraint_half = 0.35;
     /// The same in the root, whose pair of signals is another one (CLE40 and WOX5).
-    restraint_half_root = 0.45;
+    restraint_half_root = 0.6;
     /// Spread of the centre state to touching cells.
     centre_spread = 0.005;
     /// Making, decay and spread of the restraint.
@@ -67,6 +67,7 @@ genome! {
     crown_spread = 0.5;
     /// Dose under which the centre no longer holds.
     crown_half = 0.05;
+    crown_eases = 0.3;
 
     // Stem factor: a protein made by the centre that seeps into the cells around it and is lost
     // slowly (mobile WUS and cytokinin in the shoot, PLETHORA in the root). Its dose keeps young.
@@ -80,10 +81,12 @@ genome! {
     auxin_made = 0.02;
     auxin_decay = 0.02;
     auxin_spread = 1.0;
-    /// Strength of the PIN pumps of young skin, turned towards the neighbour richest in auxin.
+    /// Strength of the PIN pumps of young skin.
     pin_pump = 8.0;
-    /// How sharply pumps choose the richest neighbour.
-    pin_steep = 1.6;
+    /// How sharply pumps choose the neighbour that responds most to auxin.
+    pin_steep = 3.0;
+    /// Age at which the skin of the stem stops pumping auxin up to the tip.
+    pin_climbs = 0.3;
     /// Pumps of the skin of a young organ, turned to the cells underneath.
     pin_vein = 1.0;
     /// Side pumps of elongating cells, turned down by their starch grains.
@@ -99,7 +102,7 @@ genome! {
     /// organ stops winning cells over.
     organ_join = 0.12;
     organ_open = 0.2;
-    /// Stem factor above which auxin founds nothing (the centre does not hear it).
+    /// Stem factor that deafens a cell to auxin: the centre founds nothing.
     organ_deaf = 0.55;
     /// Speed at which a founder commits.
     organ_rate = 0.05;
