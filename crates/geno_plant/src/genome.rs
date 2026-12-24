@@ -34,10 +34,10 @@ genome! {
     seed = 1.0;
 
     // Seed and soil.
-    /// Depth of the seed under the soil surface.
-    depth = 28.0;
+    /// Soil over the highest point of the embryo: it always starts wholly buried.
+    depth = 4.0;
     /// Tilt of the buried embryo from the vertical, in degrees.
-    tilt = 25.0;
+    tilt = 12.0;
     /// How firmly soil resists being pushed aside, against the pull of the walls.
     soil_holds = 0.001;
     /// Sugar packed in the seed, in volumes of newborn cells it can build.
@@ -87,6 +87,9 @@ genome! {
     pin_steep = 3.0;
     /// Age at which the skin of the stem stops pumping auxin up to the tip.
     pin_climbs = 0.3;
+    /// Share of these pumps that works in the dark, where they leave the membrane: a tip still under
+    /// the soil founds no leaf.
+    pin_dark = 0.0;
     /// Pumps of the skin of a young organ, turned to the cells underneath.
     pin_vein = 1.0;
     /// Side pumps of elongating cells, turned down by their starch grains.

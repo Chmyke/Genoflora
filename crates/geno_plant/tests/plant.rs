@@ -49,6 +49,41 @@ fn lean(t: &Tissue, shoot: bool, from: f32, to: f32) -> f32 {
         .to_degrees()
 }
 
+/// WHY: for a day the cotyledons stuck out of the soil from the first step, and nobody saw it.
+#[test]
+fn the_seed_starts_wholly_buried_however_it_lies() {
+    for tilt in [0.0, 12.0, 90.0, 180.0] {
+        let top = report(&Plant::seed(Genome {
+            tilt,
+            ..Genome::default()
+        }))
+        .top;
+        assert!(top < -2.0, "tilted by {tilt}, it reaches {top}");
+    }
+}
+
+/// WHY: a tip that founds its leaves under the soil founds them all at once, in one clump.
+#[test]
+fn no_leaf_is_founded_before_the_tip_sees_light() {
+    let plant = grow(
+        Genome {
+            depth: 40.0,
+            ..Genome::default()
+        },
+        60,
+    )
+    .plant;
+    let t = &plant.tissue;
+    assert!(
+        t.pos.iter().all(|p| p.y < 0.0),
+        "too long a wait: the plant is out"
+    );
+    assert!(
+        t.cells.iter().all(|c| c.label <= 2),
+        "a leaf was founded in the dark"
+    );
+}
+
 #[test]
 fn it_comes_up_and_turns_green() {
     let (r, t) = (&SEEDLING.report, &SEEDLING.plant.tissue);
@@ -191,16 +226,14 @@ fn its_tissue_never_freezes() {
 /// No rule says up or down to the plant: starch falls in each cell, and the organs turn.
 #[test]
 fn a_seed_lying_flat_still_sends_its_stem_up_and_its_root_down() {
-    let r = grow(
-        Genome {
-            tilt: 90.0,
-            ..Genome::default()
-        },
-        260,
-    )
-    .report;
-    assert!(r.top > 15.0, "the stem only reaches {}", r.top);
-    assert!(r.bottom < -80.0, "the root only reaches {}", r.bottom);
+    let flat = Genome {
+        tilt: 90.0,
+        ..Genome::default()
+    };
+    let (before, after) = (report(&Plant::seed(flat)), grow(flat, 260).report);
+    assert!(after.top > 15.0, "the stem only reaches {}", after.top);
+    let down = before.bottom - after.bottom;
+    assert!(down > 40.0, "the root only went down by {down}");
 }
 
 #[test]

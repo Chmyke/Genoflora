@@ -40,7 +40,8 @@ fn ways(t: &Tissue, g: &Genome) -> Vec<Ways> {
             // The skin of the meristem and of the stem just under it pumps auxin towards the cells
             // that respond to it most: up the stem, away from the centre, to the ring between.
             let climbs = if c.shoot && c.skin && c.organ < 0.5 {
-                (1.0 - c.age / g.pin_climbs).max(0.0)
+                let lit = (c.light * 3.0).min(1.0);
+                (1.0 - c.age / g.pin_climbs).max(0.0) * (g.pin_dark + (1.0 - g.pin_dark) * lit)
             } else {
                 0.0
             };

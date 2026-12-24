@@ -161,9 +161,10 @@ pub fn embryo(g: &Genome) -> Tissue {
         }
     }
     let lay = Quat::from_rotation_z(g.tilt.to_radians()) * Quat::from_rotation_y(0.7);
-    for i in 0..t.len() {
-        t.pos[i] = lay * t.pos[i] - Vec3::Y * g.depth;
-        t.turn[i] = lay;
-    }
+    t.pos.iter_mut().for_each(|p| *p = lay * *p);
+    // However it lies, the soil covers it whole.
+    let highest = t.pos.iter().map(|p| p.y).fold(f32::MIN, f32::max);
+    t.pos.iter_mut().for_each(|p| p.y -= highest + g.depth);
+    t.turn.fill(lay);
     t
 }
