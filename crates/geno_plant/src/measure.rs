@@ -14,6 +14,8 @@ pub struct Organ {
 
 #[derive(Clone, Debug, Default)]
 pub struct Report {
+    pub step: u32,
+    pub sugar: f32,
     pub cells: usize,
     /// Highest and lowest point of the plant, the soil being at 0.
     pub top: f32,
@@ -28,6 +30,32 @@ pub struct Report {
     pub most_walls: usize,
     /// Mean stretch of the walls: 0 when the tissue has found its shape.
     pub strain: f32,
+}
+
+impl std::fmt::Display for Report {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(
+            f,
+            "{:5} cells {:6} top {:6.1} bottom {:6.1} centre {}+{} in {}+{} stalk {:.0}x{:.0}x{:.0} strain {:.3} sugar {:.0} |",
+            self.step,
+            self.cells,
+            self.top,
+            self.bottom,
+            self.centre[0],
+            self.centre[1],
+            self.spots[0],
+            self.spots[1],
+            self.stalk.x,
+            self.stalk.y,
+            self.stalk.z,
+            self.strain,
+            self.sugar
+        )?;
+        for o in self.organs.iter().filter(|o| o.cells > 30) {
+            write!(f, " {}:{}({:.0}x{:.0}x{:.0})", o.label, o.cells, o.size.x, o.size.y, o.size.z)?;
+        }
+        Ok(())
+    }
 }
 
 /// Length, width and thickness of a set of points.
@@ -83,7 +111,7 @@ fn spots(t: &crate::tissue::Tissue) -> [usize; 2] {
 
 pub fn report(p: &Plant) -> Report {
     let t = &p.tissue;
-    let mut r = Report { cells: t.len(), spots: spots(t), top: f32::MIN, bottom: f32::MAX, ..Report::default() };
+    let mut r = Report { step: p.step, sugar: p.sugar, cells: t.len(), spots: spots(t), top: f32::MIN, bottom: f32::MAX, ..Report::default() };
     let labels = t.cells.iter().map(|c| c.label).max().unwrap_or(0) as usize;
     let mut sets = vec![Vec::new(); labels + 1];
     let mut stalk = Vec::new();

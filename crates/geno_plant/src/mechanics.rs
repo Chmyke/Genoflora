@@ -119,7 +119,7 @@ pub fn settle(t: &mut Tissue, g: &Genome) {
     let touches = touches(t);
     let start = t.pos.clone();
     // The plant goes on moving as it did: only what changed is left to settle.
-    let mut last: Vec<Vec3> = t.drift.iter().map(|d| d.clamp_length_max(1.0)).collect();
+    let mut last: Vec<Vec3> = t.drift.iter().map(|d| (*d * g.coasts).clamp_length_max(1.0)).collect();
     t.pos.par_iter_mut().zip(&last).for_each(|(p, d)| *p += *d);
     last.par_iter_mut().for_each(|d| *d = Vec3::ZERO);
     let edges = Edges::of(t);

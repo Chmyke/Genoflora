@@ -5,7 +5,7 @@
 //!        geno_view --film <dir> [steps=1500] [frames=150] [size=720x960] [modes=1] [turn=0]
 //!                  [near=0] [pitch=9] [cut] [gene=value ...]
 //!            grows a plant without a window and writes one picture per colour (dir/<mode>/0001.png)
-//!            every steps/frames steps, the camera backing off as the plant grows (`turn`: degrees it turns over the film;
+//!            every steps/frames steps, with one line of measures each, the camera backing off as the plant grows (`turn`: degrees it turns over the film;
 //!            `near`: follows the shoot tip, seeing that many cells around it)
 //!
 //! Keys: space pauses, right arrow runs one step, up and down change the pace, 1 to 7 choose what
@@ -79,6 +79,7 @@ fn film(args: &[String]) -> Result<(), Failure> {
             let to = dir.join((mode as u32 + 1).to_string()).join(format!("{frame:04}.png"));
             std::fs::write(to, png::encode(size.0, size.1, &rgba))?;
         }
+        println!("{}", geno_plant::measure::report(&plant));
         if plant.tissue.len() > 150_000 {
             break;
         }
