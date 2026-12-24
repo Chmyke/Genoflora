@@ -12,6 +12,8 @@ use rayon::prelude::*;
 
 /// Cells handled by one thread at a time.
 pub const CHUNK: usize = 4096;
+/// Farthest a cell moves in one step against its neighbours.
+const LEAP: f32 = 0.3;
 /// Most foreign cells one skin cell can lean on.
 const TOUCH: usize = 6;
 
@@ -188,7 +190,12 @@ pub fn settle(t: &mut Tissue, g: &Genome) -> usize {
     let pressed = pressed.into_iter().map(|v| v.into_iter().map(|(j, n, _)| (j, n)).collect()).collect();
     let body = Body { edges: &edges, mine, theirs, held, pressed };
     let (moves, turns, rounds) = body.rest(pos, pull);
-    t.pos.par_iter_mut().zip(&moves).with_min_len(CHUNK).for_each(|(p, m)| *p += *m);
+    t.pos.par_iter_mut().enumerate().with_min_len(CHUNK).for_each(|(i, p)| {
+        // The answer holds for small turns: a cell held by little never leaps away from its neighbours.
+        let near = &edges.to[edges.range(i)];
+        let with = near.iter().map(|&j| moves[j as usize]).sum::<Vec3>() / near.len().max(1) as f32;
+        *p += with + (moves[i] - with).clamp_length_max(LEAP);
+    });
     t.turn.par_iter_mut().zip(&turns).with_min_len(CHUNK).for_each(|(q, w)| {
         *q = (Quat::from_scaled_axis(w.clamp_length_max(0.5)) * *q).normalize();
     });

@@ -317,6 +317,7 @@ pub fn live_all(t: &mut Tissue, g: &Genome, fed: f32, step: u32) -> f32 {
     name(t, &founders);
     t.part(g.reach, &size);
     divide_ripe(t, g, step);
+    t.mend();
     gained
 }
 

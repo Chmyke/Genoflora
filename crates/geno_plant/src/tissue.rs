@@ -9,8 +9,8 @@ use rayon::prelude::*;
 /// Most neighbours one cell can hold.
 pub const MOST: usize = 28;
 
-/// Neighbours under which a cell shares them all between its daughters.
-const FEW: usize = 9;
+/// Fewest neighbours a cell inside the tissue holds to.
+const FEW: usize = 5;
 
 /// The walls of one cell.
 #[derive(Clone, Copy, Debug)]
@@ -213,8 +213,18 @@ impl Tissue {
             };
             [best(f32::abs), best(|a| std::f32::consts::PI - a.abs())]
         });
-        // Inside, a neighbour beside the new wall touches both daughters; the others keep one, unless
-        // the cell had so few that a daughter would hang by a thread.
+        // Inside, a neighbour beside the new wall touches both daughters, the others keep one; the
+        // strip beside the wall widens until neither daughter hangs by a thread.
+        let mut sides: Vec<f32> = (0..old.len())
+            .filter(|&k| ends.is_none() || !self.cells[old.to[k] as usize].skin)
+            .map(|k| old.rest[k].dot(axis))
+            .collect();
+        sides.sort_unstable_by(f32::total_cmp);
+        let least = if cell.skin { 2 } else { FEW }.min(sides.len());
+        let strip = match least {
+            0 => 0.0,
+            n => (0.22 * length).max(sides[n - 1]).max(-sides[sides.len() - n]),
+        };
         for k in 0..old.len() {
             let j = old.to[k] as usize;
             let rest = old.rest[k];
@@ -227,7 +237,7 @@ impl Tissue {
                     side = if from < high - low { 1.0 } else { -1.0 };
                     k == a || k == b
                 }
-                _ => old.len() < FEW || side.abs() < 0.22 * length,
+                _ => side.abs() <= strip,
             };
             // The other end of the wall, in the neighbour's frame, moves with the daughter.
             let back = self.turn[j].inverse() * (turn * half);
@@ -272,6 +282,15 @@ impl Tissue {
                     let (back_i, back_k) = (self.turn[i].inverse(), self.turn[k].inverse());
                     self.glue(i, k, back_i * d, back_k * -d);
                 }
+            }
+        }
+    }
+
+    /// Glues again the cells that hold by too few walls to what they touch.
+    pub fn mend(&mut self) {
+        for i in 0..self.len() {
+            if !self.cells[i].skin && self.walls[i].len() < FEW {
+                self.knit(i);
             }
         }
     }
