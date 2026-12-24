@@ -83,7 +83,6 @@ pub fn embryo(g: &Genome) -> Tissue {
                     shoot: p.y > -3.0,
                     volume: 1.0,
                     along: Vec3::Y,
-                    left: 1.0,
                     ..Cell::default()
                 };
                 match part {
@@ -93,10 +92,10 @@ pub fn embryo(g: &Genome) -> Tissue {
                         let root_tip = p.y < FOOT + 7.0;
                         if shoot_tip || root_tip {
                             cell.stem = 0.8;
+                            cell.crown = 0.5;
                         }
                         if (p.y > TOP - 2.0 && r < 2.6) || (p.y < FOOT + 5.0 && r < 2.6) {
                             cell.centre = 0.9;
-                            cell.left = 0.0;
                         }
                         if !shoot_tip && !root_tip {
                             cell.age = 0.1;

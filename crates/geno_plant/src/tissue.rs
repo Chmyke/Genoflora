@@ -3,14 +3,22 @@
 //! Each cell keeps, in its own frame, where each neighbour should be: that is the wall they share.
 //! Two cells become neighbours only by the division of a neighbour, never by sliding.
 
+use crate::boxes::Boxes;
 use glam::{Mat3, Quat, Vec3};
 use rayon::prelude::*;
 
 /// Most neighbours one cell can hold.
 pub const MOST: usize = 28;
 
-/// Fewest neighbours a cell inside the tissue holds to.
+/// Fewest neighbours a cell inside the tissue holds to, and number past which it seeks no more.
 const FEW: usize = 5;
+const CROWD: usize = 16;
+/// Neighbours it takes to surround a cell.
+const ROUND: usize = 8;
+
+/// Farthest two cells can sit and still touch, against the sum of their sizes: elongated cells
+/// touch end to end.
+const NEAR: f32 = 1.2;
 
 /// The walls of one cell.
 #[derive(Clone, Copy, Debug)]
@@ -54,8 +62,9 @@ pub struct Cell {
     /// Centre of a tip (WUS) and its restraint (CLV3).
     pub centre: f32,
     pub restraint: f32,
-    /// How long ago the cell left the centre, 0 to 1: past 1, it cannot come back.
-    pub left: f32,
+    /// Signal of the young skin (cytokinin, made active in the outer layer): richest where the skin
+    /// closes around the tissue, at the summit of a dome.
+    pub crown: f32,
     /// Stem factor seeping out of the centre: its dose keeps the cell in the meristem.
     pub stem: f32,
     pub auxin: f32,
@@ -163,14 +172,15 @@ impl Tissue {
     }
 
     /// Second moment of the walls of a cell: a cell whose neighbours all sit one diameter away
-    /// has a third of the identity.
+    /// has a third of the identity. A cell with few neighbours is round where it touches nothing.
     pub fn moment(&self, i: usize) -> Mat3 {
         let w = &self.walls[i];
-        let mut m = Mat3::from_diagonal(Vec3::splat(1e-3));
+        let bare = ROUND.saturating_sub(w.len()) as f32;
+        let mut m = Mat3::from_diagonal(Vec3::splat(1e-3 + bare * self.cells[i].volume.powf(2.0 / 3.0) / 3.0));
         for r in &w.rest[..w.len()] {
-            m += Mat3::from_cols(*r * r.x, *r * r.y, *r * r.z) * (1.0 / w.len() as f32);
+            m += Mat3::from_cols(*r * r.x, *r * r.y, *r * r.z);
         }
-        m
+        m * (1.0 / (w.len() as f32 + bare))
     }
 
     /// Cuts cell `i` in two across `axis` (its frame, unit). The new cell takes the far half.
@@ -258,40 +268,59 @@ impl Tissue {
         }
     }
 
-    /// Glues cell `i` to the neighbours of its neighbours that nothing keeps apart from it, so
-    /// that divisions leave no gap inside the tissue. The skin needs none of it.
+    /// Glues cell `i` to the neighbours of its neighbours that it touches, so that divisions leave
+    /// no gap inside the tissue.
     fn knit(&mut self, i: usize) {
-        let near = self.walls[i];
-        for &j in &near.to[..near.len()] {
-            let next = self.walls[j as usize];
-            for &k in &next.to[..next.len()] {
-                let k = k as usize;
-                if k == i || self.walls[i].len() > 16 || self.walls[k].len() > 16 || self.joined(i, k) {
-                    continue;
-                }
-                if self.cells[i].skin && self.cells[k].skin {
-                    continue;
-                }
-                let d = self.pos[k] - self.pos[i];
-                let apart = self.walls[i].to[..self.walls[i].len()].iter().any(|&m| {
-                    let m = m as usize;
-                    let (p, q) = (self.pos[m] - self.pos[i], self.pos[m] - self.pos[k]);
-                    p.length_squared() + q.length_squared() < 1.25 * d.length_squared()
-                });
-                if !apart {
-                    let (back_i, back_k) = (self.turn[i].inverse(), self.turn[k].inverse());
-                    self.glue(i, k, back_i * d, back_k * -d);
-                }
+        if self.walls[i].len() <= CROWD {
+            let w = &self.walls[i];
+            let next = w.to[..w.len()].iter().map(|&j| &self.walls[j as usize]);
+            let near: Vec<u32> = next.flat_map(|n| &n.to[..n.len()]).copied().collect();
+            self.glue_nearest(i, near.into_iter());
+        }
+    }
+
+    /// Glues cell `i` to those of the given cells that it touches, nearest first: each one hides
+    /// what lies behind it. The skin, a closed sheet, needs no new wall between its own cells.
+    fn glue_nearest(&mut self, i: usize, some: impl Iterator<Item = u32>) {
+        let (p, c, size) = (self.pos[i], &self.cells[i], |c: &Cell| c.volume.cbrt());
+        let mut near: Vec<(f32, usize)> = some
+            .map(|k| (self.pos[k as usize].distance_squared(p), k as usize))
+            .filter(|&(d2, k)| {
+                let n = &self.cells[k];
+                k != i
+                    && d2 < (NEAR * (size(c) + size(n))).powi(2)
+                    && !(c.skin && n.skin)
+                    && self.walls[k].len() <= CROWD
+                    && !self.joined(i, k)
+            })
+            .collect();
+        near.sort_unstable_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
+        near.dedup_by_key(|n| n.1);
+        for (d2, k) in near {
+            let w = &self.walls[i];
+            let hidden = w.to[..w.len()].iter().any(|&m| {
+                let q = self.pos[m as usize];
+                q.distance_squared(p) + q.distance_squared(self.pos[k]) < 1.25 * d2
+            });
+            if !hidden && w.len() <= CROWD {
+                let d = self.pos[k] - p;
+                let (back_i, back_k) = (self.turn[i].inverse(), self.turn[k].inverse());
+                self.glue(i, k, back_i * d, back_k * -d);
             }
         }
     }
 
-    /// Glues again the cells that hold by too few walls to what they touch.
+    /// Glues the inner cells left with too few walls to whatever they touch.
     pub fn mend(&mut self) {
-        for i in 0..self.len() {
-            if !self.cells[i].skin && self.walls[i].len() < FEW {
-                self.knit(i);
-            }
+        let loose: Vec<usize> =
+            (0..self.len()).filter(|&i| !self.cells[i].skin && self.walls[i].len() < ROUND).collect();
+        if loose.is_empty() {
+            return;
+        }
+        let widest = loose.iter().map(|&i| self.cells[i].volume.cbrt()).fold(1.5, f32::max);
+        let boxes = Boxes::of(&self.pos, 0..self.len() as u32, 2.0 * NEAR * widest);
+        for i in loose {
+            self.glue_nearest(i, boxes.near(self.pos[i]));
         }
     }
 
@@ -307,8 +336,8 @@ impl Tissue {
         })
     }
 
-    /// Parts the cells that another cell has pushed too far from each other to still touch: farther
-    /// than `reach` times their sizes.
+    /// Parts the cells that sit too far from each other to still touch, farther than `reach` times
+    /// their sizes: another cell came between them, or a gap opened.
     pub fn part(&mut self, reach: f32, size: &[f32]) {
         let far = |t: &Self, i: usize, k: usize| {
             let (j, d2) = (t.walls[i].to[k] as usize, t.walls[i].rest[k].length_squared());
@@ -322,7 +351,8 @@ impl Tissue {
         for i in some {
             let mut k = 0;
             while k < self.walls[i].len() {
-                if far(self, i, k) && self.between(i, k, 1.0) {
+                let held = self.walls[i].len().min(self.walls[self.walls[i].to[k] as usize].len());
+                if far(self, i, k) && (held > FEW || self.between(i, k, 1.0)) {
                     self.unglue(i, k);
                 } else {
                     k += 1;

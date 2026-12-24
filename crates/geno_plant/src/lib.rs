@@ -5,6 +5,7 @@
 //! cell decides (`fate`) is read from what it holds and what its neighbours hand it (`signals`).
 //! No shape is written anywhere.
 
+mod boxes;
 pub mod embryo;
 pub mod fate;
 pub mod genome;

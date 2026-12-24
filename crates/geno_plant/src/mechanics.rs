@@ -5,6 +5,7 @@
 //! slide past each other; organs that touch without being glued push each other away.
 
 use crate::Genome;
+use crate::boxes::Boxes;
 use crate::solve::{Body, PRESS};
 use crate::tissue::Tissue;
 use glam::{Mat3, Quat, Vec3};
@@ -36,23 +37,13 @@ fn touches(t: &Tissue) -> Vec<Vec<(u32, f32)>> {
     let radius = |i: u32| 0.45 * t.cells[i as usize].volume.cbrt();
     let skin: Vec<u32> = (0..t.len() as u32).filter(|&i| t.cells[i as usize].skin).collect();
     let side = 2.0 * skin.iter().map(|&i| radius(i)).fold(0.5, f32::max);
-    let key = |p: Vec3| (p / side).floor().as_ivec3();
-    // Skin cells sorted by box: a box is found by bisection, with no hash map.
-    let mut boxes: Vec<([i32; 3], u32)> = skin.iter().map(|&i| (key(t.pos[i as usize]).to_array(), i)).collect();
-    boxes.par_sort_unstable();
+    let boxes = Boxes::of(&t.pos, skin.iter().copied(), side);
     let out = |i: u32| t.turn[i as usize] * t.cells[i as usize].out;
     let mut pairs: Vec<(u32, u32)> = skin
         .par_iter()
         .with_min_len(CHUNK / 4)
         .flat_map_iter(|&i| {
-            let (p, n, at) = (t.pos[i as usize], out(i), key(t.pos[i as usize]));
-            let columns = (-1..=1).flat_map(|dx| (-1..=1).map(move |dy| (dx, dy)));
-            let near = columns.flat_map(|(dx, dy)| {
-                let low = [at.x + dx, at.y + dy, at.z - 1];
-                let high = [at.x + dx, at.y + dy, at.z + 1];
-                let from = boxes.partition_point(|b| b.0 < low);
-                boxes[from..].iter().take_while(move |b| b.0 <= high).map(|b| b.1)
-            });
+            let (p, n) = (t.pos[i as usize], out(i));
             let pressing = move |&j: &u32| {
                 let (d, keep) = (t.pos[j as usize] - p, radius(i) + radius(j));
                 j > i
@@ -62,7 +53,7 @@ fn touches(t: &Tissue) -> Vec<Vec<(u32, f32)>> {
                     && d.dot(out(j)) < 0.0
                     && !t.joined(i as usize, j as usize)
             };
-            near.filter(pressing).take(TOUCH).map(move |j| (i, j)).collect::<Vec<_>>()
+            boxes.near(p).filter(pressing).take(TOUCH).map(move |j| (i, j)).collect::<Vec<_>>()
         })
         .collect();
     pairs.sort_unstable();
@@ -108,9 +99,8 @@ impl Edges {
 }
 
 /// Turns each cell the way its walls and the places of its neighbours best agree.
-fn face(t: &mut Tissue, edges: &Edges, rest: &[Vec3]) {
-    let pos = &t.pos;
-    t.turn.par_iter_mut().enumerate().with_min_len(CHUNK).for_each(|(i, q)| {
+fn face(pos: &[Vec3], turn: &mut [Quat], edges: &Edges, rest: &[Vec3]) {
+    turn.par_iter_mut().enumerate().with_min_len(CHUNK).for_each(|(i, q)| {
         let at = edges.range(i);
         let mut pull = Mat3::ZERO;
         for (&j, &r) in edges.to[at.clone()].iter().zip(&rest[at]) {
@@ -121,6 +111,41 @@ fn face(t: &mut Tissue, edges: &Edges, rest: &[Vec3]) {
             *q = turned(*q, pull);
         }
     });
+}
+
+/// The walls at rest, turned as their cells are.
+fn turned_walls(turn: &[Quat], edges: &Edges, rest: &[Vec3]) -> Vec<Vec3> {
+    (0..turn.len())
+        .into_par_iter()
+        .with_min_len(CHUNK)
+        .flat_map_iter(|i| {
+            let frame = Mat3::from_quat(turn[i]);
+            rest[edges.range(i)].iter().map(move |r| frame * *r)
+        })
+        .collect()
+}
+
+/// Work stored in the walls and in the contacts: what the tissue lowers as it settles.
+fn stored(pos: &[Vec3], mine: &[Vec3], edges: &Edges, close: &[Vec<(u32, f32)>]) -> f64 {
+    let parts: Vec<f64> = (0..pos.len())
+        .into_par_iter()
+        .with_min_len(CHUNK)
+        .fold_chunks(CHUNK, || 0.0f64, |sum, i| {
+            let walls: f32 = edges
+                .range(i)
+                .map(|e| {
+                    let d = pos[edges.to[e] as usize] - pos[i];
+                    (d - 0.5 * (mine[e] - mine[edges.twin[e] as usize])).length_squared()
+                })
+                .sum();
+            let pressed: f32 = close[i]
+                .iter()
+                .map(|&(j, keep)| PRESS * (keep - pos[i].distance(pos[j as usize])).max(0.0).powi(2))
+                .sum();
+            sum + f64::from(walls + pressed)
+        })
+        .collect();
+    parts.iter().sum()
 }
 
 /// Lets the tissue settle after its walls have grown; returns the rounds of search it took.
@@ -148,16 +173,10 @@ pub fn settle(t: &mut Tissue, g: &Genome) -> usize {
         })
         .collect();
     // The walls have grown since: each cell turns to them, then all settle together.
-    face(t, &edges, &rest);
-    let (pos, turn) = (&t.pos, &t.turn);
-    let mine: Vec<Vec3> = (0..t.len())
-        .into_par_iter()
-        .with_min_len(CHUNK)
-        .flat_map_iter(|i| {
-            let frame = Mat3::from_quat(turn[i]);
-            rest[edges.range(i)].iter().map(move |r| frame * *r)
-        })
-        .collect();
+    face(&t.pos, &mut t.turn, &edges, &rest);
+    let pos = &t.pos;
+    let mine = turned_walls(&t.turn, &edges, &rest);
+    let before = stored(pos, &mine, &edges, &close);
     let theirs: Vec<Vec3> = edges.twin.par_iter().with_min_len(CHUNK).map(|&e| mine[e as usize]).collect();
     let pressed: Vec<Vec<(u32, Vec3, f32)>> = close
         .par_iter()
@@ -190,16 +209,37 @@ pub fn settle(t: &mut Tissue, g: &Genome) -> usize {
     let pressed = pressed.into_iter().map(|v| v.into_iter().map(|(j, n, _)| (j, n)).collect()).collect();
     let body = Body { edges: &edges, mine, theirs, held, pressed };
     let (moves, turns, rounds) = body.rest(pos, pull);
-    t.pos.par_iter_mut().enumerate().with_min_len(CHUNK).for_each(|(i, p)| {
-        // The answer holds for small turns: a cell held by little never leaps away from its neighbours.
-        let near = &edges.to[edges.range(i)];
-        let with = near.iter().map(|&j| moves[j as usize]).sum::<Vec3>() / near.len().max(1) as f32;
-        *p += with + (moves[i] - with).clamp_length_max(LEAP);
-    });
-    t.turn.par_iter_mut().zip(&turns).with_min_len(CHUNK).for_each(|(q, w)| {
-        *q = (Quat::from_scaled_axis(w.clamp_length_max(0.5)) * *q).normalize();
-    });
-    face(t, &edges, &rest);
+    // That answer holds for small turns. Past them it could load the tissue instead of easing it:
+    // then the tissue goes only part of the way.
+    let mut share = 1.0;
+    loop {
+        let to: Vec<Vec3> = (0..t.len())
+            .into_par_iter()
+            .with_min_len(CHUNK)
+            .map(|i| {
+                // A cell held by little never leaps away from its neighbours.
+                let near = &edges.to[edges.range(i)];
+                let with = near.iter().map(|&j| moves[j as usize]).sum::<Vec3>() / near.len().max(1) as f32;
+                t.pos[i] + (with + (moves[i] - with).clamp_length_max(LEAP)) * share
+            })
+            .collect();
+        let mut turn: Vec<Quat> = t
+            .turn
+            .par_iter()
+            .zip(&turns)
+            .with_min_len(CHUNK)
+            .map(|(q, w)| (Quat::from_scaled_axis((*w * share).clamp_length_max(0.5)) * *q).normalize())
+            .collect();
+        face(&to, &mut turn, &edges, &rest);
+        if stored(&to, &turned_walls(&turn, &edges, &rest), &edges, &close) <= before {
+            (t.pos, t.turn) = (to, turn);
+            break;
+        }
+        share *= 0.4;
+        if share < 0.01 {
+            break;
+        }
+    }
     // Growing walls yield: they take part of the shape the tissue imposed on them.
     let (pos, turn) = (&t.pos, &t.turn);
     t.walls.par_iter_mut().zip(&mut t.cells).enumerate().with_min_len(CHUNK).for_each(|(i, (w, c))| {

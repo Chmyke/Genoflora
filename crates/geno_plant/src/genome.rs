@@ -52,17 +52,21 @@ genome! {
     /// Restraint that doubles that need.
     restraint_half = 0.2;
     /// The same in the root, whose pair of signals is another one (CLE40 and WOX5).
-    restraint_half_root = 0.35;
-    /// Speed at which a cell out of the centre loses the ability to return to it.
-    centre_forgets = 0.02;
+    restraint_half_root = 0.27;
     /// Spread of the centre state to touching cells.
     centre_spread = 0.005;
     /// Making, decay and spread of the restraint.
     restraint_made = 0.12;
-    restraint_decay = 0.02;
+    restraint_decay = 0.15;
     restraint_spread = 4.0;
-    /// How much faster cells outside the meristem take it away.
-    restraint_caught = 20.0;
+
+    // Signal of the young skin (cytokinin): it eases the hold of the centre, which so stays at the
+    // summit, where the skin closes around it.
+    crown_made = 0.04;
+    crown_decay = 0.02;
+    crown_spread = 0.5;
+    /// Dose under which the centre no longer holds.
+    crown_half = 0.05;
 
     // Stem factor: a protein made by the centre that seeps into the cells around it and is lost
     // slowly (mobile WUS and cytokinin in the shoot, PLETHORA in the root). Its dose keeps young.
@@ -117,7 +121,7 @@ genome! {
     heed_tip = 0.6;
     /// Share of that growth that widens the root.
     grow_wide = 0.1;
-    grow_stem = 0.008;
+    grow_stem = 0.012;
     grow_root = 0.02;
     grow_girth = 0.0022;
     /// Swelling of an organ just founded, which gives way to the blade.
@@ -135,7 +139,7 @@ genome! {
     dark_stretch = 0.8;
 
     // Ageing: from 0 (just out of the meristem) to 1 (walls set, no growth).
-    age_stem = 0.0045;
+    age_stem = 0.003;
     age_leaf = 0.0014;
     age_root = 0.006;
     /// Share of that speed left in the dark.
@@ -153,6 +157,8 @@ genome! {
     // Walls.
     /// Volume, in newborn cells, at which a cell divides.
     divide_at = 1.6;
+    /// Most volume one nucleus can run: growth fades as the cell nears it.
+    nucleus = 30.0;
     /// Speed at which a soft cell settles midway between its neighbours, as pressure makes it.
     evening = 0.05;
     /// Speed at which a squeezed cell takes room from its neighbours.

@@ -10,7 +10,7 @@ use glam::{DMat3, DVec3, Mat3, Vec3};
 use rayon::prelude::*;
 
 /// Rounds after which the search stops, and share of the pull left when it stops earlier.
-const ROUNDS: usize = 40;
+const ROUNDS: usize = 60;
 const LEFT: f64 = 1e-2;
 /// Fewest cells of a block, and most blocks.
 const BLOCK: usize = 60;

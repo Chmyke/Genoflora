@@ -138,7 +138,6 @@ fn live(t: &Tissue, i: usize, g: &Genome, fed: f32) -> Life {
         c.green += g.greening * ((c.light * 3.0).min(1.0) - c.green).max(0.0);
     }
     let in_tip = young(&c, g);
-    c.left = (c.left + if c.centre > 0.4 { -0.1 } else { g.centre_forgets }).clamp(0.0, 1.0);
     let organ = c.organ > 0.5;
 
     // Founding: a skin cell of the flank where auxin gathers commits; then the auxin that goes on
@@ -188,8 +187,9 @@ fn live(t: &Tissue, i: usize, g: &Genome, fed: f32) -> Life {
         c.age = (c.age + rate * fed).min(1.0);
     }
 
-    // Growth of each wall, along the directions the cell keeps. A crushed cell cannot swell.
-    let fed = fed * (1.0 - c.press.max(0.0) / g.crushed).max(0.0);
+    // Growth of each wall, along the directions the cell keeps. A crushed cell cannot swell, and one
+    // nucleus only runs so much volume.
+    let fed = fed * (1.0 - c.press.max(0.0) / g.crushed).max(0.0) * (1.0 - c.volume / g.nucleus).max(0.0);
     let soft = 1.0 - c.age;
     let one = |v: Vec3| Mat3::from_cols(v * v.x, v * v.y, v * v.z);
     let mut grow = if organ {

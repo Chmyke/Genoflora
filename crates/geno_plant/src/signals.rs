@@ -89,11 +89,9 @@ pub fn exchange(t: &mut Tissue, g: &Genome) {
             Fixed {
                 organ,
                 edge: if organ && near().any(|(n, _)| n.organ <= 0.5) { 1.0 - c.age } else { 0.0 },
-                // A cell that left the centre soon cannot make its state again: the centre stays
-                // where it is instead of fleeing its own restraint.
-                able: if organ { 0.0 } else { 1.0 - c.left },
+                able: if organ { 0.0 } else { 1.0 },
+                crowns: if c.skin && young(c, g) { g.crown_made } else { 0.0 },
                 half: if c.shoot { g.restraint_half } else { g.restraint_half_root },
-                catches: g.restraint_decay * if young(c, g) { 1.0 } else { g.restraint_caught },
                 new: (1.0 - c.age / g.organ_open).max(0.0),
                 ease: ease[at.clone()].iter().sum(),
                 kin: if organ { near().filter(|(n, _)| n.organ > 0.5).map(|(_, e)| e).sum() } else { 0.0 },
@@ -101,10 +99,10 @@ pub fn exchange(t: &mut Tissue, g: &Genome) {
             }
         })
         .collect();
-    let mut now: Vec<[f32; 7]> = t
+    let mut now: Vec<[f32; 8]> = t
         .cells
         .iter()
-        .map(|c| [c.centre, c.restraint, c.stem, c.auxin, c.face, c.balance, c.foot])
+        .map(|c| [c.centre, c.restraint, c.stem, c.auxin, c.face, c.balance, c.foot, c.crown])
         .collect();
     let mut next = Vec::new();
     for _ in 0..ROUNDS {
@@ -113,9 +111,9 @@ pub fn exchange(t: &mut Tissue, g: &Genome) {
             .with_min_len(CHUNK)
             .map(|i| {
                 let f = &fixed[i];
-                let mut near = [0.0f32; 7];
+                let mut near = [0.0f32; 8];
                 let mut pumped = 0.0;
-                // Balance and foot (the last two) only travel within an organ.
+                // Balance and foot only travel within an organ.
                 for e in edges.range(i) {
                     let j = edges.to[e] as usize;
                     let n = &now[j];
@@ -130,7 +128,7 @@ pub fn exchange(t: &mut Tissue, g: &Genome) {
         std::mem::swap(&mut now, &mut next);
     }
     for (c, n) in t.cells.iter_mut().zip(&now) {
-        [c.centre, c.restraint, c.stem, c.auxin, c.face, c.balance, c.foot] = *n;
+        [c.centre, c.restraint, c.stem, c.auxin, c.face, c.balance, c.foot, c.crown] = *n;
     }
 }
 
@@ -143,12 +141,12 @@ struct Fixed {
     /// Signal made by an organ cell glued to something else: the foot, which weakens as it ages.
     edge: f32,
     able: f32,
+    /// Signal made by the skin while it is young.
+    crowns: f32,
     /// Dose of restraint that halves the centre's hold.
     half: f32,
     /// 1 when the organ is founded, 0 once its faces are set.
     new: f32,
-    /// How fast the cell takes the restraint away: receptors catch it outside the meristem.
-    catches: f32,
     ease: f32,
     /// Ease of passing to cells of the organ only.
     kin: f32,
@@ -157,24 +155,25 @@ struct Fixed {
 
 /// The signals of one cell after one round. Each exchange is solved for the new value: stable
 /// whatever the rates. Outside organs, balance and foot are zero, so sums need no filter.
-fn turn_over(c: &[f32; 7], near: &[f32; 7], pumped: f32, f: &Fixed, g: &Genome) -> [f32; 7] {
-    let [centre, restraint, stem, auxin, face, balance, foot] = *c;
-    let need = g.centre_half * (1.0 + (restraint / f.half).powi(2));
+fn turn_over(c: &[f32; 8], near: &[f32; 8], pumped: f32, f: &Fixed, g: &Genome) -> [f32; 8] {
+    let [centre, restraint, stem, auxin, face, balance, foot, crown] = *c;
+    let need = g.centre_half * (1.0 + restraint / f.half) * (1.0 + (g.crown_half / crown.max(1e-3)).powi(2));
     // The state is kept up by the cell and the cells around together: stray cells lose it, a spot
     // holds as one.
     let around = 0.5 * (centre + near[0] / f.ease.max(1e-3));
-    let held = around.powi(4) / (around.powi(4) + need.powi(4));
+    let held = 1.0 / (1.0 + (need / around.max(1e-3)).powi(8));
     let (r, s) = (g.centre_rate, g.centre_spread);
     let mut new = [
         (centre + r * f.able * held + s * near[0]) / (1.0 + r + s * f.ease),
         (restraint + g.restraint_made * centre + g.restraint_spread * near[1])
-            / (1.0 + f.catches + g.restraint_spread * f.ease),
+            / (1.0 + g.restraint_decay + g.restraint_spread * f.ease),
         (stem + g.stem_made * centre + g.stem_spread * near[2]) / (1.0 + g.stem_decay + g.stem_spread * f.ease),
         (auxin + g.auxin_made + g.auxin_spread * near[AUXIN] + pumped)
             / (1.0 + g.auxin_decay + g.auxin_spread * f.ease + f.out),
         0.0,
         0.0,
         0.0,
+        (crown + f.crowns + g.crown_spread * near[7]) / (1.0 + g.crown_decay + g.crown_spread * f.ease),
     ];
     if f.organ {
         let side = g.face_bias * stem;
