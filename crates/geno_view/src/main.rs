@@ -5,8 +5,9 @@
 //!        geno_view --film <dir> [steps=1500] [frames=150] [size=720x960] [modes=1] [turn=0]
 //!                  [near=0] [pitch=9] [cut] [gene=value ...]
 //!            grows a plant without a window and writes one picture per colour (dir/<mode>/0001.png)
-//!            every steps/frames steps, with one line of measures each, the camera backing off as the plant grows (`turn`: degrees it turns over the film;
-//!            `near`: follows the shoot tip, seeing that many cells around it)
+//!            every steps/frames steps, with one line of measures each. The camera backs off as the
+//!            plant grows (`turn`: degrees it turns over the film; `near`: follows the shoot tip,
+//!            seeing that many cells around it).
 //!
 //! Keys: space pauses, right arrow runs one step, up and down change the pace, 1 to 7 choose what
 //! the colour shows, C cuts the plant open, F follows the plant again, R sows another seed.
@@ -29,7 +30,8 @@ type Failure = Box<dyn std::error::Error>;
 fn film(args: &[String]) -> Result<(), Failure> {
     let dir = std::path::Path::new(args.first().ok_or("missing output folder")?);
     let (mut steps, mut frames, mut size) = (1500u32, 150u32, (720u32, 960u32));
-    let (mut modes, mut turn, mut cut, mut near, mut pitch) = (vec![Mode::Natural], 0.0f32, false, 0.0f32, None);
+    let (mut modes, mut turn, mut cut, mut near, mut pitch) =
+        (vec![Mode::Natural], 0.0f32, false, 0.0f32, None);
     let mut g = Genome::default();
     for arg in &args[1..] {
         match arg.split_once('=') {
@@ -67,16 +69,29 @@ fn film(args: &[String]) -> Result<(), Failure> {
         let scene = Scene::of(&plant, Mode::Natural, cut);
         let mut wanted = framing(&scene, aspect);
         if let (true, Some(tip)) = (near > 0.0, scene.tip) {
-            wanted = Camera { distance: near / 0.5, target: tip, ..wanted };
+            wanted = Camera {
+                distance: near / 0.5,
+                target: tip,
+                ..wanted
+            };
         }
         let c = camera.get_or_insert(wanted);
-        c.follow(&wanted, if near > 0.0 { 1.0 } else { 1.0 - 0.985f32.powi(every as i32) });
+        c.follow(
+            &wanted,
+            if near > 0.0 {
+                1.0
+            } else {
+                1.0 - 0.985f32.powi(every as i32)
+            },
+        );
         c.pitch = pitch.unwrap_or(c.pitch);
         c.cut = cut;
         c.yaw = wanted.yaw + turn.to_radians() * frame as f32 / frames.max(1) as f32;
         for &mode in &modes {
             let rgba = renderer.still(&Scene::of(&plant, mode, cut), c, size.0, size.1)?;
-            let to = dir.join((mode as u32 + 1).to_string()).join(format!("{frame:04}.png"));
+            let to = dir
+                .join((mode as u32 + 1).to_string())
+                .join(format!("{frame:04}.png"));
             std::fs::write(to, png::encode(size.0, size.1, &rgba))?;
         }
         println!("{}", geno_plant::measure::report(&plant));
@@ -87,13 +102,22 @@ fn film(args: &[String]) -> Result<(), Failure> {
             (0..every).for_each(|_| plant.step());
         }
     }
-    println!("{}: {} pictures, {} cells", dir.display(), frames + 1, plant.tissue.len());
+    println!(
+        "{}: {} pictures, {} cells",
+        dir.display(),
+        frames + 1,
+        plant.tissue.len()
+    );
     Ok(())
 }
 
 /// The whole plant and the surface of the soil.
 fn framing(scene: &Scene, aspect: f32) -> Camera {
-    Camera::framing(scene.low.min(scene.low.with_y(-56.0)), scene.high.max(scene.high.with_y(24.0)), aspect)
+    Camera::framing(
+        scene.low.min(scene.low.with_y(-56.0)),
+        scene.high.max(scene.high.with_y(24.0)),
+        aspect,
+    )
 }
 
 /// What the window asks of the thread that grows the plant.
@@ -110,14 +134,22 @@ fn grow(mut genome: Genome, orders: Arc<Mutex<Orders>>, scenes: mpsc::SyncSender
     loop {
         let (steps, mode, cut, sow) = {
             let Ok(mut o) = orders.lock() else { return };
-            (o.pace.steps_for_picture(), o.mode, o.cut, std::mem::take(&mut o.sow))
+            (
+                o.pace.steps_for_picture(),
+                o.mode,
+                o.cut,
+                std::mem::take(&mut o.sow),
+            )
         };
         if sow {
             genome.seed += 1.0;
             plant = Plant::seed(genome);
         }
         (0..steps).for_each(|_| plant.step());
-        if scenes.send((Scene::of(&plant, mode, cut), plant.step, plant.tissue.len())).is_err() {
+        if scenes
+            .send((Scene::of(&plant, mode, cut), plant.step, plant.tissue.len()))
+            .is_err()
+        {
             return;
         }
         if steps == 0 {
@@ -174,7 +206,12 @@ impl App {
             .ok_or("the graphics card cannot draw in this window")?;
         config.format = format;
         surface.configure(&device, &config);
-        Ok(Live { window, surface, config, renderer: Renderer::new(device, queue, format) })
+        Ok(Live {
+            window,
+            surface,
+            config,
+            renderer: Renderer::new(device, queue, format),
+        })
     }
 
     fn draw(&mut self) {
@@ -196,7 +233,8 @@ impl App {
         }
         let size = (live.config.width, live.config.height);
         if self.follow {
-            self.camera.follow(&framing(&self.scene, size.0 as f32 / size.1 as f32), 0.04);
+            self.camera
+                .follow(&framing(&self.scene, size.0 as f32 / size.1 as f32), 0.04);
         }
         use wgpu::CurrentSurfaceTexture as T;
         match live.surface.get_current_texture() {
@@ -285,7 +323,10 @@ impl ApplicationHandler for App {
                 }
             }
             WindowEvent::CursorMoved { position, .. } => {
-                let (dx, dy) = ((position.x - self.cursor.0) as f32, (position.y - self.cursor.1) as f32);
+                let (dx, dy) = (
+                    (position.x - self.cursor.0) as f32,
+                    (position.y - self.cursor.1) as f32,
+                );
                 self.cursor = (position.x, position.y);
                 let c = &mut self.camera;
                 if self.turning {
@@ -320,7 +361,12 @@ fn main() -> Result<(), Failure> {
         let (name, value) = arg.split_once('=').ok_or("expected gene=value")?;
         genome.set(name, value)?;
     }
-    let orders = Arc::new(Mutex::new(Orders { pace: Pace::default(), mode: Mode::Natural, cut: false, sow: false }));
+    let orders = Arc::new(Mutex::new(Orders {
+        pace: Pace::default(),
+        mode: Mode::Natural,
+        cut: false,
+        sow: false,
+    }));
     let (sender, scenes) = mpsc::sync_channel(1);
     let theirs = orders.clone();
     std::thread::spawn(move || grow(genome, theirs, sender));

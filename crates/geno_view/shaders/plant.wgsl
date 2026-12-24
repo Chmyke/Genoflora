@@ -5,7 +5,7 @@ struct View {
     unclip: mat4x4<f32>,
     sun_clip: mat4x4<f32>,
     eye: vec4<f32>,      // w: 1 when the rays are parallel (shadow map)
-    ahead: vec4<f32>,    // direction of parallel rays
+    ahead: vec4<f32>,    // direction of parallel rays; w: angle one pixel covers
     sun: vec4<f32>,
     cut: vec4<f32>,      // plane hiding what is in front of it: normal, offset; zero when off
     face: vec4<f32>,     // horizontal normal of the soil's cut face, offset
@@ -118,6 +118,17 @@ fn sunlit(p: vec3<f32>, n: vec3<f32>) -> f32 {
     return sum / 9.0;
 }
 
+/// How far a point of a cell is from its nearest wall.
+fn groove(id: u32, p: vec3<f32>) -> f32 {
+    let cell = cells[id];
+    let first = u32(cell.out.w);
+    var least = 1e3;
+    for (var k = first; k < first + u32(cell.pos.w); k++) {
+        least = min(least, walls[k].w - dot(walls[k].xyz, p - cell.pos.xyz));
+    }
+    return least;
+}
+
 struct Paint { @location(0) colour: vec4<f32>, @builtin(frag_depth) depth: f32 }
 
 @fragment
@@ -125,11 +136,15 @@ fn paint(i: Corner) -> Paint {
     let h = meet(i);
     if !h.ok { discard; }
     let cell = cells[i.id];
+    // Near by, each cell stands out in its walls; from afar, where a cell is a few pixels wide, the
+    // eye reads the surface they make together.
+    let width = 1.4 * length(vec2(cell.a.w, cell.b.w));
+    let near = smoothstep(6.0, 24.0, width / (distance(view.eye.xyz, h.p) * max(view.ahead.w, 1e-6)));
     var n = h.n;
-    if dot(cell.out.xyz, cell.out.xyz) > 0.5 { n = normalize(mix(h.n, cell.out.xyz, 0.7)); }
+    if dot(cell.out.xyz, cell.out.xyz) > 0.5 { n = normalize(mix(h.n, cell.out.xyz, mix(0.7, 0.15, near))); }
     let eye = normalize(view.eye.xyz - h.p);
     let sun = view.sun.xyz;
-    let base = cell.colour.rgb;
+    let base = cell.colour.rgb * mix(1.0, 0.55 + 0.45 * smoothstep(0.0, 0.16 * width, groove(i.id, h.p)), near);
     let clear = cell.colour.w;
     let lit = sunlit(h.p, n);
     let facing = dot(n, sun);

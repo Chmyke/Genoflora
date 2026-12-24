@@ -35,7 +35,13 @@ impl Camera {
         let size = high - low;
         let wide = size.x.hypot(size.z) / aspect;
         let distance = 0.5 * size.y.max(wide).max(30.0) * 1.2 / (FIELD * 0.5).tan();
-        Self { target: (low + high) * 0.5, distance, yaw: 0.45, pitch: 0.16, cut: false }
+        Self {
+            target: (low + high) * 0.5,
+            distance,
+            yaw: 0.45,
+            pitch: 0.16,
+            cut: false,
+        }
     }
 
     fn away(&self) -> Vec3 {
@@ -75,10 +81,19 @@ pub struct Renderer {
 }
 
 /// A texture to draw into.
-pub fn target(device: &Device, size: (u32, u32), format: TextureFormat, usage: TextureUsages) -> wgpu::Texture {
+pub fn target(
+    device: &Device,
+    size: (u32, u32),
+    format: TextureFormat,
+    usage: TextureUsages,
+) -> wgpu::Texture {
     device.create_texture(&wgpu::TextureDescriptor {
         label: None,
-        size: wgpu::Extent3d { width: size.0.max(1), height: size.1.max(1), depth_or_array_layers: 1 },
+        size: wgpu::Extent3d {
+            width: size.0.max(1),
+            height: size.1.max(1),
+            depth_or_array_layers: 1,
+        },
         mip_level_count: 1,
         sample_count: 1,
         dimension: wgpu::TextureDimension::D2,
@@ -100,14 +115,16 @@ pub fn card() -> Result<(Device, Queue), Failure> {
 
 /// Opens a card with room for large plants.
 pub fn open(adapter: &wgpu::Adapter) -> Result<(Device, Queue), Failure> {
-    Ok(pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor {
-        required_limits: wgpu::Limits {
-            max_storage_buffer_binding_size: 1 << 28,
-            max_buffer_size: 1 << 28,
+    Ok(pollster::block_on(adapter.request_device(
+        &wgpu::DeviceDescriptor {
+            required_limits: wgpu::Limits {
+                max_storage_buffer_binding_size: 1 << 28,
+                max_buffer_size: 1 << 28,
+                ..Default::default()
+            },
             ..Default::default()
         },
-        ..Default::default()
-    }))?)
+    ))?)
 }
 
 impl Renderer {
@@ -120,37 +137,42 @@ impl Renderer {
         };
         let plant = load("plant", include_str!("../shaders/plant.wgsl"));
         let earth = load("soil", include_str!("../shaders/soil.wgsl"));
-        let pipeline = |module: &wgpu::ShaderModule, vertex: &str, fragment: &str, colour: bool, deep: bool| {
-            let blend = (!deep).then_some(wgpu::BlendState::ALPHA_BLENDING);
-            let into = [Some(wgpu::ColorTargetState { format, blend, write_mask: wgpu::ColorWrites::ALL })];
-            device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-                label: Some(fragment),
-                layout: None,
-                vertex: wgpu::VertexState {
-                    module,
-                    entry_point: Some(vertex),
-                    compilation_options: Default::default(),
-                    buffers: &[],
-                },
-                primitive: Default::default(),
-                depth_stencil: deep.then(|| wgpu::DepthStencilState {
-                    format: DEPTH,
-                    depth_write_enabled: Some(true),
-                    depth_compare: Some(wgpu::CompareFunction::Less),
-                    stencil: Default::default(),
-                    bias: Default::default(),
-                }),
-                multisample: Default::default(),
-                fragment: Some(wgpu::FragmentState {
-                    module,
-                    entry_point: Some(fragment),
-                    compilation_options: Default::default(),
-                    targets: if colour { &into } else { &[] },
-                }),
-                multiview_mask: None,
-                cache: None,
-            })
-        };
+        let pipeline =
+            |module: &wgpu::ShaderModule, vertex: &str, fragment: &str, colour: bool, deep: bool| {
+                let blend = (!deep).then_some(wgpu::BlendState::ALPHA_BLENDING);
+                let into = [Some(wgpu::ColorTargetState {
+                    format,
+                    blend,
+                    write_mask: wgpu::ColorWrites::ALL,
+                })];
+                device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+                    label: Some(fragment),
+                    layout: None,
+                    vertex: wgpu::VertexState {
+                        module,
+                        entry_point: Some(vertex),
+                        compilation_options: Default::default(),
+                        buffers: &[],
+                    },
+                    primitive: Default::default(),
+                    depth_stencil: deep.then(|| wgpu::DepthStencilState {
+                        format: DEPTH,
+                        depth_write_enabled: Some(true),
+                        depth_compare: Some(wgpu::CompareFunction::Less),
+                        stencil: Default::default(),
+                        bias: Default::default(),
+                    }),
+                    multisample: Default::default(),
+                    fragment: Some(wgpu::FragmentState {
+                        module,
+                        entry_point: Some(fragment),
+                        compilation_options: Default::default(),
+                        targets: if colour { &into } else { &[] },
+                    }),
+                    multiview_mask: None,
+                    cache: None,
+                })
+            };
         let block = || {
             device.create_buffer(&wgpu::BufferDescriptor {
                 label: Some("view"),
@@ -189,7 +211,8 @@ impl Renderer {
         &self.queue
     }
 
-    fn views(&self, scene: &Scene, camera: &Camera, aspect: f32) -> [View; 2] {
+    fn views(&self, scene: &Scene, camera: &Camera, size: (u32, u32)) -> [View; 2] {
+        let aspect = size.0 as f32 / size.1.max(1) as f32;
         let away = camera.away();
         let eye = camera.target + away * camera.distance;
         let near = (camera.distance * 0.02).max(0.5);
@@ -199,18 +222,25 @@ impl Renderer {
         // The sun stays up on the left of the picture.
         let sun = (flat * 0.55 - Vec3::Y.cross(flat) * 0.6 + Vec3::Y * 0.95).normalize();
         // The shadow map covers the plant above the soil and the shadow it throws.
-        let (low, high) = (scene.low.with_y(scene.low.y.max(-6.0)), scene.high.with_y(scene.high.y.max(2.0)));
+        let (low, high) = (
+            scene.low.with_y(scene.low.y.max(-6.0)),
+            scene.high.with_y(scene.high.y.max(2.0)),
+        );
         let middle = (low + high) * 0.5;
         let round = (high - low).length() * 0.62 + 6.0;
         let sun_clip = Mat4::orthographic_rh(-round, round, -round, round, 0.0, 4.0 * round)
             * Mat4::look_at_rh(middle + sun * 2.0 * round, middle, Vec3::Y);
-        let cut = if camera.cut { away.extend(away.dot(camera.target)) } else { glam::Vec4::ZERO };
+        let cut = if camera.cut {
+            away.extend(away.dot(camera.target))
+        } else {
+            glam::Vec4::ZERO
+        };
         let view = View {
             clip: clip.to_cols_array_2d(),
             unclip: clip.inverse().to_cols_array_2d(),
             sun_clip: sun_clip.to_cols_array_2d(),
             eye: eye.extend(0.0).to_array(),
-            ahead: [0.0; 4],
+            ahead: [0.0, 0.0, 0.0, FIELD / size.1.max(1) as f32],
             sun: sun.extend(0.0).to_array(),
             cut: cut.to_array(),
             face: flat.extend(-3.0).to_array(),
@@ -228,7 +258,7 @@ impl Renderer {
     /// Draws the scene into `colour`, `size` pixels wide and high.
     pub fn draw(&self, scene: &Scene, camera: &Camera, colour: &TextureView, size: (u32, u32)) {
         use wgpu::util::{BufferInitDescriptor, DeviceExt};
-        let views = self.views(scene, camera, size.0 as f32 / size.1.max(1) as f32);
+        let views = self.views(scene, camera, size);
         for (buffer, view) in self.views.iter().zip(&views) {
             self.queue.write_buffer(buffer, 0, bytemuck::bytes_of(view));
         }
@@ -252,7 +282,10 @@ impl Renderer {
             let entries: Vec<_> = entries
                 .iter()
                 .enumerate()
-                .map(|(k, r)| wgpu::BindGroupEntry { binding: k as u32, resource: r.clone() })
+                .map(|(k, r)| wgpu::BindGroupEntry {
+                    binding: k as u32,
+                    resource: r.clone(),
+                })
                 .collect();
             self.device.create_bind_group(&wgpu::BindGroupDescriptor {
                 label: None,
@@ -263,13 +296,21 @@ impl Renderer {
         let shade = wgpu::BindingResource::TextureView(&self.shade);
         let test = wgpu::BindingResource::Sampler(&self.test);
         let body = |k: usize| {
-            [self.views[k].as_entire_binding(), bodies.as_entire_binding(), walls.as_entire_binding()]
+            [
+                self.views[k].as_entire_binding(),
+                bodies.as_entire_binding(),
+                walls.as_entire_binding(),
+            ]
         };
         let cast = group(&self.shadow, 0, &body(1));
         let seen = group(&self.cells, 0, &body(0));
         let lit = group(&self.cells, 1, &[shade.clone(), test.clone()]);
         let around = group(&self.soil, 0, &[self.views[0].as_entire_binding()]);
-        let behind = group(&self.soil, 1, &[shade, test, wgpu::BindingResource::TextureView(&deep)]);
+        let behind = group(
+            &self.soil,
+            1,
+            &[shade, test, wgpu::BindingResource::TextureView(&deep)],
+        );
         let mut encoder = self.device.create_command_encoder(&Default::default());
         let count = scene.bodies.len() as u32;
         // The shadows, the plant, then the sky and the soil around it.
@@ -283,7 +324,10 @@ impl Renderer {
                 view: colour,
                 depth_slice: None,
                 resolve_target: None,
-                ops: wgpu::Operations { load, store: wgpu::StoreOp::Store },
+                ops: wgpu::Operations {
+                    load,
+                    store: wgpu::StoreOp::Store,
+                },
             })];
             let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
                 label: None,
@@ -327,8 +371,12 @@ impl Renderer {
     /// RGBA pixels, rows from the top. The renderer must have been made for `STILL`.
     pub fn still(&self, scene: &Scene, camera: &Camera, width: u32, height: u32) -> Result<Vec<u8>, Failure> {
         let (w, h) = (width * 2, height * 2);
-        let colour =
-            target(&self.device, (w, h), STILL, TextureUsages::RENDER_ATTACHMENT | TextureUsages::COPY_SRC);
+        let colour = target(
+            &self.device,
+            (w, h),
+            STILL,
+            TextureUsages::RENDER_ATTACHMENT | TextureUsages::COPY_SRC,
+        );
         self.draw(scene, camera, &colour.create_view(&Default::default()), (w, h));
         // Rows of a texture copy are padded to 256 bytes.
         let row = (w * 4).div_ceil(256) * 256;

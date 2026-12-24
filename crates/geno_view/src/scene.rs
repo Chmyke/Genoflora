@@ -16,8 +16,15 @@ pub enum Mode {
 }
 
 impl Mode {
-    pub const ALL: [Self; 7] =
-        [Self::Natural, Self::Centre, Self::Stem, Self::Auxin, Self::Organ, Self::Age, Self::Light];
+    pub const ALL: [Self; 7] = [
+        Self::Natural,
+        Self::Centre,
+        Self::Stem,
+        Self::Auxin,
+        Self::Organ,
+        Self::Age,
+        Self::Light,
+    ];
 
     pub fn label(self) -> &'static str {
         match self {
@@ -60,16 +67,34 @@ fn natural(c: &Cell) -> Vec4 {
     }
     let organ = c.organ > 0.5;
     let fresh = Vec3::new(0.27, 0.46, 0.07);
-    let grown = if organ && c.face < 0.0 { Vec3::new(0.17, 0.30, 0.09) } else { Vec3::new(0.075, 0.225, 0.04) };
+    let grown = if organ && c.face < 0.0 {
+        Vec3::new(0.17, 0.30, 0.09)
+    } else {
+        Vec3::new(0.075, 0.225, 0.04)
+    };
     let stalk = Vec3::new(0.33, 0.47, 0.13);
-    let green = if organ { fresh.lerp(grown, c.age.powf(0.7)) } else { stalk };
-    pale.lerp(green, c.green.clamp(0.0, 1.0)).extend(if organ { 0.8 } else { 0.25 })
+    let green = if organ {
+        fresh.lerp(grown, c.age.powf(0.7))
+    } else {
+        stalk
+    };
+    pale.lerp(green, c.green.clamp(0.0, 1.0))
+        .extend(if organ { 0.8 } else { 0.25 })
 }
 
 fn scale(v: f32) -> Vec4 {
     let v = v.clamp(0.0, 1.0);
-    let (a, b, c) = (Vec3::new(0.05, 0.04, 0.16), Vec3::new(0.06, 0.38, 0.36), Vec3::new(0.95, 0.75, 0.10));
-    (if v < 0.5 { a.lerp(b, v * 2.0) } else { b.lerp(c, v * 2.0 - 1.0) }).extend(0.0)
+    let (a, b, c) = (
+        Vec3::new(0.05, 0.04, 0.16),
+        Vec3::new(0.06, 0.38, 0.36),
+        Vec3::new(0.95, 0.75, 0.10),
+    );
+    (if v < 0.5 {
+        a.lerp(b, v * 2.0)
+    } else {
+        b.lerp(c, v * 2.0 - 1.0)
+    })
+    .extend(0.0)
 }
 
 fn colour(c: &Cell, mode: Mode) -> Vec4 {
@@ -89,7 +114,11 @@ impl Scene {
     /// `inside`: also hands over the cells under the skin, for a plant cut open.
     pub fn of(plant: &Plant, mode: Mode, inside: bool) -> Self {
         let t = &plant.tissue;
-        let mut s = Self { low: Vec3::MAX, high: Vec3::MIN, ..Self::default() };
+        let mut s = Self {
+            low: Vec3::MAX,
+            high: Vec3::MIN,
+            ..Self::default()
+        };
         for i in 0..t.len() {
             let (c, p) = (&t.cells[i], t.pos[i]);
             s.low = s.low.min(p);
@@ -107,11 +136,19 @@ impl Scene {
                 let d = t.pos[j as usize] - p;
                 let far = d.length().max(1e-4);
                 // The wall sits nearer the smaller cell.
-                let (mine, theirs) = (c.volume.max(0.05).cbrt(), t.cells[j as usize].volume.max(0.05).cbrt());
-                s.walls.push((d / far).extend(far * mine / (mine + theirs)).to_array());
+                let (mine, theirs) = (
+                    c.volume.max(0.05).cbrt(),
+                    t.cells[j as usize].volume.max(0.05).cbrt(),
+                );
+                s.walls
+                    .push((d / far).extend(far * mine / (mine + theirs)).to_array());
             }
             let n = c.out.normalize_or(Vec3::X);
-            let u = c.along.reject_from_normalized(n).try_normalize().unwrap_or_else(|| n.any_orthonormal_vector());
+            let u = c
+                .along
+                .reject_from_normalized(n)
+                .try_normalize()
+                .unwrap_or_else(|| n.any_orthonormal_vector());
             let v = n.cross(u);
             // Real spacing of the neighbours, so that a cell reaches the walls it shares.
             let mut m = Mat3::ZERO;
@@ -139,7 +176,9 @@ impl Scene {
                 more: [c.light, 0.0, 0.0, 0.0],
             });
         }
-        let tip = (0..t.len()).filter(|&i| t.cells[i].shoot && t.cells[i].centre > 0.5).map(|i| t.pos[i]);
+        let tip = (0..t.len())
+            .filter(|&i| t.cells[i].shoot && t.cells[i].centre > 0.5)
+            .map(|i| t.pos[i]);
         let (sum, n) = tip.fold((Vec3::ZERO, 0.0), |(s, n), p| (s + p, n + 1.0));
         s.tip = (n > 0.0).then(|| sum / n);
         if s.walls.is_empty() {
