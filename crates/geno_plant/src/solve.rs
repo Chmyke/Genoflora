@@ -11,7 +11,7 @@ use rayon::prelude::*;
 
 /// Rounds after which the search stops, and share of the pull left when it stops earlier.
 const ROUNDS: usize = 40;
-const LEFT: f64 = 3e-3;
+const LEFT: f64 = 1e-2;
 /// Fewest cells of a block, and most blocks.
 const BLOCK: usize = 60;
 const BLOCKS: usize = 200;
@@ -68,7 +68,7 @@ impl Body<'_> {
     }
 
     /// How each cell turns when all cells move by `x`.
-    fn turns(&self, turning: &[Turning], x: &[Vec3]) -> Vec<Vec3> {
+    fn turns(&self, turning: &[Turning], x: &[Vec3], turns: &mut Vec<Vec3>) {
         (0..self.len())
             .into_par_iter()
             .with_min_len(CHUNK)
@@ -81,12 +81,11 @@ impl Body<'_> {
                     .sum();
                 turning[i].ease * pull
             })
-            .collect()
+            .collect_into_vec(turns);
     }
 
-    /// Pull that a move `x` puts on every cell.
-    fn pulls(&self, turning: &[Turning], x: &[Vec3]) -> Vec<Vec3> {
-        let turns = self.turns(turning, x);
+    /// Pull that a move `x`, with the turns it brings, puts on every cell.
+    fn pulls(&self, turning: &[Turning], x: &[Vec3], turns: &[Vec3], pulls: &mut Vec<Vec3>) {
         (0..self.len())
             .into_par_iter()
             .with_min_len(CHUNK)
@@ -101,10 +100,10 @@ impl Body<'_> {
                 }
                 pull
             })
-            .collect()
+            .collect_into_vec(pulls);
     }
 
-    /// The move that answers `pull`, and how each cell turns with it.
+    /// The move that answers `pull`, how each cell turns with it, and the rounds it took.
     pub fn rest(&self, pos: &[Vec3], pull: Vec<Vec3>) -> (Vec<Vec3>, Vec<Vec3>, usize) {
         let turning = self.turning();
         let blocks = Blocks::of(self.edges, &self.held, pos);
@@ -116,35 +115,38 @@ impl Body<'_> {
                 (Mat3::from_diagonal(Vec3::splat(walls.max(1.0))) + self.held[i]).inverse()
             })
             .collect();
-        let guess = |r: &[Vec3]| -> Vec<Vec3> {
+        // First answer to a pull: each cell alone, and each block as a whole.
+        let guess = |r: &[Vec3], z: &mut Vec<Vec3>| {
             let whole = blocks.solve(pos, r);
             r.par_iter()
                 .zip(&ease)
                 .enumerate()
                 .with_min_len(CHUNK)
                 .map(|(i, (r, e))| *e * *r + blocks.moved(&whole, pos, i))
-                .collect()
+                .collect_into_vec(z);
         };
         let mut x = vec![Vec3::ZERO; self.len()];
         let mut r = pull;
-        let mut z = guess(&r);
+        let (mut z, mut q, mut turns) = (Vec::new(), Vec::new(), Vec::new());
+        guess(&r, &mut z);
         let mut p = z.clone();
         let mut rz = dot(&r, &z);
-        let enough = rz * LEFT * LEFT;
+        let enough = (rz * LEFT * LEFT).max(1e-9);
         let mut rounds = 0;
-        while rounds < ROUNDS && rz > enough && rz > 1e-9 {
+        while rounds < ROUNDS && rz > enough {
             rounds += 1;
-            let q = self.pulls(&turning, &p);
+            self.turns(&turning, &p, &mut turns);
+            self.pulls(&turning, &p, &turns, &mut q);
             let along = (rz / dot(&p, &q).max(1e-30)) as f32;
             x.par_iter_mut().zip(&p).with_min_len(CHUNK).for_each(|(x, p)| *x += *p * along);
             r.par_iter_mut().zip(&q).with_min_len(CHUNK).for_each(|(r, q)| *r -= *q * along);
-            z = guess(&r);
+            guess(&r, &mut z);
             let next = dot(&r, &z);
             let keep = (next / rz) as f32;
             rz = next;
             p.par_iter_mut().zip(&z).with_min_len(CHUNK).for_each(|(p, z)| *p = *z + *p * keep);
         }
-        let turns = self.turns(&turning, &x);
+        self.turns(&turning, &x, &mut turns);
         (x, turns, rounds)
     }
 }

@@ -106,8 +106,9 @@ pub fn exchange(t: &mut Tissue, g: &Genome) {
         .iter()
         .map(|c| [c.centre, c.restraint, c.stem, c.auxin, c.face, c.balance, c.foot])
         .collect();
+    let mut next = Vec::new();
     for _ in 0..ROUNDS {
-        now = (0..now.len())
+        (0..now.len())
             .into_par_iter()
             .with_min_len(CHUNK)
             .map(|i| {
@@ -125,7 +126,8 @@ pub fn exchange(t: &mut Tissue, g: &Genome) {
                 }
                 turn_over(&now[i], &near, pumped, f, g)
             })
-            .collect();
+            .collect_into_vec(&mut next);
+        std::mem::swap(&mut now, &mut next);
     }
     for (c, n) in t.cells.iter_mut().zip(&now) {
         [c.centre, c.restraint, c.stem, c.auxin, c.face, c.balance, c.foot] = *n;

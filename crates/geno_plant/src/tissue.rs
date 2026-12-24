@@ -4,6 +4,7 @@
 //! Two cells become neighbours only by the division of a neighbour, never by sliding.
 
 use glam::{Mat3, Quat, Vec3};
+use rayon::prelude::*;
 
 /// Most neighbours one cell can hold.
 pub const MOST: usize = 28;
@@ -287,20 +288,22 @@ impl Tissue {
         })
     }
 
-    /// Parts the cells that another cell has pushed too far from each other to still touch.
-    pub fn part(&mut self, reach: f32) {
-        for i in 0..self.len() {
+    /// Parts the cells that another cell has pushed too far from each other to still touch: farther
+    /// than `reach` times their sizes.
+    pub fn part(&mut self, reach: f32, size: &[f32]) {
+        let far = |t: &Self, i: usize, k: usize| {
+            let (j, d2) = (t.walls[i].to[k] as usize, t.walls[i].rest[k].length_squared());
+            j > i && !(t.cells[i].skin && t.cells[j].skin) && d2 > (reach * (size[i] + size[j])).powi(2)
+        };
+        let some: Vec<usize> = (0..self.len())
+            .into_par_iter()
+            .with_min_len(1024)
+            .filter(|&i| (0..self.walls[i].len()).any(|k| far(self, i, k)))
+            .collect();
+        for i in some {
             let mut k = 0;
             while k < self.walls[i].len() {
-                let w = &self.walls[i];
-                let j = w.to[k] as usize;
-                let far = reach * (self.cells[i].volume.cbrt() + self.cells[j].volume.cbrt());
-                let both_skin = self.cells[i].skin && self.cells[j].skin;
-                if j > i
-                    && !both_skin
-                    && w.rest[k].length_squared() > far * far
-                    && self.between(i, k, 1.0)
-                {
+                if far(self, i, k) && self.between(i, k, 1.0) {
                     self.unglue(i, k);
                 } else {
                     k += 1;

@@ -86,7 +86,7 @@ genome! {
     pin_gravity = 0.2;
     /// Same pumps, turned by the bend the cell feels in its own axis, for a bend of one turn of
     /// unit angle per length: what brings an organ back straight.
-    pin_bend = 1.0;
+    pin_bend = 3.0;
 
     // Organs.
     /// Auxin that turns a young flank cell into the founder of an organ.
@@ -177,7 +177,7 @@ genome! {
     /// Light left after one length of soil.
     soil_dims = 0.6;
     /// Light lost from one cell to the next inside the tissue.
-    glow_loss = 0.1;
+    glow_loss = 0.02;
     /// Speed at which lit cells make chlorophyll.
     greening = 0.02;
     sugar_made = 0.012;

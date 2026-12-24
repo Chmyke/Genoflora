@@ -299,6 +299,7 @@ pub fn live_all(t: &mut Tissue, g: &Genome, fed: f32, step: u32) -> f32 {
         }
         t.cells[i] = *c;
     }
+    let size: Vec<f32> = t.cells.par_iter().with_min_len(CHUNK).map(|c| c.volume.cbrt()).collect();
     // A wall belongs to the two cells it joins: it stretches by the mean of what they do.
     let turn = &t.turn;
     t.walls.par_iter_mut().enumerate().with_min_len(CHUNK).for_each(|(i, w)| {
@@ -309,12 +310,12 @@ pub fn live_all(t: &mut Tissue, g: &Genome, fed: f32, step: u32) -> f32 {
             let (mine, theirs) = (lives[i].1 + lives[i].2, lives[j].1 + lives[j].2);
             let r = r + 0.5 * (mine * r + q * (theirs * (q.inverse() * r))) + q * lives[j].3 - lives[i].3;
             // Two cells never sink into each other: too close, their bodies push them apart.
-            let least = g.solid * (lives[i].0.volume.cbrt() + lives[j].0.volume.cbrt());
+            let least = g.solid * (size[i] + size[j]);
             w.rest[k] = r * (1.0 + 0.2 * (least / r.length().max(0.05) - 1.0).clamp(0.0, 1.0));
         }
     });
     name(t, &founders);
-    t.part(g.reach);
+    t.part(g.reach, &size);
     divide_ripe(t, g, step);
     gained
 }
