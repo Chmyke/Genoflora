@@ -50,14 +50,14 @@ genome! {
     /// Centre a cell must feel in and around itself to keep the state on, without restraint.
     centre_half = 0.3;
     /// Restraint that doubles that need.
-    restraint_half = 0.2;
+    restraint_half = 0.35;
     /// The same in the root, whose pair of signals is another one (CLE40 and WOX5).
-    restraint_half_root = 0.27;
+    restraint_half_root = 0.45;
     /// Spread of the centre state to touching cells.
     centre_spread = 0.005;
     /// Making, decay and spread of the restraint.
     restraint_made = 0.12;
-    restraint_decay = 0.15;
+    restraint_decay = 0.06;
     restraint_spread = 4.0;
 
     // Signal of the young skin (cytokinin): it eases the hold of the centre, which so stays at the
