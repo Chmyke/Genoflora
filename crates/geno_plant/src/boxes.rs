@@ -23,14 +23,15 @@ impl Boxes {
         (p / self.side).floor().as_ivec3().to_array()
     }
 
-    /// The cells of the box of `p` and of the boxes around: all those nearer than one side.
-    pub fn near(&self, p: Vec3) -> impl Iterator<Item = u32> + '_ {
-        let at = self.key(p);
-        let columns = (-1..=1).flat_map(|dx| (-1..=1).map(move |dy| (dx, dy)));
-        columns.flat_map(move |(dx, dy)| {
-            let (low, high) = ([at[0] + dx, at[1] + dy, at[2] - 1], [at[0] + dx, at[1] + dy, at[2] + 1]);
-            let from = self.cells.partition_point(|b| b.0 < low);
-            self.cells[from..].iter().take_while(move |b| b.0 <= high).map(|b| b.1)
+    /// The cells of the boxes that hold a point nearer to `p` than `far`: all those nearer, and some
+    /// a little farther.
+    pub fn near(&self, p: Vec3, far: f32) -> impl Iterator<Item = u32> + '_ {
+        let (a, b) = (self.key(p - far), self.key(p + far));
+        let columns = (a[0]..=b[0]).flat_map(move |x| (a[1]..=b[1]).map(move |y| (x, y)));
+        columns.flat_map(move |(x, y)| {
+            let (low, high) = ([x, y, a[2]], [x, y, b[2]]);
+            let from = self.cells.partition_point(|c| c.0 < low);
+            self.cells[from..].iter().take_while(move |c| c.0 <= high).map(|c| c.1)
         })
     }
 }

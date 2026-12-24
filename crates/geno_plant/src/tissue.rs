@@ -3,7 +3,6 @@
 //! Each cell keeps, in its own frame, where each neighbour should be: that is the wall they share.
 //! Two cells become neighbours only by the division of a neighbour, never by sliding.
 
-use crate::boxes::Boxes;
 use glam::{Mat3, Quat, Vec3};
 use rayon::prelude::*;
 
@@ -15,6 +14,11 @@ const FEW: usize = 5;
 const CROWD: usize = 16;
 /// Neighbours it takes to surround a cell.
 const ROUND: usize = 8;
+
+/// Walls between a cell and the farthest one it looks for across a gap.
+const HOPS: usize = 3;
+/// Unevenness of the neighbours around a cell past which there is a gap on one side.
+const GAP: f32 = 0.15;
 
 /// Farthest two cells can sit and still touch, against the sum of their sizes: elongated cells
 /// touch end to end.
@@ -183,6 +187,15 @@ impl Tissue {
         m * (1.0 / (w.len() as f32 + bare))
     }
 
+    /// Which way cell `i` has no neighbour, in its frame: zero when they surround it, half a unit when
+    /// they all sit on one side.
+    pub fn void(&self, i: usize) -> Vec3 {
+        let w = &self.walls[i];
+        let away = -w.rest[..w.len()].iter().map(|r| r.normalize_or_zero()).sum::<Vec3>() / w.len().max(1) as f32;
+        let open = away.length();
+        away * ((open - GAP) / open.max(1e-3)).max(0.0)
+    }
+
     /// Cuts cell `i` in two across `axis` (its frame, unit). The new cell takes the far half.
     pub fn divide(&mut self, i: usize, axis: Vec3, step: u32) {
         let shape = self.cells[i].shape;
@@ -279,48 +292,79 @@ impl Tissue {
         }
     }
 
-    /// Glues cell `i` to those of the given cells that it touches, nearest first: each one hides
-    /// what lies behind it. The skin, a closed sheet, needs no new wall between its own cells.
-    fn glue_nearest(&mut self, i: usize, some: impl Iterator<Item = u32>) {
-        let (p, c, size) = (self.pos[i], &self.cells[i], |c: &Cell| c.volume.cbrt());
-        let mut near: Vec<(f32, usize)> = some
-            .map(|k| (self.pos[k as usize].distance_squared(p), k as usize))
-            .filter(|&(d2, k)| {
-                let n = &self.cells[k];
-                k != i
-                    && d2 < (NEAR * (size(c) + size(n))).powi(2)
-                    && !(c.skin && n.skin)
-                    && self.walls[k].len() <= CROWD
-                    && !self.joined(i, k)
+    /// Square of the distance between two cells that touch without being glued, if they do: nothing
+    /// sits between them. The skin, a closed sheet, needs no new wall between its own cells.
+    fn meets(&self, i: usize, k: usize) -> Option<f32> {
+        let (c, n, w) = (&self.cells[i], &self.cells[k], &self.walls[i]);
+        let (p, there) = (self.pos[i], self.pos[k]);
+        let d2 = there.distance_squared(p);
+        let near = NEAR * (c.volume.cbrt() + n.volume.cbrt());
+        let hidden = || {
+            w.to[..w.len()].iter().any(|&m| {
+                let q = self.pos[m as usize];
+                q.distance_squared(p) + q.distance_squared(there) < 1.25 * d2
             })
-            .collect();
+        };
+        let free = k != i && d2 < near * near && !(c.skin && n.skin) && w.len() <= CROWD && self.walls[k].len() <= CROWD;
+        (free && !self.joined(i, k) && !hidden()).then_some(d2)
+    }
+
+    /// Glues cell `i` to those of the given cells that it touches, nearest first: each one hides
+    /// what lies behind it.
+    fn glue_nearest(&mut self, i: usize, some: impl Iterator<Item = u32>) {
+        let mut near: Vec<(f32, usize)> =
+            some.filter_map(|k| self.meets(i, k as usize).map(|d2| (d2, k as usize))).collect();
         near.sort_unstable_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
         near.dedup_by_key(|n| n.1);
-        for (d2, k) in near {
-            let w = &self.walls[i];
-            let hidden = w.to[..w.len()].iter().any(|&m| {
-                let q = self.pos[m as usize];
-                q.distance_squared(p) + q.distance_squared(self.pos[k]) < 1.25 * d2
-            });
-            if !hidden && w.len() <= CROWD {
-                let d = self.pos[k] - p;
+        for (_, k) in near {
+            if self.meets(i, k).is_some() {
+                let d = self.pos[k] - self.pos[i];
                 let (back_i, back_k) = (self.turn[i].inverse(), self.turn[k].inverse());
                 self.glue(i, k, back_i * d, back_k * -d);
             }
         }
     }
 
-    /// Glues the inner cells left with too few walls to whatever they touch.
-    pub fn mend(&mut self) {
-        let loose: Vec<usize> =
-            (0..self.len()).filter(|&i| !self.cells[i].skin && self.walls[i].len() < ROUND).collect();
-        if loose.is_empty() {
-            return;
+    /// The cells reached from cell `i` through that many walls, never across the skin: organs that
+    /// only touch are not one tissue.
+    fn within(&self, i: usize, hops: usize) -> Vec<u32> {
+        let mut found = vec![i as u32];
+        let mut from = 0;
+        for _ in 0..hops {
+            let to = found.len();
+            for n in from..to {
+                let j = found[n] as usize;
+                if n > 0 && self.cells[j].skin {
+                    continue;
+                }
+                let w = &self.walls[j];
+                for k in &w.to[..w.len()] {
+                    if !found.contains(k) {
+                        found.push(*k);
+                    }
+                }
+            }
+            from = to;
         }
-        let widest = loose.iter().map(|&i| self.cells[i].volume.cbrt()).fold(1.5, f32::max);
-        let boxes = Boxes::of(&self.pos, 0..self.len() as u32, 2.0 * NEAR * widest);
-        for i in loose {
-            self.glue_nearest(i, boxes.near(self.pos[i]));
+        found
+    }
+
+    /// Glues the inner cells left with too few walls, or beside a gap, to the cells of the same tissue
+    /// that they touch.
+    pub fn mend(&mut self) {
+        let loose: Vec<usize> = (0..self.len())
+            .into_par_iter()
+            .with_min_len(4096)
+            .filter(|&i| !self.cells[i].skin && (self.walls[i].len() < ROUND || self.void(i) != Vec3::ZERO))
+            .collect();
+        let found: Vec<(usize, Vec<u32>)> = loose
+            .into_par_iter()
+            .with_min_len(256)
+            .map(|i| (i, self.within(i, HOPS).into_iter().filter(|&k| self.meets(i, k as usize).is_some()).collect()))
+            .filter(|(_, some): &(usize, Vec<u32>)| !some.is_empty())
+            .collect();
+        for (i, some) in found {
+            self.glue_nearest(i, some.into_iter());
         }
     }
 

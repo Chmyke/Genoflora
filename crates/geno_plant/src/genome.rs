@@ -39,7 +39,7 @@ genome! {
     /// Tilt of the buried embryo from the vertical, in degrees.
     tilt = 25.0;
     /// How firmly soil resists being pushed aside, against the pull of the walls.
-    soil_holds = 0.01;
+    soil_holds = 0.001;
     /// Sugar packed in the seed, in volumes of newborn cells it can build.
     reserve = 150000.0;
 
@@ -50,9 +50,9 @@ genome! {
     /// Centre a cell must feel in and around itself to keep the state on, without restraint.
     centre_half = 0.3;
     /// Restraint that doubles that need.
-    restraint_half = 0.35;
+    restraint_half = 0.4;
     /// The same in the root, whose pair of signals is another one (CLE40 and WOX5).
-    restraint_half_root = 0.6;
+    restraint_half_root = 0.8;
     /// Spread of the centre state to touching cells.
     centre_spread = 0.005;
     /// Making, decay and spread of the restraint.
@@ -122,10 +122,12 @@ genome! {
     grow_centre = 0.6;
     /// How much the slope of the stem factor turns the axis a cell shares with its neighbours.
     heed_tip = 0.6;
-    /// Share of that growth that widens the root.
+    /// Share of that growth that widens the root, away from its centre.
     grow_wide = 0.1;
+    /// Stem factor over which a root cell grows as much every way, under which it grows in files.
+    grow_files = 1.0;
     grow_stem = 0.012;
-    grow_root = 0.02;
+    grow_root = 0.012;
     grow_girth = 0.0005;
     /// Swelling of an organ just founded, which gives way to the blade.
     grow_bud = 0.007;
@@ -136,8 +138,10 @@ genome! {
     grow_thick = 0.0;
     /// Extra lengthening of the upper face in the light, of the lower face in the bud.
     grow_face = 0.05;
-    /// How much auxin gathered on one side changes the lengthening of that side.
+    /// How much auxin gathered on one side speeds up the lengthening of that side in the shoot, and
+    /// slows it down in the root.
     bend_auxin = 0.5;
+    bend_root = 1.5;
     /// Lengthening added in the dark (PIF).
     dark_stretch = 0.8;
 
@@ -164,6 +168,8 @@ genome! {
     nucleus = 30.0;
     /// Speed at which a soft cell settles midway between its neighbours, as pressure makes it.
     evening = 0.05;
+    /// Speed at which a cell bulges into a gap next to it.
+    filling = 0.2;
     /// Speed at which a squeezed cell takes room from its neighbours.
     pressing = 0.2;
     /// Pressure the walls bear, and speed at which they stretch past it.

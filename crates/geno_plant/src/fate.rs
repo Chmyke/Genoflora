@@ -207,14 +207,15 @@ fn live(t: &Tissue, i: usize, g: &Genome, fed: f32) -> Life {
         if c.shoot {
             Mat3::from_diagonal(Vec3::splat(pace * (0.1 + 0.9 * lit)))
         } else {
-            // Root cells grow in files.
-            let wide = pace * g.grow_wide;
-            one(c.along) * (3.0 * pace - wide) + Mat3::from_diagonal(Vec3::splat(wide))
+            // Root cells grow every way against the centre, then in files.
+            let round = (c.stem / g.grow_files).powi(2);
+            let wide = pace * (g.grow_wide + (1.0 - g.grow_wide) * round / (1.0 + round));
+            one(c.along) * (3.0 * (pace - wide)) + Mat3::from_diagonal(Vec3::splat(wide))
         }
     } else {
         // Auxin lengthens the shoot and holds the root back.
-        let pull = g.bend_auxin * (c.auxin * g.auxin_decay / g.auxin_made - 1.0);
-        let bend = (1.0 + if c.shoot { pull } else { -pull }).clamp(0.0, 2.5);
+        let gathered = c.auxin * g.auxin_decay / g.auxin_made - 1.0;
+        let bend = (1.0 + gathered * if c.shoot { g.bend_auxin } else { -g.bend_root }).clamp(0.0, 2.5);
         let stretch = if c.shoot { 1.0 + g.dark_stretch * dark } else { 1.0 };
         let girth = if c.shoot { g.grow_girth * soft * lit } else { 0.0 };
         one(c.along) * (if c.shoot { g.grow_stem } else { g.grow_root } * soft * bend * stretch - girth)
@@ -259,6 +260,15 @@ fn live(t: &Tissue, i: usize, g: &Genome, fed: f32) -> Life {
         }
     }
     let mut ease = middle.0 * (g.evening / middle.1);
+    if !c.skin {
+        // Turgid, it bulges where no neighbour holds it: a gap in the tissue closes. The skin it
+        // touches keeps it in.
+        let back = t.turn[i].inverse();
+        let outer = w.to[..w.len()].iter().map(|&j| j as usize).filter(|&j| t.cells[j].skin);
+        let out = outer.map(|j| back * (t.turn[j] * t.cells[j].out)).sum::<Vec3>().normalize_or_zero();
+        let void = t.void(i);
+        ease += (void - out * void.dot(out).max(0.0)) * (g.filling * soft * c.volume.cbrt());
+    }
     if c.skin {
         // Never through the skin: on a dome, that would pull it into the body.
         ease = ease.reject_from(c.out);

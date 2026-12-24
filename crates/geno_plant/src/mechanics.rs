@@ -53,7 +53,7 @@ fn touches(t: &Tissue) -> Vec<Vec<(u32, f32)>> {
                     && d.dot(out(j)) < 0.0
                     && !t.joined(i as usize, j as usize)
             };
-            boxes.near(p).filter(pressing).take(TOUCH).map(move |j| (i, j)).collect::<Vec<_>>()
+            boxes.near(p, side).filter(pressing).take(TOUCH).map(move |j| (i, j)).collect::<Vec<_>>()
         })
         .collect();
     pairs.sort_unstable();
@@ -166,7 +166,7 @@ pub fn settle(t: &mut Tissue, g: &Genome) -> usize {
                 hold = (Mat3::from_diagonal(Vec3::splat(1.02)) - Mat3::from_cols(a * a.x, a * a.y, a * a.z))
                     * (g.soil_holds * walls);
             }
-            if !c.shoot && c.age > 0.6 {
+            if !c.shoot && c.age >= 1.0 {
                 hold += Mat3::from_diagonal(Vec3::splat(20.0));
             }
             hold
