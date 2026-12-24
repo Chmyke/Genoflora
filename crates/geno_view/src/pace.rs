@@ -1,12 +1,13 @@
 //! How fast the window runs the simulation: several steps per picture, one step every few
 //! pictures to watch a division slowly, or paused and advanced one step at a time.
 
-/// Fastest pace: 2^8 = 256 steps per picture.
-const FASTEST: i32 = 8;
+/// Fastest pace: 2^4 = 16 steps per picture. A grown plant takes a good part of a second per step: beyond,
+/// the window would look frozen.
+const FASTEST: i32 = 4;
 /// Slowest pace: one step every 2^6 = 64 pictures, about one a second.
 const SLOWEST: i32 = -6;
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Pace {
     /// Power of two of the pace: 3 is 8 steps per picture, -2 is one step every 4 pictures.
     level: i32,
@@ -15,17 +16,6 @@ pub struct Pace {
     waited: u32,
     /// Steps asked one at a time while paused, not yet run.
     asked: u32,
-}
-
-impl Default for Pace {
-    fn default() -> Self {
-        Self {
-            level: 3,
-            paused: false,
-            waited: 0,
-            asked: 0,
-        }
-    }
 }
 
 impl Pace {
@@ -93,16 +83,16 @@ mod tests {
     }
 
     #[test]
-    fn starts_at_eight_steps_per_picture() {
+    fn starts_at_one_step_per_picture() {
         let mut pace = Pace::default();
-        assert_eq!(run(&mut pace, 10), 80);
-        assert_eq!(pace.label(), "8 pas par image");
+        assert_eq!(run(&mut pace, 10), 10);
+        assert_eq!(pace.label(), "1 pas par image");
     }
 
     #[test]
     fn below_one_step_per_picture_steps_are_spread_out() {
         let mut pace = Pace::default();
-        for _ in 0..5 {
+        for _ in 0..2 {
             pace.slower();
         }
         assert_eq!(pace.label(), "1 pas toutes les 4 images");
@@ -122,7 +112,7 @@ mod tests {
         for _ in 0..30 {
             pace.faster();
         }
-        assert_eq!(run(&mut pace, 2), 512);
+        assert_eq!(run(&mut pace, 2), 32);
     }
 
     #[test]
@@ -135,7 +125,7 @@ mod tests {
         assert_eq!(pace.steps_for_picture(), 2);
         assert_eq!(run(&mut pace, 10), 0);
         pace.toggle_pause();
-        assert_eq!(run(&mut pace, 1), 8);
+        assert_eq!(run(&mut pace, 1), 1);
     }
 
     #[test]

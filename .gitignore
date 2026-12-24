@@ -14,5 +14,5 @@ scheduled_tasks.lock
 Thumbs.db
 Desktop.ini
 
-# Sorties générées (visionneuse, relevés)
+# Sorties générées (films, planches, relevés)
 sorties/

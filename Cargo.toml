@@ -14,6 +14,6 @@ unsafe_code = "forbid"
 unwrap_used = "deny"
 disallowed_types = "deny"
 
-# WHY: the CPU judge tests every pair of cells; unoptimised, the checks would take minutes.
+# WHY: the tests grow whole seedlings; unoptimised, they would take hours.
 [profile.test]
 opt-level = 3
