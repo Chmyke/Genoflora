@@ -50,7 +50,7 @@ genome! {
     /// Centre a cell must feel in and around itself to keep the state on, without restraint.
     centre_half = 0.3;
     /// Restraint that doubles that need.
-    restraint_half = 0.35;
+    restraint_half = 0.3;
     /// The same in the root, whose pair of signals is another one (CLE40 and WOX5).
     restraint_half_root = 0.45;
     /// Spread of the centre state to touching cells.
@@ -97,7 +97,7 @@ genome! {
     organ_auxin = 4.0;
     /// Share of that auxin that is enough for a cell touching a young organ, and age at which the
     /// organ stops winning cells over.
-    organ_join = 0.2;
+    organ_join = 0.12;
     organ_open = 0.2;
     /// Stem factor above which auxin founds nothing (the centre does not hear it).
     organ_deaf = 0.55;
@@ -123,7 +123,7 @@ genome! {
     grow_wide = 0.1;
     grow_stem = 0.012;
     grow_root = 0.02;
-    grow_girth = 0.0022;
+    grow_girth = 0.0005;
     /// Swelling of an organ just founded, which gives way to the blade.
     grow_bud = 0.007;
     /// Age at which that swelling is over.
