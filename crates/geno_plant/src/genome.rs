@@ -198,6 +198,8 @@ genome! {
     fibres = 1.0;
 
     // Light and sugar.
+    /// Light of the sky: 0 is a night without end.
+    sky = 1.0;
     /// Light left after one length of soil.
     soil_dims = 0.6;
     /// Light lost from one cell to the next inside the tissue.

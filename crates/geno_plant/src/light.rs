@@ -45,7 +45,7 @@ pub fn shine(t: &mut Tissue, g: &Genome) {
     let (pos, cells) = (&t.pos, &mut t.cells);
     cells.par_iter_mut().enumerate().for_each(|(i, c)| {
         let soil = (pos[i].y * g.soil_dims).min(0.0).exp();
-        c.light = sum[i] * soil;
+        c.light = sum[i] * soil * g.sky;
     });
 }
 
