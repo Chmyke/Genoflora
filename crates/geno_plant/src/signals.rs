@@ -21,6 +21,16 @@ pub fn heard(c: &Cell, g: &Genome) -> f32 {
     c.auxin * youth / (1.0 + youth) / (1.0 + (c.stem / g.organ_deaf).powi(6))
 }
 
+/// How far the walls of a cell loosen: around the foot of an organ, those of the stem hardly do (CUC
+/// and LOB hold brassinosteroid back there), so they neither grow nor give way.
+pub fn loose(c: &Cell, g: &Genome) -> f32 {
+    if c.organ > 0.5 {
+        1.0
+    } else {
+        1.0 / (1.0 + (c.foot / g.node_half).powi(4))
+    }
+}
+
 /// Ease of passing through each wall, and share of its auxin a cell pumps through it.
 struct Ways {
     ease: [f32; MOST],
@@ -46,13 +56,18 @@ fn ways(t: &Tissue, g: &Genome) -> Vec<Ways> {
                 0.0
             };
             // Starch grains of the lengthening cells: only what pulls sideways turns the pumps.
-            let falls = if c.organ < 0.5 && !young(c, g) && c.age < 1.0 {
+            let falls = if !young(c, g) && c.age < 1.0 {
                 let along = t.turn[i] * c.along;
-                // The pumps also turn towards the hollow side of a bent stem, the bulging side of
-                // a bent root: where auxin straightens the organ.
+                // The pumps also turn towards the hollow side of what bends in the shoot, the bulging
+                // side of a bent root: where auxin brings it back straight.
                 let own = t.turn[i] * c.bend * if c.shoot { 1.0 } else { -1.0 };
                 let falls = Vec3::NEG_Y - along * along.dot(Vec3::NEG_Y);
-                falls * g.pin_gravity + (own * g.pin_bend).clamp_length_max(2.0 * g.pin_gravity)
+                let grains = if c.organ > 0.5 {
+                    g.pin_gravity_leaf
+                } else {
+                    g.pin_gravity
+                };
+                falls * grains + (own * g.pin_bend).clamp_length_max(2.0 * g.pin_gravity)
             } else {
                 Vec3::ZERO
             };
@@ -166,7 +181,6 @@ pub fn exchange(t: &mut Tissue, g: &Genome) {
                 let f = &fixed[i];
                 let mut near = [0.0f32; 8];
                 let mut pumped = 0.0;
-                // Balance and foot only travel within an organ.
                 for e in edges.range(i) {
                     let j = edges.to[e] as usize;
                     let n = &now[j];
@@ -217,7 +231,8 @@ struct Fixed {
 }
 
 /// The signals of one cell after one round. Each exchange is solved for the new value: stable
-/// whatever the rates. Outside organs, balance and foot are zero, so sums need no filter.
+/// whatever the rates, as long as a cell loses through a wall as much as it could take from it. Outside
+/// organs, face and balance are zero: `kin` is then the right loss for them.
 fn turn_over(c: &[f32; 8], near: &[f32; 8], pumped: f32, f: &Fixed, g: &Genome) -> [f32; 8] {
     let [centre, restraint, stem, auxin, face, balance, foot, crown] = *c;
     // The skin's signal deafens the cell to the restraint: what counts is how much centre there is
@@ -240,23 +255,26 @@ fn turn_over(c: &[f32; 8], near: &[f32; 8], pumped: f32, f: &Fixed, g: &Genome) 
             / (1.0 + g.auxin_decay + g.auxin_spread * f.ease + f.out),
         0.0,
         0.0,
-        0.0,
+        // The foot of an organ tells the stem cells around it.
+        (foot + g.foot_spread * near[6]) / (1.0 + g.node_decay + g.foot_spread * f.ease),
         (crown + f.crowns + g.crown_spread * near[7]) / (1.0 + g.crown_decay + g.crown_spread * f.ease),
     ];
     if f.organ {
         let side = g.face_bias * stem;
-        // Set while the organ is young, by the side that looks at the tip; then each cell keeps its
-        // face and sides with its neighbours, which holds one clean border between the two.
+        // Set while the organ is young, by the side that looks at the tip. Then each cell keeps its face
+        // and sides with its neighbours, which holds one clean border; what is left of the balance only
+        // moves that border, so that neither face eats the other up.
         let force = face - face.powi(3)
             + g.face_joins * (near[4] / f.kin.max(1e-3) - face)
-            + g.face_balance * f.new * (side - balance);
+            + g.face_balance * f.new * (side - balance)
+            - g.face_evens * balance;
         new[4] = (face + g.face_rate * force).clamp(-1.2, 1.2);
         new[5] = (balance + 0.02 * (face + f.new * side) + g.face_spread * near[5])
             / (1.02 + g.face_spread * f.kin);
         new[6] = if f.edge > 0.0 {
             f.edge
         } else {
-            (foot + g.foot_spread * near[6]) / (1.0 + g.foot_decay + g.foot_spread * f.kin)
+            (foot + g.foot_spread * near[6]) / (1.0 + g.foot_decay + g.foot_spread * f.ease)
         };
     }
     new

@@ -6,6 +6,7 @@
 
 use crate::Genome;
 use crate::boxes::Boxes;
+use crate::signals::loose;
 use crate::solve::{Body, PRESS};
 use crate::tissue::Tissue;
 use glam::{Mat3, Quat, Vec3};
@@ -295,12 +296,16 @@ pub fn settle(t: &mut Tissue, g: &Genome) -> (usize, f32) {
         .enumerate()
         .with_min_len(CHUNK)
         .for_each(|(i, (w, c))| {
-            let soft = g.yielding * (1.0 - c.age);
+            let soft = g.yielding * (1.0 - c.age) * loose(c, g);
             let back = turn[i].inverse();
             let (mut more, mut all) = (0.0, 1e-3);
             for k in 0..w.len() {
                 let real = back * (pos[w.to[k] as usize] - pos[i]);
-                let gain = (real - w.rest[k]) * soft;
+                let mut gain = (real - w.rest[k]) * soft;
+                if c.organ > 0.5 {
+                    // Fibres run through an organ from one face to the other: it does not thicken.
+                    gain -= c.across * (gain.dot(c.across) * g.fibres);
+                }
                 // What stretches a skin cell across its thickness does not make it wider.
                 let r = if c.skin {
                     w.rest[k].reject_from(c.out.normalize_or(Vec3::Y))

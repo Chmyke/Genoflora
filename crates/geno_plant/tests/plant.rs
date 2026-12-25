@@ -1,8 +1,8 @@
 //! A seedling grown once from its seed, then looked at: each test reads a result that no rule
 //! describes. Bounds are wide on purpose: they say what a plant is, not which one it must be.
 
-use geno_plant::measure::{Report, report};
-use geno_plant::{Genome, Plant, Tissue};
+use geno_plant::measure::{LEAF, Organ, Report, report};
+use geno_plant::{Cell, Genome, Plant, Tissue};
 use glam::Vec3;
 use std::sync::LazyLock;
 
@@ -11,23 +11,41 @@ struct Grown {
     report: Report,
     /// Least share of the way to rest that the tissue went in one step.
     share: f32,
+    /// Least sugar it ever had left.
+    low: f32,
 }
 
 fn grow(genome: Genome, steps: u32) -> Grown {
     let mut plant = Plant::seed(genome);
-    let mut share = 1.0f32;
+    let (mut share, mut low) = (1.0f32, plant.sugar);
     for _ in 0..steps {
         plant.step();
         share = share.min(plant.share);
+        low = low.min(plant.sugar);
     }
     Grown {
         report: report(&plant),
         plant,
         share,
+        low,
     }
 }
 
 static SEEDLING: LazyLock<Grown> = LazyLock::new(|| grow(Genome::default(), 400));
+
+/// A tip alone, already in the light: it comes to its second tier of leaves sooner than a seedling.
+static TIP: LazyLock<Report> = LazyLock::new(|| {
+    let mut plant = Plant::tip(Genome::default());
+    for _ in 0..600 {
+        plant.step();
+    }
+    report(&plant)
+});
+
+/// The true leaves: what it founded by itself after its two cotyledons, once large enough.
+fn leaves() -> impl Iterator<Item = &'static Organ> {
+    SEEDLING.report.organs[2..].iter().filter(|o| o.cells > LEAF)
+}
 
 fn mean(points: impl Iterator<Item = Vec3>) -> Vec3 {
     let (sum, n) = points.fold((Vec3::ZERO, 0.0f32), |(s, n), p| (s + p, n + 1.0));
@@ -141,8 +159,62 @@ fn it_opens_two_flat_cotyledons_then_makes_leaves_by_itself() {
             o.size.z
         );
     }
-    let leaves = r.organs[2..].iter().filter(|o| o.cells > 300).count();
+    let leaves = leaves().count();
     assert!((3..20).contains(&leaves), "{leaves} leaves");
+}
+
+/// WHY: its leaves were once tongues thicker than the stem was wide, whose foot stretched along it.
+#[test]
+fn its_leaves_are_thin_blades_on_a_short_foot() {
+    for o in leaves() {
+        let (long, wide, thick) = (o.size.x, o.size.y, o.size.z);
+        assert!(thick < 8.0, "leaf {} is {thick} thick", o.label);
+        assert!(
+            wide > 2.0 * thick,
+            "leaf {} is {wide} wide and {thick} thick",
+            o.label
+        );
+        assert!(
+            long > 1.5 * o.foot.x,
+            "leaf {} is {long} long on a foot {} high",
+            o.label,
+            o.foot.x
+        );
+    }
+}
+
+/// WHY: leaves once coiled around the stem, since nothing brought back straight what bends in the plane
+/// of the blade: from foot to end, they measured less than their own width.
+#[test]
+fn its_leaves_stretch_out_instead_of_coiling() {
+    let slender: Vec<f32> = leaves().map(|o| o.size.x / o.size.y).collect();
+    let mean = slender.iter().sum::<f32>() / slender.len() as f32;
+    assert!(mean > 1.8, "length over width, leaf by leaf: {slender:?}");
+}
+
+/// WHY: a leaf now and then never stopped growing: 39 000 cells out of 100 000, which laid the plant
+/// down. It happened in the second tier of leaves.
+#[test]
+fn no_leaf_takes_the_plant_over() {
+    let most = TIP.organs.iter().map(|o| o.cells).max().unwrap_or(0);
+    assert!(
+        most * 10 < TIP.cells * 3,
+        "one leaf holds {most} cells out of {}",
+        TIP.cells
+    );
+}
+
+/// WHY: leaves once came out so close to each other that their feet hid the whole stem.
+#[test]
+fn it_leaves_bare_stem_between_two_tiers_of_leaves() {
+    assert!(TIP.bare > 0.1, "share of bare stem: {}", TIP.bare);
+}
+
+/// WHY: a plant once stopped at step 900, its reserve spent: its leaves never paid for themselves.
+#[test]
+fn its_leaves_fill_its_reserve_again() {
+    let (now, low) = (SEEDLING.plant.sugar, SEEDLING.low);
+    assert!(now > 1.05 * low, "{now} of sugar left, {low} at the lowest");
 }
 
 /// Most, not all: a leaf now and then keeps only its lower face (one out of 21 over three seeds).
@@ -162,7 +234,7 @@ fn its_leaves_have_an_upper_and_a_lower_face() {
     let shares: Vec<f32> = r
         .organs
         .iter()
-        .filter(|o| o.cells > 300)
+        .filter(|o| o.cells > LEAF)
         .map(|o| up(o.label))
         .collect();
     let both = shares.iter().filter(|up| (0.15..0.85).contains(*up)).count();
@@ -211,6 +283,36 @@ fn its_tissue_is_whole_and_its_root_full() {
         "walls are {} away from rest",
         SEEDLING.report.strain
     );
+}
+
+/// WHY: the signal of a leaf's foot once grew without end, and froze the whole plant without a word.
+/// It is made at 1 at most, then only shared and lost.
+#[test]
+fn no_signal_runs_away() {
+    let most = |pick: fn(&Cell) -> f32| {
+        let all = SEEDLING.plant.tissue.cells.iter().map(pick);
+        all.fold(0.0f32, |m, v| {
+            if v.is_finite() {
+                m.max(v.abs())
+            } else {
+                f32::INFINITY
+            }
+        })
+    };
+    assert!(most(|c| c.foot) <= 1.0, "foot {}", most(|c| c.foot));
+    type Signal = (&'static str, fn(&Cell) -> f32);
+    let others: [Signal; 7] = [
+        ("centre", |c| c.centre),
+        ("restraint", |c| c.restraint),
+        ("stem", |c| c.stem),
+        ("auxin", |c| c.auxin),
+        ("face", |c| c.face),
+        ("balance", |c| c.balance),
+        ("crown", |c| c.crown),
+    ];
+    for (name, pick) in others {
+        assert!(most(pick) < 100.0, "{name} reaches {}", most(pick));
+    }
 }
 
 /// WHY: a seedling once stopped moving at step 350 while its cells went on growing.

@@ -92,10 +92,12 @@ genome! {
     pin_dark = 0.0;
     /// Pumps of the skin of a young organ, turned to the cells underneath.
     pin_vein = 1.0;
-    /// Side pumps of elongating cells, turned down by their starch grains.
+    /// Side pumps of elongating cells, turned down by their starch grains; the same in a leaf, which holds
+    /// fewer of them.
     pin_gravity = 0.2;
+    pin_gravity_leaf = 0.05;
     /// Same pumps, turned by the bend the cell feels in its own axis, for a bend of one turn of
-    /// unit angle per length: what brings an organ back straight.
+    /// unit angle per length: what brings a stem, a root or a leaf back straight.
     pin_bend = 3.0;
 
     // Organs.
@@ -103,8 +105,10 @@ genome! {
     organ_auxin = 4.0;
     /// Share of that auxin that is enough for a cell touching a young organ, and age at which the
     /// organ stops winning cells over.
-    organ_join = 0.12;
+    organ_join = 0.06;
     organ_open = 0.2;
+    /// Signal from the foot of another organ that doubles the auxin it takes to found one.
+    organ_apart = 0.08;
     /// Stem factor that deafens a cell to auxin: the centre founds nothing.
     organ_deaf = 0.55;
     /// Speed at which a founder commits.
@@ -114,6 +118,9 @@ genome! {
     // an organ holds one upper and one lower side; the side of the centre tips it at birth.
     face_rate = 0.05;
     face_balance = 2.0;
+    /// What is left of that balance once the faces are set: enough to move the border between them, too
+    /// little to turn a cell among its like.
+    face_evens = 0.3;
     /// How much a cell sides with the face of its neighbours.
     face_joins = 0.4;
     face_spread = 1.0;
@@ -132,14 +139,9 @@ genome! {
     grow_stem = 0.012;
     grow_root = 0.012;
     grow_girth = 0.0005;
-    /// Swelling of an organ just founded, which gives way to the blade.
-    grow_bud = 0.007;
-    /// Age at which that swelling is over.
-    bud_ends = 0.05;
-    grow_leaf = 0.013;
-    grow_blade = 0.013;
-    /// Extra lengthening of the upper face in the light, of the lower face in the bud.
-    grow_face = 0.05;
+    /// Lengthening of an organ away from its foot, and widening of its blade.
+    grow_leaf = 0.04;
+    grow_blade = 0.03;
     /// How much auxin gathered on one side speeds up the lengthening of that side in the shoot, and
     /// slows it down in the root.
     bend_auxin = 0.5;
@@ -149,7 +151,7 @@ genome! {
 
     // Ageing: from 0 (just out of the meristem) to 1 (walls set, no growth).
     age_stem = 0.003;
-    age_leaf = 0.0014;
+    age_leaf = 0.008;
     age_root = 0.006;
     /// Share of that speed left in the dark.
     age_dark = 0.15;
@@ -159,9 +161,13 @@ genome! {
     /// Signal of the organ's foot that keeps the blade narrow (petiole).
     foot_spread = 0.8;
     /// How much the same signal slows down ageing.
-    foot_holds = 0.6;
+    foot_holds = 0.9;
     foot_decay = 0.03;
-    foot_half = 0.5;
+    foot_half = 0.6;
+    /// Loss of the same signal in the stem, which sets how far around an organ it is felt, and dose that
+    /// halves the growth of the stem there.
+    node_decay = 0.08;
+    node_half = 0.5;
 
     // Walls.
     /// Volume, in newborn cells, at which a cell divides.
@@ -179,7 +185,6 @@ genome! {
     swelling = 0.1;
     /// Share of its growth a skin cell makes by itself; the body stretches it for the rest.
     skin_free = 0.5;
-    skin_free_leaf = 0.7;
     /// How firmly the outer wall of the skin resists bending.
     stiffness = 0.2;
     /// Pressure that stops a cell from growing.
@@ -189,6 +194,8 @@ genome! {
     reach = 1.6;
     /// Speed at which growing walls yield to the stress they carry.
     yielding = 0.1;
+    /// Share of that yielding that the fibres of an organ hold back across it.
+    fibres = 1.0;
 
     // Light and sugar.
     /// Light left after one length of soil.
@@ -197,7 +204,7 @@ genome! {
     glow_loss = 0.02;
     /// Speed at which lit cells make chlorophyll.
     greening = 0.02;
-    sugar_made = 0.012;
+    sugar_made = 0.06;
     /// Sugar one newborn cell volume of growth costs.
     sugar_cost = 1.0;
     /// Upkeep of one living cell per step.

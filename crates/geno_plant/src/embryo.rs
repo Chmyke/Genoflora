@@ -14,6 +14,8 @@ const TOP: f32 = 25.0;
 const COTYLEDON: Vec3 = Vec3::new(12.0, 8.0, 3.0);
 /// Distance under which two cells of the packing are glued.
 const REACH: f32 = 1.45;
+/// Length of the axis left under a tip cut from the embryo.
+const STUB: f32 = 14.0;
 
 #[derive(Clone, Copy, PartialEq)]
 enum Part {
@@ -60,7 +62,8 @@ fn out_of(t: &Tissue, i: usize) -> Vec3 {
     -w.rest[..w.len()].iter().sum::<Vec3>().normalize_or_zero()
 }
 
-pub fn embryo(g: &Genome) -> Tissue {
+/// Cells packed in the given parts of space, glued, with their skin.
+fn pack(g: &Genome, part: impl Fn(Vec3) -> Option<Part>) -> Tissue {
     let seed = g.seed as u32;
     let mut t = Tissue::default();
     let mut parts = Vec::new();
@@ -160,11 +163,28 @@ pub fn embryo(g: &Genome) -> Tissue {
             }
         }
     }
+    t
+}
+
+/// The embryo as it lies in the soil.
+pub fn embryo(g: &Genome) -> Tissue {
+    let mut t = pack(g, part);
     let lay = Quat::from_rotation_z(g.tilt.to_radians()) * Quat::from_rotation_y(0.7);
     t.pos.iter_mut().for_each(|p| *p = lay * *p);
     // However it lies, the soil covers it whole.
     let highest = t.pos.iter().map(|p| p.y).fold(f32::MIN, f32::max);
     t.pos.iter_mut().for_each(|p| p.y -= highest + g.depth);
     t.turn.fill(lay);
+    t
+}
+
+/// A shoot tip cut from the embryo, upright in the light: the least that makes leaves. For trials.
+pub fn tip(g: &Genome) -> Tissue {
+    let low = TOP - STUB;
+    let mut t = pack(g, |p| {
+        let whole = p.y >= low && p.x.hypot(p.z) <= RADIUS;
+        part(p).filter(|there| whole && *there == Part::Axis)
+    });
+    t.pos.iter_mut().for_each(|p| p.y -= low - 1.0);
     t
 }

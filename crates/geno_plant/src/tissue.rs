@@ -189,6 +189,21 @@ impl Tissue {
         m * (1.0 / (w.len() as f32 + bare))
     }
 
+    /// Area skin cell `i` covers, as its skin neighbours leave it; `out` is its outward direction.
+    pub fn area(&self, i: usize, out: Vec3) -> f32 {
+        let w = &self.walls[i];
+        let u = out.any_orthonormal_vector();
+        let v = out.cross(u);
+        let (mut a, mut b, mut ab, mut n) = (1e-3f32, 1e-3f32, 0.0f32, 1e-3f32);
+        for (r, &j) in w.rest[..w.len()].iter().zip(&w.to) {
+            if self.cells[j as usize].skin {
+                let (x, y) = (r.dot(u), r.dot(v));
+                (a, b, ab, n) = (a + x * x, b + y * y, ab + x * y, n + 1.0);
+            }
+        }
+        2.0 * (a * b - ab * ab).max(1e-6).sqrt() / n
+    }
+
     /// Which way cell `i` has no neighbour, in its frame: zero when they surround it, half a unit when
     /// they all sit on one side.
     pub fn void(&self, i: usize) -> Vec3 {

@@ -23,7 +23,15 @@ pub struct Plant {
 
 impl Plant {
     pub fn seed(genome: Genome) -> Self {
-        let mut tissue = embryo::embryo(&genome);
+        Self::of(genome, embryo::embryo(&genome))
+    }
+
+    /// A shoot tip alone, in the light from the start: shows how leaves form in a few seconds.
+    pub fn tip(genome: Genome) -> Self {
+        Self::of(genome, embryo::tip(&genome))
+    }
+
+    fn of(genome: Genome, mut tissue: Tissue) -> Self {
         for i in 0..tissue.len() {
             tissue.cells[i].shape = tissue.moment(i);
         }
@@ -66,7 +74,8 @@ impl Plant {
                 cells
                     .iter()
                     .filter(|c| c.skin && c.shoot)
-                    .map(|c| (c.light * c.volume.max(0.0).powf(2.0 / 3.0)) as f64)
+                    // A skin cell is a slab one length thick: it spreads as much face as it has volume.
+                    .map(|c| (c.light * c.volume.max(0.0)) as f64)
                     .sum::<f64>()
             })
             .collect::<Vec<_>>()

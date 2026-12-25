@@ -3,11 +3,11 @@
 //! Usage: geno_view [gene=value ...]
 //!            opens the window
 //!        geno_view --film <dir> [steps=1500] [frames=150] [size=720x960] [modes=1] [turn=0]
-//!                  [near=0] [pitch=9] [cut] [gene=value ...]
+//!                  [near=0] [pitch=9] [cut] [tip] [gene=value ...]
 //!            grows a plant without a window and writes one picture per colour (dir/<mode>/0001.png)
 //!            every steps/frames steps, with one line of measures each. The camera backs off as the
 //!            plant grows (`turn`: degrees it turns over the film; `near`: follows the shoot tip,
-//!            seeing that many cells around it).
+//!            seeing that many cells around it; `tip`: a shoot tip alone instead of a seed).
 //!
 //! Keys: space pauses, right arrow runs one step, up and down change the pace, 1 to 7 choose what
 //! the colour shows, C cuts the plant open, F follows the plant again, R sows another seed.
@@ -32,7 +32,7 @@ fn film(args: &[String]) -> Result<(), Failure> {
     let (mut steps, mut frames, mut size) = (1500u32, 150u32, (720u32, 960u32));
     let (mut modes, mut turn, mut cut, mut near, mut pitch) =
         (vec![Mode::Natural], 0.0f32, false, 0.0f32, None);
-    let mut g = Genome::default();
+    let (mut g, mut start) = (Genome::default(), Plant::seed as fn(Genome) -> Plant);
     for arg in &args[1..] {
         match arg.split_once('=') {
             Some(("steps", v)) => steps = v.parse()?,
@@ -52,6 +52,7 @@ fn film(args: &[String]) -> Result<(), Failure> {
                 modes = v.split(',').map(one).collect::<Result<_, _>>()?;
             }
             None if arg == "cut" => cut = true,
+            None if arg == "tip" => start = Plant::tip,
             Some((name, v)) => g.set(name, v)?,
             None => return Err(format!("unknown argument {arg}").into()),
         }
@@ -61,7 +62,7 @@ fn film(args: &[String]) -> Result<(), Failure> {
     }
     let (device, queue) = card()?;
     let mut renderer = Renderer::new(device, queue, STILL);
-    let mut plant = Plant::seed(g);
+    let mut plant = start(g);
     let every = (steps / frames.max(1)).max(1);
     let aspect = size.0 as f32 / size.1 as f32;
     let mut camera: Option<Camera> = None;
