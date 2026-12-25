@@ -106,6 +106,56 @@ pub struct Cell {
     pub birth: u32,
 }
 
+/// How much longer than wide a cell must be before its length counts.
+const SLIM: f32 = 1.3;
+
+/// Distances as a long cell feels them: squeezed along its length and widened across it, so that the
+/// neighbours of a cell of any proportions sit about as far as those of a round cell of its volume.
+#[derive(Clone, Copy, Debug)]
+pub struct Squash {
+    axis: Vec3,
+    along: f32,
+    across: f32,
+}
+
+impl Squash {
+    /// The vector `d`, in the frame of the cell, as the cell feels it.
+    pub fn of(&self, d: Vec3) -> Vec3 {
+        let ahead = self.axis * self.axis.dot(d);
+        (d - ahead) * self.across + ahead * self.along
+    }
+
+    /// Which way the wall towards `d` faces.
+    pub fn facing(&self, d: Vec3) -> Vec3 {
+        self.of(self.of(d)).normalize_or_zero()
+    }
+}
+
+impl Cell {
+    /// Length over width, 1 for a cell that is not markedly long.
+    pub fn slender(&self) -> f32 {
+        let axis = self.along.normalize_or(Vec3::Y);
+        let long = axis.dot(self.shape * axis);
+        let wide = 0.5 * (self.shape.x_axis.x + self.shape.y_axis.y + self.shape.z_axis.z - long);
+        ((long / wide.max(1e-3)).max(0.0).sqrt() / SLIM).max(1.0)
+    }
+
+    /// From one end to the other.
+    pub fn length(&self) -> f32 {
+        let axis = self.along.normalize_or(Vec3::Y);
+        (3.0 * axis.dot(self.shape * axis)).max(0.0).sqrt()
+    }
+
+    pub fn squash(&self) -> Squash {
+        let across = self.slender().cbrt();
+        Squash {
+            axis: self.along.normalize_or(Vec3::Y),
+            along: 1.0 / (across * across),
+            across,
+        }
+    }
+}
+
 #[derive(Clone, Debug, Default)]
 pub struct Tissue {
     pub pos: Vec<Vec3>,
@@ -208,9 +258,10 @@ impl Tissue {
     /// they all sit on one side.
     pub fn void(&self, i: usize) -> Vec3 {
         let w = &self.walls[i];
+        let squash = self.cells[i].squash();
         let away = -w.rest[..w.len()]
             .iter()
-            .map(|r| r.normalize_or_zero())
+            .map(|r| squash.of(*r).normalize_or_zero())
             .sum::<Vec3>()
             / w.len().max(1) as f32;
         let open = away.length();
@@ -316,6 +367,7 @@ impl Tissue {
         let (c, n, w) = (&self.cells[i], &self.cells[k], &self.walls[i]);
         let (p, there) = (self.pos[i], self.pos[k]);
         let d2 = there.distance_squared(p);
+        let felt = |c: &Cell, turn: Quat| c.squash().of(turn.inverse() * (there - p)).length_squared();
         let near = NEAR * (c.volume.cbrt() + n.volume.cbrt());
         let hidden = || {
             w.to[..w.len()].iter().any(|&m| {
@@ -324,7 +376,8 @@ impl Tissue {
             })
         };
         let free = k != i
-            && d2 < near * near
+            && d2 < (near * 4.0).powi(2)
+            && felt(c, self.turn[i]).min(felt(n, self.turn[k])) < near * near
             && !(c.skin && n.skin)
             && w.len() <= CROWD
             && self.walls[k].len() <= CROWD;
@@ -414,8 +467,17 @@ impl Tissue {
     /// Parts the cells that sit too far from each other to still touch, farther than `reach` times
     /// their sizes: another cell came between them, or a gap opened.
     pub fn part(&mut self, reach: f32, size: &[f32]) {
+        let squash: Vec<Squash> = self
+            .cells
+            .par_iter()
+            .with_min_len(4096)
+            .map(Cell::squash)
+            .collect();
         let far = |t: &Self, i: usize, k: usize| {
-            let (j, d2) = (t.walls[i].to[k] as usize, t.walls[i].rest[k].length_squared());
+            let (j, d2) = (
+                t.walls[i].to[k] as usize,
+                squash[i].of(t.walls[i].rest[k]).length_squared(),
+            );
             j > i && !(t.cells[i].skin && t.cells[j].skin) && d2 > (reach * (size[i] + size[j])).powi(2)
         };
         let some: Vec<usize> = (0..self.len())

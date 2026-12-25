@@ -53,8 +53,10 @@ fn a_seedling_is_green_above_the_soil_and_not_under_it() {
         .map(|row| row.iter().filter(|p| green(p)).count())
         .collect();
     let (top, bottom) = rows.split_at(HIGH as usize / 2);
+    // WHY only 200: the whole plant is framed, and its thin stem is now far higher than its leaves are
+    // wide. It covers 436 points.
     assert!(
-        top.iter().sum::<usize>() > 800,
+        top.iter().sum::<usize>() > 200,
         "{} green points in the upper half",
         top.iter().sum::<usize>()
     );

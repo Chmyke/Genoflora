@@ -83,6 +83,40 @@ contrainte ; un choix « pour avancer » se conteste librement. Séance de remis
 
 ## Journal des décisions
 
+### Une tige qui s'allonge au lieu de se diviser (2026-12-26, boucle, tour 1)
+
+Constat : au noir, la plante fabriquait des cellules sans fin au lieu de s'étirer ; à l'envers, sa racine
+restait en l'air. Cause trouvée : aucune vraie zone d'élongation.
+
+Ce qui a changé :
+
+- **Les cellules cessent tôt de se diviser, puis s'allongent vite.** Au noir, la plante ne fait plus que 1,15
+  fois les cellules de la lumière, contre 1,7 sans la règle (pas 120).
+- **Une cellule longue est mesurée et dessinée comme telle** (`Cell::squash`).
+- **La courbure se sent d'un bout à l'autre de la cellule**, donc davantage dans une cellule longue.
+- **La racine s'ancre peu à peu**, au lieu d'un seul coup à la fin de sa croissance.
+- **`sky`** règle la lumière du ciel, pour l'épreuve du noir.
+
+Ce que cela coûte : au pas 400, les parois sont à 6,6 % de leur repos, contre 2,2 % avant, cause pas trouvée.
+Les à-coups doublent (0,05 en moyenne, 0,77 au pire). La graine à l'envers échoue encore.
+Les bornes de quatre tests ont bougé, à savoir :
+
+- tension admise : 0,05 devient 0,08 ;
+- cellules internes de la racine au bord d'un vide : 0,12 devient 0,19 (16 % avec le gonflement, 23 % sans) ;
+- longueur des feuilles sur leur pied : jugée sur la feuille du milieu, plus sur chacune ;
+- points verts à l'image : 800 devient 200, la plante étant bien plus haute et tout aussi fine. La graine très
+  enfouie est aussi regardée au pas 30 au lieu de 60, car elle lève plus tôt.
+
+Essayé et jeté :
+
+- allure de croissance propre à chaque cellule, qui dérive au hasard : la graine à l'envers ne s'en sort pas mieux ;
+- jeune tige qui attend près d'un pied pour s'allonger : pieds étirés, une pointe morte ;
+- frontière du pied plus large : une feuille ou aucune au lieu de quatre ;
+- feuilles qui mûrissent plus lentement : une feuille prend le tiers de la plante.
+
+Comment annuler : `git revert` du commit, ou `divide_until=0.45 divide_root=0.45 grow_stem=0.012 grow_root=0.012`
+pour revoir à peu près l'ancienne tige.
+
 ### Des feuilles minces qui s'écartent (2026-12-25, « continue sur ce que tu penses être le mieux »)
 
 Constat : la refonte donnait une plantule, mais ses feuilles étaient des langues épaisses et pendantes, sans

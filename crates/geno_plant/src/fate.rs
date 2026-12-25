@@ -228,8 +228,15 @@ fn live(t: &Tissue, i: usize, g: &Genome, fed: f32) -> Life {
     } else {
         let stretch = if c.shoot { 1.0 + g.dark_stretch * dark } else { 1.0 };
         let girth = if c.shoot { g.grow_girth * soft * lit } else { 0.0 };
-        one(c.along) * (if c.shoot { g.grow_stem } else { g.grow_root } * soft * drive * stretch - girth)
-            + Mat3::from_diagonal(Vec3::splat(girth))
+        // Out of the meristem it goes on at the same pace while it divides, then lengthens fast.
+        let (fast, until) = if c.shoot {
+            (g.grow_stem, g.divide_until)
+        } else {
+            (g.grow_root, g.divide_root)
+        };
+        let share = (c.age / until).min(1.0);
+        let pace = g.grow_leaving * (1.0 - share) + fast * share;
+        one(c.along) * (pace * soft * drive * stretch - girth) + Mat3::from_diagonal(Vec3::splat(girth))
     } * (fed * loose(&c, g));
     if c.skin {
         // The outer wall is thick: a skin cell grows within the skin, and holds back the body, which
@@ -242,7 +249,7 @@ fn live(t: &Tissue, i: usize, g: &Genome, fed: f32) -> Life {
     c.volume *= 1.0 + grow.x_axis.x + grow.y_axis.y + grow.z_axis.z;
     // Pressure evens out: a cell more squeezed than its neighbours takes room from them.
     c.press = pressure(t, i, &c);
-    if c.age < g.divide_until && !w.is_empty() {
+    if c.age < g.soft_until && !w.is_empty() {
         let near = w.to[..w.len()]
             .iter()
             .map(|&j| t.cells[j as usize].press)
@@ -272,7 +279,7 @@ fn live(t: &Tissue, i: usize, g: &Genome, fed: f32) -> Life {
     }
     // Pressure centres a soft cell between its neighbours; a skin cell, within the skin.
     let mut middle = (Vec3::ZERO, 1e-3f32);
-    if c.age < g.divide_until {
+    if c.age < g.soft_until {
         for k in 0..w.len() {
             if !c.skin || t.cells[w.to[k] as usize].skin {
                 middle = (middle.0 + w.rest[k], middle.1 + 1.0);
@@ -328,7 +335,17 @@ fn longest(c: &Cell) -> Vec3 {
     v.normalize_or(Vec3::X)
 }
 
-/// Every cell lives one step; returns the volume the plant gained.
+/// Whether a cell still divides; past that, it only lengthens.
+fn divides(c: &Cell, g: &Genome) -> bool {
+    c.age
+        < match (c.organ > 0.5, c.shoot) {
+            (true, _) => g.divide_leaf,
+            (_, true) => g.divide_until,
+            _ => g.divide_root,
+        }
+}
+
+/// Every cell lives one step; returns what that growth cost, in volumes of newborn cells.
 pub fn live_all(t: &mut Tissue, g: &Genome, fed: f32, step: u32) -> f32 {
     let lives: Vec<Life> = (0..t.len())
         .into_par_iter()
@@ -338,7 +355,8 @@ pub fn live_all(t: &mut Tissue, g: &Genome, fed: f32, step: u32) -> f32 {
     let mut gained = 0.0;
     let mut founders = Vec::new();
     for (i, (c, grow, ..)) in lives.iter().enumerate() {
-        gained += c.volume * (grow.x_axis.x + grow.y_axis.y + grow.z_axis.z);
+        let made = c.volume * (grow.x_axis.x + grow.y_axis.y + grow.z_axis.z);
+        gained += made * if divides(c, g) { 1.0 } else { g.sugar_water };
         if c.organ > 0.5 && c.label == 0 {
             founders.push(i);
         }
@@ -358,6 +376,7 @@ pub fn live_all(t: &mut Tissue, g: &Genome, fed: f32, step: u32) -> f32 {
         .with_min_len(CHUNK)
         .for_each(|(i, w)| {
             let back = turn[i].inverse();
+            let squash = lives[i].0.squash();
             for k in 0..w.len() {
                 let j = w.to[k] as usize;
                 let (r, q) = (w.rest[k], back * turn[j]);
@@ -365,7 +384,8 @@ pub fn live_all(t: &mut Tissue, g: &Genome, fed: f32, step: u32) -> f32 {
                 let r = r + 0.5 * (mine * r + q * (theirs * (q.inverse() * r))) + q * lives[j].3 - lives[i].3;
                 // Two cells never sink into each other: too close, their bodies push them apart.
                 let least = g.solid * (size[i] + size[j]);
-                w.rest[k] = r * (1.0 + 0.2 * (least / r.length().max(0.05) - 1.0).clamp(0.0, 1.0));
+                let apart = squash.of(r).length().max(0.05);
+                w.rest[k] = r * (1.0 + 0.2 * (least / apart - 1.0).clamp(0.0, 1.0));
             }
         });
     name(t, &founders);
@@ -392,13 +412,8 @@ fn name(t: &mut Tissue, founders: &[usize]) {
 fn divide_ripe(t: &mut Tissue, g: &Genome, step: u32) {
     for i in 0..t.len() {
         let c = &t.cells[i];
-        let still = if c.organ > 0.5 {
-            g.divide_leaf
-        } else {
-            g.divide_until
-        };
         let chance = draw(g.seed as u32, i as u32, c.birth.wrapping_add(7));
-        if c.age < still && c.volume > g.divide_at * (0.85 + 0.3 * chance) {
+        if divides(c, g) && c.volume > g.divide_at * (0.85 + 0.3 * chance) {
             let axis = longest(c);
             t.divide(i, axis, step);
         }

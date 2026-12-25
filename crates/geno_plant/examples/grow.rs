@@ -32,6 +32,7 @@ fn main() -> Result<(), String> {
             return Err(format!("stopped at step {s}: {} cells", p.tissue.len()));
         }
         p.step();
+        motion.watch(&p);
     }
     Ok(())
 }

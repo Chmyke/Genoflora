@@ -14,8 +14,8 @@ regardée, seules leurs pages l'ont été.
 Donc 24 pas font un jour, et 1000 pas six semaines. Contrôle indépendant : la pointe posée dans la graine fait
 13 longueurs, soit 65 µm ; en vrai, 54 µm ([BioNumbers](https://bionumbers.hms.harvard.edu/bionumber.aspx?id=111132), P).
 
-Deux écarts connus et assumés : la plante est environ dix fois trop petite (250 longueurs, 1,3 mm), parce qu'elle a
-peu de cellules et que les siennes s'allongent peu ; ce qui dure quelques minutes en vrai (délai d'un tropisme,
+Deux écarts connus et assumés : la plante est petite (tige de 600 longueurs, 3 mm, à six
+semaines), parce qu'elle a peu de cellules ; ce qui dure quelques minutes en vrai (délai d'un tropisme,
 petits cercles d'une heure) passe sous le pas de temps.
 
 ## Timelapses

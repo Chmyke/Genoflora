@@ -96,9 +96,9 @@ genome! {
     /// fewer of them.
     pin_gravity = 0.2;
     pin_gravity_leaf = 0.05;
-    /// Same pumps, turned by the bend the cell feels in its own axis, for a bend of one turn of
-    /// unit angle per length: what brings a stem, a root or a leaf back straight.
-    pin_bend = 3.0;
+    /// Same pumps, turned by the bend the cell feels in its own axis, for a unit angle from one of its
+    /// ends to the other: what brings a stem, a root or a leaf back straight.
+    pin_bend = 12.0;
 
     // Organs.
     /// Auxin that turns a young flank cell into the founder of an organ.
@@ -136,8 +136,11 @@ genome! {
     grow_wide = 0.1;
     /// Stem factor over which a root cell grows as much every way, under which it grows in files.
     grow_files = 1.0;
-    grow_stem = 0.012;
-    grow_root = 0.012;
+    /// Lengthening of a cell that just left the meristem: it goes on dividing, and speeds up as it ages up
+    /// to the pace of the stem or of the root, which it only keeps by filling with water.
+    grow_leaving = 0.024;
+    grow_stem = 0.04;
+    grow_root = 0.05;
     grow_girth = 0.0005;
     /// Lengthening of an organ away from its foot, and widening of its blade.
     grow_leaf = 0.04;
@@ -150,14 +153,16 @@ genome! {
     dark_stretch = 0.8;
 
     // Ageing: from 0 (just out of the meristem) to 1 (walls set, no growth).
-    age_stem = 0.003;
+    age_stem = 0.008;
     age_leaf = 0.008;
-    age_root = 0.006;
+    age_root = 0.012;
     /// Share of that speed left in the dark.
     age_dark = 0.15;
-    /// Age past which a cell no longer divides, only swells.
-    divide_until = 0.45;
-    divide_leaf = 0.45;
+    /// Age past which a cell of the stem, of the root and of a leaf no longer divides: it only lengthens,
+    /// filling with water.
+    divide_until = 0.15;
+    divide_root = 0.1;
+    divide_leaf = 0.25;
     /// Signal of the organ's foot that keeps the blade narrow (petiole).
     foot_spread = 0.8;
     /// How much the same signal slows down ageing.
@@ -170,6 +175,8 @@ genome! {
     node_half = 0.5;
 
     // Walls.
+    /// Age past which the walls no longer give way to pressure.
+    soft_until = 0.45;
     /// Volume, in newborn cells, at which a cell divides.
     divide_at = 1.6;
     /// Most volume one nucleus can run: growth fades as the cell nears it.
@@ -209,6 +216,8 @@ genome! {
     sugar_made = 0.06;
     /// Sugar one newborn cell volume of growth costs.
     sugar_cost = 1.0;
+    /// Share of that cost for a cell that no longer divides: what it gains is mostly water.
+    sugar_water = 0.2;
     /// Upkeep of one living cell per step.
     sugar_upkeep = 0.0004;
     /// Share of the reserve under which growth slows by half.

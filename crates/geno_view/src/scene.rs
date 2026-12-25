@@ -128,20 +128,26 @@ impl Scene {
             }
             let w = &t.walls[i];
             let first = s.walls.len();
+            let (squash, back) = (c.squash(), t.turn[i].inverse());
             for &j in &w.to[..w.len()] {
                 // What lies under the skin only shows when the plant is cut open.
                 if c.skin && !inside && !t.cells[j as usize].skin {
                     continue;
                 }
                 let d = t.pos[j as usize] - p;
-                let far = d.length().max(1e-4);
                 // The wall sits nearer the smaller cell.
                 let (mine, theirs) = (
                     c.volume.max(0.05).cbrt(),
                     t.cells[j as usize].volume.max(0.05).cbrt(),
                 );
+                // Two long cells side by side share a long wall, whatever the slant between their middles.
+                let n = &t.cells[j as usize];
+                let there = t.turn[j as usize];
+                let faces =
+                    t.turn[i] * squash.facing(back * d) - there * n.squash().facing(there.inverse() * -d);
+                let faces = faces.normalize_or(d.normalize_or(Vec3::Y));
                 s.walls
-                    .push((d / far).extend(far * mine / (mine + theirs)).to_array());
+                    .push(faces.extend(faces.dot(d) * mine / (mine + theirs)).to_array());
             }
             let n = c.out.normalize_or(Vec3::X);
             let u = c
@@ -152,13 +158,12 @@ impl Scene {
             let v = n.cross(u);
             // Real spacing of the neighbours, so that a cell reaches the walls it shares.
             let mut m = Mat3::ZERO;
-            let back = t.turn[i].inverse();
             for &j in &w.to[..w.len()] {
                 let d = back * (t.pos[j as usize] - p);
                 m += Mat3::from_cols(d * d.x, d * d.y, d * d.z) * (1.0 / w.len() as f32);
             }
             // Never past what its volume can fill: a cell torn from its neighbours would cover a leaf.
-            let most = 2.0 * c.volume.max(0.05).cbrt();
+            let most = 2.0 * c.volume.max(0.05).cbrt() * c.slender().powf(2.0 / 3.0);
             let reach = |a: Vec3, k: f32| (0.5 * k * (3.0 * a.dot(m * a)).sqrt()).clamp(0.15, most);
             let axis = |a: Vec3, k: f32| (t.turn[i] * a).extend(reach(a, k)).to_array();
             // The surface as the eye reads it: evened out with the skin around.

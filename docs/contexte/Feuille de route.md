@@ -58,41 +58,46 @@ collées, échelle du moment) sont dans `docs/Choix du projet.md`.
   monte, la racine descend), les feuilles ensuite, sans angle imposé. L'ancien jalon « phyllotaxie
   à 137,5° ± 5° » est abandonné comme objectif ; l'angle reste une mesure de vérification.
 
-## État (2026-12-25, après le lot des feuilles)
+## État (2026-12-26, après la zone d'élongation)
 
-Une graine entièrement enfouie lève, sa tige se redresse, ses cotylédons s'ouvrent et verdissent, sa
-racine descend droit. À la lumière, la pointe sort des feuilles minces qui s'écartent de la tige, étage
-après étage, avec de la tige nue entre deux étages, et la plante grandit encore au pas 1000. Mesuré sur
-quatre graines, 1000 pas, sans réglage propre à chacune :
+Une graine entièrement enfouie lève sur une tige fine, qui oscille puis se redresse ; ses cotylédons s'ouvrent
+et verdissent, sa racine descend. La pointe sort ensuite des feuilles minces. Mesuré sur quatre graines, 1000
+pas, sans réglage propre à chacune :
 
 | À 1000 pas | Graine 1 | Graine 2 | Graine 3 | Graine 4 |
 |---|---|---|---|---|
-| Cellules | 87 798 | 88 520 | 72 068 | 77 417 |
-| Hauteur au-dessus du sol | 238 | 278 | 233 | 265 |
-| Profondeur de la racine | 305 | 305 | 301 | 305 |
-| Longueur et largeur de la tige | 278 sur 26 | 270 sur 29 | 283 sur 25 | 290 sur 21 |
-| Feuilles de plus de 300 cellules, sans les cotylédons | 11 | 8 | 10 | 11 |
-| Épaisseur de ces feuilles | 4,7 à 7,1 | 4,4 à 7,9 | 4,6 à 7,0 | 4,1 à 7,6 |
-| Longueur de la plus longue | 143 | 114 | 89 | 91 |
-| Part de tige nue entre la première et la dernière feuille | 12 % | 12 % | 12 % | 17 % |
-| Sucre en réserve (150 000 au départ) | 545 000 | 418 000 | 438 000 | 414 000 |
-| Centres vivants, tige et racine | 2 et 1 | 1 et 1 | 1 et 1 | 2 et 1 |
+| Cellules | 54 504 | 57 784 | 54 852 | 59 073 |
+| Hauteur au-dessus du sol | 589 | 562 | 566 | 610 |
+| Profondeur de la racine | 921 | 871 | 910 | 928 |
+| Longueur et largeur de la tige | 593 sur 39 | 601 sur 54 | 587 sur 42 | 624 sur 35 |
+| Feuilles de plus de 300 cellules, sans les cotylédons | 6 | 10 | 7 | 9 |
+| Épaisseur de ces feuilles | 3,9 à 5,2 | 3,2 à 5,7 | 3,5 à 7,1 | 3,1 à 6,0 |
+| Part de tige nue entre la première et la dernière feuille | 13 % | 4 % | 7 % | 23 % |
+| Sucre en réserve (150 000 au départ) | 1 307 000 | 1 419 000 | 1 148 000 | 1 302 000 |
+| Centres vivants, tige et racine | 1 et 1 | 1 et 1 | 1 et 1 | 1 et 1 |
 
-Avant ce lot, les feuilles étaient des langues pendantes de 11 à 22 d'épaisseur, et la plante s'arrêtait
-vers 900 pas, sa réserve épuisée.
+Avant ce lot : 72 000 à 89 000 cellules pour 233 à 278 de haut. La largeur de tige compte aussi ses ondulations.
 
 Les longueurs sont en diamètres d'une cellule qui vient de naître.
 
 Une cellule torturée ne fige plus la plante : le tissu trouve son repos à chaque pas.
 
-Posée autrement, la graine se débrouille (`tilt=90`, `150`, `180`, regardé sur 500 pas). Couchée, elle
-envoie sa racine vers le bas, sa tige vers le haut, et fait ses feuilles. Presque à l'envers, sa
-racine sort de terre, fait une arche et y replonge, et sa tige perce le sol vers le pas 500.
-Exactement à l'envers, rien ne la fait pencher d'un côté : au pas 500, sa racine est encore en l'air.
+Au noir (`sky=0`), elle fait une longue tige pâle aux cotylédons fermés, sept fois plus haute au pas 300.
+
+Exactement à l'envers (`tilt=180`), elle échoue : au pas 600, la racine monte encore droit en l'air et les
+cotylédons sont restés sous terre (graines 1 et 2). Couchée, un test la garde. Presque à l'envers
+(`tilt=150`) : pas refait depuis ce lot.
 
 ## Ce qui reste faible
 
 Du plus visible au moins visible.
+
+- **À l'envers, la graine ne se retourne pas** (ci-dessus). C'est ce qui empêche de valider la plantule.
+- **Les feuilles et les cotylédons sont petits pour cette tige**, et les étages de feuilles, serrés au sommet.
+- **Le mouvement est moins lisse** : à-coups de 0,05 en moyenne et 0,77 au pire (pas 73), contre 0,02 et 0,36.
+- **Les parois tirent trois fois plus** : 8 % de leur repos au pas 1000. Cause pas trouvée.
+
+Les défauts qui suivent datent du lot des feuilles ; leurs chiffres n'ont pas été remesurés.
 
 1. **Les feuilles sont des lanières** : ni vraie lame sur un pétiole, ni nervure, ni bord découpé. Trois
    sur dix pendent (plus de 20 degrés sous l'horizontale au pas 1000).

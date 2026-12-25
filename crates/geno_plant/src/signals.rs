@@ -43,6 +43,7 @@ fn ways(t: &Tissue, g: &Genome) -> Vec<Ways> {
         .with_min_len(CHUNK)
         .map(|i| {
             let (w, c) = (&t.walls[i], &t.cells[i]);
+            let (squash, back) = (c.squash(), t.turn[i].inverse());
             let mut way = Ways {
                 ease: [0.0; MOST],
                 pump: [0.0; MOST],
@@ -60,7 +61,8 @@ fn ways(t: &Tissue, g: &Genome) -> Vec<Ways> {
                 let along = t.turn[i] * c.along;
                 // The pumps also turn towards the hollow side of what bends in the shoot, the bulging
                 // side of a bent root: where auxin brings it back straight.
-                let own = t.turn[i] * c.bend * if c.shoot { 1.0 } else { -1.0 };
+                // It feels how much it is bent from one of its ends to the other: a long cell, more.
+                let own = t.turn[i] * c.bend * c.length() * if c.shoot { 1.0 } else { -1.0 };
                 let falls = Vec3::NEG_Y - along * along.dot(Vec3::NEG_Y);
                 let grains = if c.organ > 0.5 {
                     g.pin_gravity_leaf
@@ -84,7 +86,7 @@ fn ways(t: &Tissue, g: &Genome) -> Vec<Ways> {
             for k in 0..w.len() {
                 let j = w.to[k] as usize;
                 let d = t.pos[j] - t.pos[i];
-                let d2 = d.length_squared().max(0.25);
+                let d2 = squash.of(back * d).length_squared().max(0.25);
                 way.ease[k] = 0.5 * (part(w.len()) + part(t.walls[j].len())) / d2;
                 let n = &t.cells[j];
                 if drains && !n.skin {
@@ -100,7 +102,7 @@ fn ways(t: &Tissue, g: &Genome) -> Vec<Ways> {
                     way.pump[k] *= climbs * g.pin_pump / total;
                 }
                 let d = t.pos[w.to[k] as usize] - t.pos[i];
-                way.pump[k] += falls.dot(d.normalize_or_zero()).max(0.0);
+                way.pump[k] += falls.dot(t.turn[i] * squash.facing(back * d)).max(0.0);
             }
             way
         })

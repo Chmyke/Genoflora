@@ -51,6 +51,8 @@ Aucune règle ne décrit une forme.
 | Grains lourds dans les cellules qui s'allongent : l'auxine descend, la tige se redresse, la racine plonge ; la feuille en a moins et se relève doucement | Statolithes ; dans une vraie feuille, l'effet se voit surtout au noir | [Friml 2002](https://www.doi.org/10.1038/415806A), [Mano 2006](https://doi.org/10.1093/pcp/pci237), résumé lu |
 | Une cellule sent la courbure de son axe et la corrige, dans la tige, la racine et la feuille | Proprioception ; montrée sur des tiges et une feuille composée | [Bastien 2013](https://hal.inrae.fr/view/index/identifiant/hal-00964714), [Rivière 2020](https://www.biorxiv.org/content/10.1101/2020.02.27.967513v1.full.pdf+html), résumés lus |
 | À l'obscurité la tige s'allonge plus et mûrit moins vite | Étiolement (PIF) | [Gendreau 1997](https://pmc.ncbi.nlm.nih.gov/articles/PMC158305) |
+| Sortie de la pointe, une cellule cesse tôt de se diviser, puis s'allonge vite en se gonflant d'eau, ce qui coûte peu de sucre (`divide_until`, `divide_root`, `sugar_water`) | Zone d'élongation : l'hypocotyle s'allonge sans ajouter de cellules | [Gendreau 1997](https://pmc.ncbi.nlm.nih.gov/articles/PMC158305) |
+| La racine s'accroche à la terre peu à peu, en mûrissant | Poils absorbants, qui ne poussent qu'après la zone d'élongation | souvenir |
 | Une cellule écrasée ne grandit plus, une cellule sous pression étire ses parois | Lockhart | souvenir |
 
 « Souvenir » : cause connue, source pas rouverte. « Non vérifié » : lien repris d'un ancien document.
@@ -64,6 +66,11 @@ Aucune règle ne décrit une forme.
 - Mourir et muter.
 
 ## Leçons payées cher
+
+- **Une cellule longue n'est pas une boule.** Voisinage, pompes, trous et dessin des parois se mesurent selon
+  ses proportions (`Cell::squash`). Mesurés comme pour une boule, la racine paraissait hérissée et trouée.
+- **Casser une règle dans une copie du code, jamais sur place.** Un fichier remis avec son ancienne date n'est
+  pas recompilé : une vérification entière a tourné avec la règle encore coupée.
 
 - **Avant d'inventer une règle pour un organe, essayer celle qu'une autre partie suit déjà.** Trois
   gènes propres aux feuilles (avance d'une face, inversion, redressement) ne les empêchaient pas de
