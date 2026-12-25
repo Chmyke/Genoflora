@@ -94,7 +94,7 @@ fn film(args: &[String]) -> Result<(), Failure> {
             std::fs::write(to, png::encode(size.0, size.1, &rgba))?;
         }
         println!("{}", geno_plant::measure::report(&plant));
-        if plant.tissue.len() > 150_000 {
+        if plant.is_too_big() {
             break;
         }
         if frame < frames {
@@ -144,6 +144,7 @@ fn grow(mut genome: Genome, orders: Arc<Mutex<Orders>>, scenes: mpsc::SyncSender
             genome.seed += 1.0;
             plant = Plant::seed(genome);
         }
+        let steps = if plant.is_too_big() { 0 } else { steps };
         (0..steps).for_each(|_| plant.step());
         if scenes
             .send((Scene::of(&plant, mode, cut), plant.step, plant.tissue.len()))

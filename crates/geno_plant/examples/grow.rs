@@ -18,6 +18,9 @@ fn main() -> Result<(), String> {
         if s.is_multiple_of(every.max(1)) {
             println!("{}", report(&p));
         }
+        if p.is_too_big() {
+            return Err(format!("stopped at step {s}: {} cells", p.tissue.len()));
+        }
         p.step();
     }
     Ok(())

@@ -6,6 +6,8 @@ use rayon::prelude::*;
 
 /// Steps between two looks at the sky.
 const LOOK: u32 = 4;
+/// Most cells a program lets a plant grow to, ten times a plant of today.
+const MOST_CELLS: usize = 1_000_000;
 
 pub struct Plant {
     pub genome: Genome,
@@ -33,6 +35,12 @@ impl Plant {
             rounds: 0,
             share: 1.0,
         }
+    }
+
+    /// More cells than this computer should hold: the programs stop there. No rule reads it. Genes
+    /// typed by hand can lift every brake, and memory follows the number of cells.
+    pub fn is_too_big(&self) -> bool {
+        self.tissue.len() > MOST_CELLS
     }
 
     /// Share of its growth the sugar left allows.
