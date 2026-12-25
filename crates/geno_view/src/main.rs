@@ -65,6 +65,7 @@ fn film(args: &[String]) -> Result<(), Failure> {
     let every = (steps / frames.max(1)).max(1);
     let aspect = size.0 as f32 / size.1 as f32;
     let mut camera: Option<Camera> = None;
+    let mut pictures = 0;
     for frame in 0..=frames {
         let scene = Scene::of(&plant, Mode::Natural, cut);
         let mut wanted = framing(&scene, aspect);
@@ -93,8 +94,10 @@ fn film(args: &[String]) -> Result<(), Failure> {
                 .join(format!("{frame:04}.png"));
             std::fs::write(to, png::encode(size.0, size.1, &rgba))?;
         }
+        pictures += 1;
         println!("{}", geno_plant::measure::report(&plant));
         if plant.is_too_big() {
+            println!("stopped at step {}: too many cells", plant.step);
             break;
         }
         if frame < frames {
@@ -102,9 +105,8 @@ fn film(args: &[String]) -> Result<(), Failure> {
         }
     }
     println!(
-        "{}: {} pictures, {} cells",
+        "{}: {pictures} pictures, {} cells",
         dir.display(),
-        frames + 1,
         plant.tissue.len()
     );
     Ok(())

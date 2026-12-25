@@ -50,6 +50,10 @@ contrainte ; un choix « pour avancer » se conteste librement. Séance de remis
 - La plante ne pèse rien, la gravité n'est qu'un signal · code · Claude · 2026-12-24
 - Vue : couleurs naturelles, sol en coupe, cellules nettes de près et fondues de loin · design ·
   Claude · 2026-12-24
+- La fenêtre, le film et `grow` arrêtent la pousse à un million de cellules (`MOST_CELLS`), dix fois
+  la plante d'aujourd'hui : des gènes réglés à la main peuvent lever tous les freins et remplir la
+  mémoire du PC. À relever le jour où la plante approchera de l'échelle visée, elle aussi d'environ
+  un million (Feuille de route) · code · Claude · 2026-12-25
 - Le génome sera réglé par une évolution sous pression physique (sucre mis en réserve), reportée
   après la refonte : elle a besoin d'une plante qui tient debout · code · Mickaël · 2026-12-21,
   ordre changé par Claude le 2026-12-24
