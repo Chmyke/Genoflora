@@ -13,8 +13,9 @@ locales des cellules.
 On regarde, on n'agit pas : pas d'interaction, et un rendu cellulaire où l'on peut zoomer jusqu'aux
 cellules.
 
-État : une graine enfouie lève, verdit, ouvre ses cotylédons, descend sa racine et sort ses
-premières feuilles. Elles sont encore épaisses, et la plante ne sait ni se ramifier ni fleurir.
+État : une graine enfouie lève, verdit, ouvre ses cotylédons, descend sa racine et sort des feuilles
+minces, étage après étage. Ce sont encore des lanières sans nervure, et la plante ne sait ni se
+ramifier ni fleurir.
 
 ## Voir
 

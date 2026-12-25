@@ -58,20 +58,28 @@ collées, échelle du moment) sont dans `docs/Choix du projet.md`.
   monte, la racine descend), les feuilles ensuite, sans angle imposé. L'ancien jalon « phyllotaxie
   à 137,5° ± 5° » est abandonné comme objectif ; l'angle reste une mesure de vérification.
 
-## État (2026-12-24, après la refonte)
+## État (2026-12-25, après le lot des feuilles)
 
 Une graine entièrement enfouie lève, sa tige se redresse, ses cotylédons s'ouvrent et verdissent, sa
-racine descend droit, et la pointe, une fois à la lumière, sort des feuilles une par une le long de la
-tige. Mesuré sur quatre graines, 1000 pas, sans réglage propre à chacune :
+racine descend droit. À la lumière, la pointe sort des feuilles minces qui s'écartent de la tige, étage
+après étage, avec de la tige nue entre deux étages, et la plante grandit encore au pas 1000. Mesuré sur
+quatre graines, 1000 pas, sans réglage propre à chacune :
 
 | À 1000 pas | Graine 1 | Graine 2 | Graine 3 | Graine 4 |
 |---|---|---|---|---|
-| Cellules | 91 624 | 96 587 | 95 590 | 94 592 |
-| Hauteur au-dessus du sol | 216 | 210 | 204 | 223 |
-| Profondeur de la racine | 267 | 267 | 263 | 265 |
-| Longueur et largeur de la tige | 292 sur 22 | 295 sur 22 | 282 sur 20 | 303 sur 23 |
-| Feuilles de plus de 300 cellules, sans les cotylédons | 8 | 5 | 8 | 10 |
-| Centres vivants, tige et racine | 1 et 1 | 2 et 1 | 1 et 1 | 1 et 1 |
+| Cellules | 87 798 | 88 520 | 72 068 | 77 417 |
+| Hauteur au-dessus du sol | 238 | 278 | 233 | 265 |
+| Profondeur de la racine | 305 | 305 | 301 | 305 |
+| Longueur et largeur de la tige | 278 sur 26 | 270 sur 29 | 283 sur 25 | 290 sur 21 |
+| Feuilles de plus de 300 cellules, sans les cotylédons | 11 | 8 | 10 | 11 |
+| Épaisseur de ces feuilles | 4,7 à 7,1 | 4,4 à 7,9 | 4,6 à 7,0 | 4,1 à 7,6 |
+| Longueur de la plus longue | 143 | 114 | 89 | 91 |
+| Part de tige nue entre la première et la dernière feuille | 12 % | 12 % | 12 % | 17 % |
+| Sucre en réserve (150 000 au départ) | 545 000 | 418 000 | 438 000 | 414 000 |
+| Centres vivants, tige et racine | 2 et 1 | 1 et 1 | 1 et 1 | 2 et 1 |
+
+Avant ce lot, les feuilles étaient des langues pendantes de 11 à 22 d'épaisseur, et la plante s'arrêtait
+vers 900 pas, sa réserve épuisée.
 
 Les longueurs sont en diamètres d'une cellule qui vient de naître.
 
@@ -86,31 +94,31 @@ Exactement à l'envers, rien ne la fait pencher d'un côté : au pas 500, sa rac
 
 Du plus visible au moins visible.
 
-1. **Les feuilles sont épaisses** : des langues de 11 à 22 d'épaisseur pour les plus grandes, contre 8
-   à 9 pour les cotylédons, et elles pendent. Cause mesurée le 2026-12-24, avant la règle de lumière :
-   la feuille grandit moins vite que la pointe qui la porte (1 % contre 2,4 % de volume par pas), donc
-   la tige qui s'allonge étire sa base au lieu de la laisser sortir. Quatre réglages essayés ce
-   soir-là ne suffisent pas (`docs/Choix du projet.md`).
-2. **Peu de tige nue entre les feuilles.** Même cause : la base d'une feuille s'étire avec la tige.
-3. **La plante s'arrête vers 900 pas**, faute de sucre : la réserve de la graine s'épuise et les
-   feuilles épaisses coûtent plus qu'elles ne rapportent.
-4. **La pointe de tige peut se dédoubler** : deux bosses et deux centres au sommet de la graine 2 au
-   pas 1000. Cause pas cherchée.
-5. **La tige se troue en vieillissant.** Une de ses cellules internes sur onze borde un vide au pas
-   200, une sur quatre au pas 600, trois sur dix au pas 1000 ; la racine reste à une sur onze
-   (graine 1). Les bords des cotylédons s'effritent aussi.
-6. **Rien ne bouge tout seul** : pas de jour ni de nuit, pas de poids, pas de lumière de côté.
-7. **Aucune nouvelle pointe ne naît** : ni branche, ni racine latérale, ni fleur, ni graine.
+1. **Les feuilles sont des lanières** : ni vraie lame sur un pétiole, ni nervure, ni bord découpé. Trois
+   sur dix pendent (plus de 20 degrés sous l'horizontale au pas 1000).
+2. **Une feuille peut encore devenir géante** : sur le banc, une pointe sur huit (graine 5) met 43 % de ses
+   cellules dans une seule feuille. Rien ne dit à une feuille qu'elle a fini. Piste, pas vérifiée : un pied
+   plus large garde plus de cellules jeunes, qui l'élargissent encore.
+3. **Les feuilles naissent par vagues** : trois à cinq presque ensemble, puis une attente d'environ 200
+   pas. Une vraie pointe les sort une par une.
+4. **Quelques pieds s'étirent encore** le long de la tige, jusqu'à 42 de haut (graine 2), et ces
+   étages-là se touchent.
+5. **La pointe de tige peut se dédoubler** : deux centres au sommet des graines 1 et 4 au pas 1000. Cause
+   pas cherchée.
+6. **La tige se troue en vieillissant.** Une de ses cellules internes sur douze borde un vide au pas
+   200, une sur cinq au pas 600, un peu plus au pas 1000 ; la racine reste à une sur dix (les quatre
+   graines). Les bords des cotylédons s'effritent aussi.
+7. **Rien ne bouge tout seul** : pas de jour ni de nuit, pas de poids, pas de lumière de côté.
+8. **Aucune nouvelle pointe ne naît** : ni branche, ni racine latérale, ni fleur, ni graine.
 
 ## Suite proposée
 
 Rien n'est lancé. Dans l'ordre où cela se verrait le plus :
 
-1. Des feuilles plus rapides que leur pointe, puis fines. À mettre au point sur une pointe seule
-   avant la plante entière.
-2. Le jour, la nuit et le poids : la plante bouge enfin comme dans un timelapse.
-3. Des vaisseaux et des nervures, donc un sucre qui circule au lieu d'un pot commun.
-4. Une pointe qui peut renaître : branches, racines latérales, puis fleur et graine.
+1. Le jour, la nuit et le poids : la plante bouge enfin comme dans un timelapse.
+2. Des vaisseaux et des nervures, donc un sucre qui circule au lieu d'un pot commun, et une feuille qui
+   peut porter une vraie lame.
+3. Une pointe qui peut renaître : branches, racines latérales, puis fleur et graine.
 
 À garder à l'œil : des règles tirées du réel attendaient, éteintes, dans l'ancien moteur. Bloquées
 n'est pas réfutées, elles restent à reprendre ici quand leur tour viendra : vaisseaux creusés par
@@ -124,7 +132,11 @@ d'auxine, relais du signal des plastes à la pointe. Leur code et leurs mesures 
   1 à 7 : ce que montre la couleur ; C : coupe ; F : recadrer ; R : autre graine ; souris :
   tourner, monter, zoomer jusqu'aux cellules.
 - Film sans fenêtre : `geno_view --film dossier steps=1000 frames=150 size=720x960 modes=1`, avec
-  une ligne de mesures par image. `near=30` suit la pointe de près, `cut` ouvre la plante, et tout
-  gène se change par `nom=valeur`.
+  une ligne de mesures par image. `near=30` suit la pointe de près, `pitch=80` la regarde d'au-dessus,
+  `cut` ouvre la plante, et tout gène se change par `nom=valeur`.
+- `tip` (film et mesures) fait pousser une pointe seule, déjà à la lumière : le banc pour essayer une
+  règle de feuille en une trentaine de secondes. Toujours finir par la plante entière.
+- Ce qu'une règle apporte : `python tools/Bench.py "avec" "sans fibres" fibres=0` fait pousser huit pointes
+  avec et sans elle et donne les mesures côte à côte (une minute par jeu de gènes).
 - GIF ou planche depuis un film : `python tools/Film.py gif sortie.gif "Nom=dossier/1"`.
 - Mesures seules : `cargo run --release -p geno_plant --example grow -- steps=400 every=100`.

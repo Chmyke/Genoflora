@@ -54,6 +54,14 @@ contrainte ; un choix « pour avancer » se conteste librement. Séance de remis
   la plante d'aujourd'hui : des gènes réglés à la main peuvent lever tous les freins et remplir la
   mémoire du PC. À relever le jour où la plante approchera de l'échelle visée, elle aussi d'environ
   un million (Feuille de route) · code · Claude · 2026-12-25
+- La feuille suit les règles de la tige : ses pompes à auxine tournent avec sa courbure et, quatre fois
+  moins fort, avec la pesanteur ; aucune de ses faces ne prend d'avance sur l'autre · code · Claude ·
+  2026-12-25
+- La peau éclairée fait du sucre selon la surface qu'elle étale vraiment, et cinq fois plus qu'avant
+  (`sugar_made`) : la plante vit de ses feuilles au lieu d'épuiser sa graine · design · Claude ·
+  2026-12-25
+- Une pointe seule (`tip`) sert de banc d'essai des feuilles ; la plante entière reste le juge · code ·
+  Claude · 2026-12-25
 - Le génome sera réglé par une évolution sous pression physique (sucre mis en réserve), reportée
   après la refonte : elle a besoin d'une plante qui tient debout · code · Mickaël · 2026-12-21,
   ordre changé par Claude le 2026-12-24
@@ -74,6 +82,43 @@ contrainte ; un choix « pour avancer » se conteste librement. Séance de remis
   Claude (mandat de refonte) · 2026-12-24
 
 ## Journal des décisions
+
+### Des feuilles minces qui s'écartent (2026-12-25, « continue sur ce que tu penses être le mieux »)
+
+Constat : la refonte donnait une plantule, mais ses feuilles étaient des langues épaisses et pendantes, sans
+tige nue entre elles, et la plante s'arrêtait vers 900 pas faute de sucre.
+
+Ce qui a changé, et ce que chaque règle apporte, mesuré en la retirant :
+
+- **La feuille suit la règle de la tige** : la courbure et la pesanteur tournent ses pompes à auxine, et
+  l'auxine presse son allongement. Sans la courbure, les feuilles s'enroulent autour de la tige (plus
+  larges que longues) ; sans la pesanteur, elles se vrillent et pendent.
+- **Une frontière autour du pied** : la tige y grandit et y cède à peine. Sans elle, les pieds s'étirent
+  sur 50 à 100 diamètres de cellule et la pointe meurt.
+- **Un jeune organe en retient d'autres** autour de lui. Sans cela, sept pointes sur huit n'ont presque
+  plus de tige nue entre leurs feuilles.
+- **Des fibres d'une face à l'autre**, et **les deux faces gardées à parts égales** toute la vie de la
+  feuille. Sans l'une ou sans l'autre, la plus grande feuille est presque deux fois plus grosse (valeur du
+  milieu sur huit pointes), et une plante sur quatre en fait une de 40 000 cellules. Avec les deux, cela
+  arrive encore : une pointe sur huit.
+- **La surface éclairée est comptée pour ce qu'elle est** : une plaque, pas une boule.
+- **Un défaut corrigé** : le signal du pied grandissait sans fin et figeait la plante.
+- **Un outil** : `tools/Bench.py` fait pousser les mêmes graines avec et sans une règle.
+
+91 gènes en service (89 avant : quatre retirés, six ajoutés).
+
+Essayé et jeté :
+
+- avance d'une face sur l'autre, qui s'inverse avec l'âge, et redressement réservé aux faces : trois
+  gènes, et des feuilles toujours enroulées ou rabattues au sol ;
+- pesanteur aussi forte que dans la tige : feuilles en chandelier, coudées et déchirées ;
+- frontière plus étroite, recrutement plus court, pointe moins retenue, auxine qui porte plus loin :
+  feuilles en coquille, pointe morte ou aucun effet ;
+- tige qui attend près d'un pied pour s'allonger plus tard : aucune tige nue de plus.
+
+Comment annuler : `git revert` du lot (« Leaves: thin blades that head away from the stem »). Une règle
+seule s'éteint par son gène : `pin_gravity_leaf=0`, `node_half=1e6` (frontière), `organ_apart=1e6`,
+`fibres=0`, `face_evens=0`.
 
 ### Refonte du moteur (2026-12-24, mandat de Mickaël)
 

@@ -1,7 +1,8 @@
 # Le modèle
 
-Comment la plante pousse depuis la refonte du 2026-12-24. Un seul moteur, `crates/geno_plant` ; la
-vue `crates/geno_view` lit les cellules et ne les modifie jamais. Aucune règle ne décrit une forme.
+Comment la plante pousse depuis la refonte du 2026-12-24 et le lot des feuilles du 2026-12-25. Un seul
+moteur, `crates/geno_plant` ; la vue `crates/geno_view` lit les cellules et ne les modifie jamais.
+Aucune règle ne décrit une forme.
 
 ## Un pas de la vie de la plante
 
@@ -11,7 +12,7 @@ vue `crates/geno_view` lit les cellules et ne les modifie jamais. Aucune règle 
 | 2 | `signals.rs` | Chaque cellule fabrique, perd et passe huit signaux à celles qu'elle touche. |
 | 3 | `fate.rs` | Chaque cellule lit ce qu'elle porte et ce que ses voisines lui montrent, puis mûrit, fonde un organe, grandit ou se divise. |
 | 4 | `mechanics.rs`, `solve.rs` | Les parois ont grandi : tout le tissu prend la forme où elles tirent le moins. |
-| 5 | `plant.rs` | Le sucre fait par la peau éclairée et celui que la croissance a coûté sont comptés. |
+| 5 | `plant.rs` | Le sucre fait par la peau éclairée, selon la surface qu'elle étale vraiment, et celui que la croissance a coûté sont comptés. |
 
 `tissue.rs` tient les cellules et leurs divisions, `embryo.rs` pose l'embryon de la graine,
 `genome.rs` donne les gènes avec leur explication (un gène se change sur la ligne de commande,
@@ -25,6 +26,8 @@ vue `crates/geno_view` lit les cellules et ne les modifie jamais. Aucune règle 
   (gradient conjugué, aidé par des blocs rigides de cellules) : ce qui se passe à un bout arrive à
   l'autre dans le même pas. Le tissu ne va jamais vers un état plus tendu.
 - Les parois jeunes **cèdent** : elles prennent une part de la forme imposée, puis se figent avec l'âge.
+  Autour du pied d'un organe, celles de la tige ne cèdent presque pas : le pied reste court. Dans
+  l'organe, des fibres les retiennent d'une face à l'autre.
 - La peau est une feuille close, tendue, qui se divise dans son plan et résiste à la courbure.
 - Une cellule gonfle là où aucune voisine ne la tient : sans cela, la racine se creuse.
 
@@ -39,10 +42,14 @@ vue `crates/geno_view` lit les cellules et ne les modifie jamais. Aucune règle 
 | Dans le noir, ces pompes s'arrêtent : sous terre, la pointe ne fonde aucune feuille | PIN1 quitte la membrane à l'obscurité, la pointe cesse de faire des feuilles | [Yoshida 2011](https://pmc.ncbi.nlm.nih.gov/articles/PMC3134086), résumé lu |
 | Le centre est sourd à l'auxine, seul un anneau mince l'entend | MONOPTEROS muet au centre | souvenir |
 | Là où l'auxine culmine, la peau fonde un organe, qui la draine ensuite vers l'intérieur | Ébauche de feuille et sa première nervure | souvenir |
-| Deux faces par organe, réglées par le côté qui regarde la pointe | HD-ZIPIII et KANADI | souvenir |
-| Le pied d'un organe garde ses cellules jeunes et la lame étroite | Pétiole, maturation de la pointe vers la base | souvenir |
-| Grains lourds dans les cellules qui s'allongent : l'auxine descend, la tige se redresse, la racine plonge | Statolithes | [Friml 2002](https://www.doi.org/10.1038/415806A) |
-| Une cellule sent la courbure de son axe et la corrige | Proprioception des tiges | souvenir |
+| Un jeune organe retient les cellules voisines d'en fonder un autre : c'est ce qui laisse de la tige nue entre deux étages | AHP6, inhibiteur mobile | [Besnard 2014](https://pmc.ncbi.nlm.nih.gov/articles/PMC4091322), résumé lu |
+| Autour du pied d'un organe, la tige grandit peu, cède peu et entend moins l'auxine | Frontière CUC et LOB, qui retient le brassinostéroïde | [Bell 2012](https://pmc.ncbi.nlm.nih.gov/articles/PMC3529045) |
+| L'auxine relâche les parois de la tige et de la feuille, qui s'allongent plus vite là où elle s'amasse | Parois des ébauches assouplies par l'auxine | [Sassi 2014](https://hal.archives-ouvertes.fr/hal-01074821) |
+| Deux faces par organe, réglées par le côté qui regarde la pointe, puis gardées à parts égales par un signal mobile | HD-ZIPIII et KANADI, petits ARN mobiles | [Skopelitis 2017](https://pubmed.ncbi.nlm.nih.gov/29107557), résumé lu |
+| Des fibres tendues d'une face à l'autre empêchent les parois de céder dans l'épaisseur | Cellulose guidée par les microtubules, qui garde la feuille plate | [Zhao 2020](https://pmc.ncbi.nlm.nih.gov/articles/PMC7575199), résumé lu |
+| Le pied d'un organe garde ses cellules jeunes et la lame étroite | Pétiole ; les divisions s'arrêtent à distance du pied, tenue par un signal mobile (KLU) | [Kazama 2010](https://www.pubmed.gov/20657185/), [Anastasiou 2007](https://jeti.uni-freiburg.de/papers/Anastasiou_et_al_2007.pdf), résumés lus |
+| Grains lourds dans les cellules qui s'allongent : l'auxine descend, la tige se redresse, la racine plonge ; la feuille en a moins et se relève doucement | Statolithes ; dans une vraie feuille, l'effet se voit surtout au noir | [Friml 2002](https://www.doi.org/10.1038/415806A), [Mano 2006](https://doi.org/10.1093/pcp/pci237), résumé lu |
+| Une cellule sent la courbure de son axe et la corrige, dans la tige, la racine et la feuille | Proprioception ; montrée sur des tiges et une feuille composée | [Bastien 2013](https://hal.inrae.fr/view/index/identifiant/hal-00964714), [Rivière 2020](https://www.biorxiv.org/content/10.1101/2020.02.27.967513v1.full.pdf+html), résumés lus |
 | À l'obscurité la tige s'allonge plus et mûrit moins vite | Étiolement (PIF) | [Gendreau 1997](https://pmc.ncbi.nlm.nih.gov/articles/PMC158305) |
 | Une cellule écrasée ne grandit plus, une cellule sous pression étire ses parois | Lockhart | souvenir |
 
@@ -58,13 +65,27 @@ vue `crates/geno_view` lit les cellules et ne les modifie jamais. Aucune règle 
 
 ## Leçons payées cher
 
+- **Avant d'inventer une règle pour un organe, essayer celle qu'une autre partie suit déjà.** Trois
+  gènes propres aux feuilles (avance d'une face, inversion, redressement) ne les empêchaient pas de
+  s'enrouler autour de la tige. Leur donner la règle de la tige l'a fait, et a rendu les trois inutiles.
+- **Regarder d'au-dessus.** De côté, des feuilles enroulées passaient pour un fouillis ; vues d'en haut
+  (`pitch=80`), elles partaient de travers dès leur naissance, parce qu'un côté recevait plus d'auxine
+  que l'autre. La vraie feuille connaît la même inégalité
+  ([Chitwood 2012](https://pubmed.ncbi.nlm.nih.gov/22722959/), résumé lu).
+- **Un signal doit se perdre par chaque paroi où il se prend.** Celui du pied des feuilles recevait de la
+  tige sans rien lui rendre : il a grandi sans fin et figé toute la plante au pas 370, sans un mot. Un
+  test le garde.
+- **Une règle ajoutée se juge en la retirant, et sur huit graines.** Les fibres semblaient amincir la
+  feuille ; sans elles, elle est tout aussi mince, mais la plus grande est presque deux fois plus grosse.
+  Sur une graine, le hasard suffit à faire croire l'un ou l'autre. `tools/Bench.py` fait cette mesure.
+
 - **Une seule cellule mal tenue peut arrêter toute la plante.** L'équilibre n'accepte un pas que si
   la tension totale baisse. Un déplacement bridé à la main sur trente cellules la faisait monter, et
   43 000 autres ne bougeaient plus. On ne corrige jamais après coup le résultat du solveur.
 - **Un creux dans le tissu vient des règles, pas du réglage.** Éloigner une cellule du bord d'un trou
   l'agrandit. Il a fallu que la cellule gonfle vers le vide.
 - **Une feuille doit grandir plus vite que la pointe qui la porte.** Sinon la pointe l'avale et elle
-  reste une crête sur la tige. C'est la cause mesurée des feuilles épaisses.
+  reste une crête épaisse sur la tige.
 - **Vérifier l'état de départ, pas seulement l'arrivée.** Pendant une journée, les cotylédons
   dépassaient du sol dès le premier pas : la graine ne levait pas, elle était déjà levée. Un test le
   garde maintenant.
