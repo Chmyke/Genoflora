@@ -71,6 +71,15 @@ impl Camera {
     }
 }
 
+/// The whole plant and the surface of the soil.
+pub fn framing(scene: &Scene, aspect: f32) -> Camera {
+    Camera::framing(
+        scene.low.min(scene.low.with_y(-56.0)),
+        scene.high.max(scene.high.with_y(24.0)),
+        aspect,
+    )
+}
+
 #[repr(C)]
 #[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
 struct View {

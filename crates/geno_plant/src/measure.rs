@@ -234,3 +234,53 @@ pub fn report(p: &Plant) -> Report {
     r.bare = bare(&r.organs);
     r
 }
+
+/// How smoothly the plant moves. A real one never jumps: what a cell does in one step, it nearly does
+/// in the next. Read at every step, whatever the pace of the film.
+#[derive(Clone, Debug, Default)]
+pub struct Motion {
+    pos: Vec<Vec3>,
+    moves: Vec<Vec3>,
+    /// Worst jolt since the last telling, and the step it happened.
+    worst: (f32, u32),
+    sum: f64,
+    steps: u32,
+}
+
+impl Motion {
+    /// Looks at the plant after a step. The jolt of a step is how much the moves of the cells above
+    /// the soil changed since the step before, cells that divided left out.
+    pub fn watch(&mut self, p: &Plant) {
+        let t = &p.tissue;
+        let moves: Vec<Vec3> = t
+            .pos
+            .iter()
+            .zip(&self.pos)
+            .map(|(now, was)| *now - *was)
+            .collect();
+        let (mut sum, mut n) = (0.0f64, 0.0f64);
+        for (i, (now, was)) in moves.iter().zip(&self.moves).enumerate() {
+            if t.pos[i].y > 0.0 && t.cells[i].birth + 3 < p.step {
+                sum += f64::from(now.distance_squared(*was));
+                n += 1.0;
+            }
+        }
+        if n > 0.0 {
+            let jolt = (sum / n).sqrt();
+            self.sum += jolt;
+            self.steps += 1;
+            if jolt as f32 > self.worst.0 {
+                self.worst = (jolt as f32, p.step);
+            }
+        }
+        (self.pos, self.moves) = (t.pos.clone(), moves);
+    }
+
+    /// The mean and the worst jolt since the last telling, in cell diameters per step.
+    pub fn told(&mut self) -> String {
+        let mean = self.sum / f64::from(self.steps.max(1));
+        let text = format!("jolt {mean:.3} worst {:.3} at {}", self.worst.0, self.worst.1);
+        (self.worst, self.sum, self.steps) = ((0.0, 0), 0.0, 0);
+        text
+    }
+}

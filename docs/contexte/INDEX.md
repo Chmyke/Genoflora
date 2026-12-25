@@ -6,6 +6,7 @@
 | Comment la plante pousse : tissu, signaux, règles et leurs causes réelles, leçons | `docs/Modèle.md` |
 | Choix du projet : cœur, pesé, pour avancer, écarté, et comment annuler | `docs/Choix du projet.md` |
 | Comment la recherche modélise une plante cellule par cellule (sources) | `docs/Modèles scientifiques de plantes.md` |
+| Le réel pour juger après coup : échelle, timelapses, chiffres publiés | `docs/Vraie plante.md` |
 | Idée de départ, existant, références (2026-11-24) | `docs/Note de faisabilité.md` |
 | Images de ce qui a émergé | `docs/images/` |
 

@@ -131,12 +131,18 @@ d'auxine, relais du signal des plastes à la pointe. Leur code et leurs mesures 
 - `tools/Lancer la vue.ps1` ouvre la fenêtre. Espace : pause ; flèches haut et bas : vitesse ;
   1 à 7 : ce que montre la couleur ; C : coupe ; F : recadrer ; R : autre graine ; souris :
   tourner, monter, zoomer jusqu'aux cellules.
-- Film sans fenêtre : `geno_view --film dossier steps=1000 frames=150 size=720x960 modes=1`, avec
-  une ligne de mesures par image. `near=30` suit la pointe de près, `pitch=80` la regarde d'au-dessus,
-  `cut` ouvre la plante, et tout gène se change par `nom=valeur`.
+- Film sans fenêtre : `geno_view --film dossier views=side,top,tip,cut steps=1000`. Une seule pousse, une
+  vidéo par vue, quelques images arrêtées, et dans `measures.txt` une ligne de mesures par image. Vues :
+  `side`, `top`, `cut` (ouverte), `tip` et `root` (de près, `near=30`), `tipcut`, `rootcut` ; `side:4`
+  montre une autre couleur ; tout gène se change par `nom=valeur`.
+- Quatre graines d'un coup : `python tools/Film.py seeds dossier steps=1000`.
+- Les à-coups (`jolt`, dans les mesures) : de combien le mouvement des cellules hors de terre change d'un pas
+  au suivant, en diamètres de cellule. Une vraie plante ne saute pas.
 - `tip` (film et mesures) fait pousser une pointe seule, déjà à la lumière : le banc pour essayer une
   règle de feuille en une trentaine de secondes. Toujours finir par la plante entière.
 - Ce qu'une règle apporte : `python tools/Bench.py "avec" "sans fibres" fibres=0` fait pousser huit pointes
   avec et sans elle et donne les mesures côte à côte (une minute par jeu de gènes).
-- GIF ou planche depuis un film : `python tools/Film.py gif sortie.gif "Nom=dossier/1"`.
+- Depuis un film : `python tools/Film.py gif sortie.gif "Nom=dossier/side.mp4"`, `strip` pour des images qui se
+  suivent, `board` pour une planche.
+- Le réel, pour comparer : `docs/Vraie plante.md` (timelapses, chiffres publiés, échelle du modèle).
 - Mesures seules : `cargo run --release -p geno_plant --example grow -- steps=400 every=100`.

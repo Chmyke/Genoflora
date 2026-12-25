@@ -2,21 +2,26 @@
 //!
 //! Usage: geno_view [gene=value ...]
 //!            opens the window
-//!        geno_view --film <dir> [steps=1500] [frames=150] [size=720x960] [modes=1] [turn=0]
-//!                  [near=0] [pitch=9] [cut] [tip] [gene=value ...]
-//!            grows a plant without a window and writes one picture per colour (dir/<mode>/0001.png)
-//!            every steps/frames steps, with one line of measures each. The camera backs off as the
-//!            plant grows (`turn`: degrees it turns over the film; `near`: follows the shoot tip,
-//!            seeing that many cells around it; `tip`: a shoot tip alone instead of a seed).
+//!        geno_view --film <dir> [views=side] [steps=1000] [frames=250] [stills=6] [size=720x960]
+//!                  [turn=0] [near=30] [tip] [gene=value ...]
+//!            grows one plant without a window and films it from several places at once: a video per
+//!            view (dir/<view>.mp4), `stills` pictures of it (dir/<view>/<step>.png) and a line of
+//!            measures per picture (dir/measures.txt). Needs ffmpeg.
+//!            Views, separated by commas: side, top, cut (opened along its axis), tip and root (`near`
+//!            cells around the tip of the shoot or of the root), tipcut, rootcut. `view:4` shows
+//!            another colour, numbered as the keys. `turn`: degrees the cameras turn over the film;
+//!            `tip` alone: a shoot tip instead of a seed.
 //!
 //! Keys: space pauses, right arrow runs one step, up and down change the pace, 1 to 7 choose what
 //! the colour shows, C cuts the plant open, F follows the plant again, R sows another seed.
 //! Mouse: left drag turns, right drag moves up and down, wheel zooms.
 
+mod film;
+
 use geno_plant::{Genome, Plant};
 use geno_view::pace::Pace;
 use geno_view::scene::{Mode, Scene};
-use geno_view::{Camera, Renderer, STILL, card, open, png};
+use geno_view::{Camera, Renderer, framing, open};
 use std::sync::{Arc, Mutex, mpsc};
 use std::time::Duration;
 use winit::application::ApplicationHandler;
@@ -26,101 +31,6 @@ use winit::keyboard::{KeyCode, PhysicalKey};
 use winit::window::{Window, WindowId};
 
 type Failure = Box<dyn std::error::Error>;
-
-fn film(args: &[String]) -> Result<(), Failure> {
-    let dir = std::path::Path::new(args.first().ok_or("missing output folder")?);
-    let (mut steps, mut frames, mut size) = (1500u32, 150u32, (720u32, 960u32));
-    let (mut modes, mut turn, mut cut, mut near, mut pitch) =
-        (vec![Mode::Natural], 0.0f32, false, 0.0f32, None);
-    let (mut g, mut start) = (Genome::default(), Plant::seed as fn(Genome) -> Plant);
-    for arg in &args[1..] {
-        match arg.split_once('=') {
-            Some(("steps", v)) => steps = v.parse()?,
-            Some(("frames", v)) => frames = v.parse()?,
-            Some(("turn", v)) => turn = v.parse()?,
-            Some(("near", v)) => near = v.parse()?,
-            Some(("pitch", v)) => pitch = Some(v.parse::<f32>()?.to_radians()),
-            Some(("size", v)) => {
-                let (w, h) = v.split_once('x').ok_or("size is WIDTHxHEIGHT")?;
-                size = (w.parse()?, h.parse()?);
-            }
-            Some(("modes", v)) => {
-                let one = |n: &str| -> Result<Mode, Failure> {
-                    let n = n.parse::<usize>()?.wrapping_sub(1);
-                    Ok(*Mode::ALL.get(n).ok_or("modes go from 1 to 7")?)
-                };
-                modes = v.split(',').map(one).collect::<Result<_, _>>()?;
-            }
-            None if arg == "cut" => cut = true,
-            None if arg == "tip" => start = Plant::tip,
-            Some((name, v)) => g.set(name, v)?,
-            None => return Err(format!("unknown argument {arg}").into()),
-        }
-    }
-    for &mode in &modes {
-        std::fs::create_dir_all(dir.join((mode as u32 + 1).to_string()))?;
-    }
-    let (device, queue) = card()?;
-    let mut renderer = Renderer::new(device, queue, STILL);
-    let mut plant = start(g);
-    let every = (steps / frames.max(1)).max(1);
-    let aspect = size.0 as f32 / size.1 as f32;
-    let mut camera: Option<Camera> = None;
-    let mut pictures = 0;
-    for frame in 0..=frames {
-        let scene = Scene::of(&plant, Mode::Natural, cut);
-        let mut wanted = framing(&scene, aspect);
-        if let (true, Some(tip)) = (near > 0.0, scene.tips[0]) {
-            wanted = Camera {
-                distance: near / 0.5,
-                target: tip,
-                ..wanted
-            };
-        }
-        let c = camera.get_or_insert(wanted);
-        // Smooth, yet quick enough for a seedling that shoots up: it stays whole in the picture.
-        let share = if near > 0.0 {
-            1.0
-        } else {
-            1.0 - 0.9f32.powi(every as i32)
-        };
-        c.follow(&wanted, share);
-        c.pitch = pitch.unwrap_or(c.pitch);
-        c.cut = cut;
-        c.yaw = wanted.yaw + turn.to_radians() * frame as f32 / frames.max(1) as f32;
-        for &mode in &modes {
-            let rgba = renderer.still(&Scene::of(&plant, mode, cut), c, size.0, size.1)?;
-            let to = dir
-                .join((mode as u32 + 1).to_string())
-                .join(format!("{frame:04}.png"));
-            std::fs::write(to, png::encode(size.0, size.1, &rgba))?;
-        }
-        pictures += 1;
-        println!("{}", geno_plant::measure::report(&plant));
-        if plant.is_too_big() {
-            println!("stopped at step {}: too many cells", plant.step);
-            break;
-        }
-        if frame < frames {
-            (0..every).for_each(|_| plant.step());
-        }
-    }
-    println!(
-        "{}: {pictures} pictures, {} cells",
-        dir.display(),
-        plant.tissue.len()
-    );
-    Ok(())
-}
-
-/// The whole plant and the surface of the soil.
-fn framing(scene: &Scene, aspect: f32) -> Camera {
-    Camera::framing(
-        scene.low.min(scene.low.with_y(-56.0)),
-        scene.high.max(scene.high.with_y(24.0)),
-        aspect,
-    )
-}
 
 /// What the window asks of the thread that grows the plant.
 struct Orders {
@@ -357,7 +267,7 @@ impl ApplicationHandler for App {
 fn main() -> Result<(), Failure> {
     let args: Vec<String> = std::env::args().skip(1).collect();
     if args.first().is_some_and(|a| a == "--film") {
-        return film(&args[1..]);
+        return film::film(&args[1..]);
     }
     let mut genome = Genome::default();
     for arg in &args {

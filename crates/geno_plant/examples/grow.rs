@@ -2,7 +2,10 @@
 //! Usage: grow [tip] [steps=1000] [every=100] [gene=value ...]
 //!        tip: a shoot tip alone, in the light, instead of a seed
 
-use geno_plant::{Genome, Plant, measure::report};
+use geno_plant::{
+    Genome, Plant,
+    measure::{Motion, report},
+};
 
 fn main() -> Result<(), String> {
     let (mut g, mut steps, mut every) = (Genome::default(), 1000u32, 100u32);
@@ -20,9 +23,10 @@ fn main() -> Result<(), String> {
         }
     }
     let mut p = start(g);
+    let mut motion = Motion::default();
     for s in 0..=steps {
         if s.is_multiple_of(every.max(1)) {
-            println!("{}", report(&p));
+            println!("{} | {}", report(&p), motion.told());
         }
         if p.is_too_big() {
             return Err(format!("stopped at step {s}: {} cells", p.tissue.len()));
