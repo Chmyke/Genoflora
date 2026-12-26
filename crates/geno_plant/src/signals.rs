@@ -161,6 +161,7 @@ pub fn exchange(t: &mut Tissue, g: &Genome) {
                 } else {
                     g.restraint_half_root
                 },
+                seeks: if c.shoot { 0.0 } else { g.centre_auxin },
                 eases: if c.shoot { g.crown_eases } else { 1.0 },
                 new: (1.0 - c.age / g.organ_open).max(0.0),
                 ease: ease[at.clone()].iter().sum(),
@@ -251,6 +252,8 @@ struct Fixed {
     /// Dose of restraint that halves the centre's hold.
     half: f32,
     eases: f32,
+    /// Dose of auxin under which the centre of the root hardly holds.
+    seeks: f32,
     /// 1 when the organ is founded, 0 once its faces are set.
     new: f32,
     ease: f32,
@@ -270,7 +273,10 @@ fn turn_over(c: &[f32; 8], near: &[f32; 8], pumped: f32, f: &Fixed, g: &Genome) 
     // for so much young skin, whatever the size of the tip.
     let need = g.centre_half
         * (1.0 + restraint / (f.half * (1.0 - f.eases + f.eases * crown)).max(1e-3))
-        * (1.0 + (g.crown_half / crown.max(1e-3)).powi(2));
+        * (1.0 + (g.crown_half / crown.max(1e-3)).powi(2))
+        // The centre of the root holds where auxin gathers.
+        * (1.0 + (f.seeks / auxin.max(1e-3)).powi(2))
+        / (1.0 + f.seeks * f.seeks);
     // The state is kept up by the cell and the cells around together: stray cells lose it, a spot
     // holds as one.
     let around = 0.5 * (centre + near[0] / f.ease.max(1e-3));

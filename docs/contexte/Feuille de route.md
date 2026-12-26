@@ -58,7 +58,7 @@ collées, échelle du moment) sont dans `docs/Choix du projet.md`.
   monte, la racine descend), les feuilles ensuite, sans angle imposé. L'ancien jalon « phyllotaxie
   à 137,5° ± 5° » est abandonné comme objectif ; l'angle reste une mesure de vérification.
 
-## État (2026-12-26, après la tige qui se redresse par la croissance)
+## État (2026-12-26, après la racine qui garde le bas)
 
 Une graine entièrement enfouie lève sur une tige fine, qui oscille puis se redresse ; ses cotylédons s'ouvrent
 et verdissent, sa racine descend. La pointe sort ensuite des feuilles minces. Mesuré sur quatre graines, 1000
@@ -66,15 +66,15 @@ pas, sans réglage propre à chacune :
 
 | À 1000 pas | Graine 1 | Graine 2 | Graine 3 | Graine 4 |
 |---|---|---|---|---|
-| Cellules | 54 747 | 56 111 | 59 117 | 53 555 |
-| Hauteur au-dessus du sol, feuilles comprises | 474 | 471 | 470 | 482 |
-| Profondeur de la racine | 728 | 875 | 872 | 864 |
-| Longueur et largeur de la tige | 495 sur 34 | 488 sur 45 | 482 sur 59 | 505 sur 38 |
-| Feuilles de plus de 300 cellules, sans les cotylédons | 8 | 12 | 9 | 8 |
-| Épaisseur de ces feuilles | 3,8 à 5,4 | 3,7 à 4,5 | 3,7 à 5,2 | 3,4 à 4,6 |
-| Part de tige nue entre la première et la dernière feuille | 7 % | 15 % | 6 % | 10 % |
-| Sucre en réserve (150 000 au départ) | 985 000 | 937 000 | 923 000 | 948 000 |
-| Centres vivants, tige et racine | 3 et 1 | 1 et 1 | 4 et 1 | 3 et 1 |
+| Cellules | 56 465 | 55 288 | 58 081 | 47 688 |
+| Hauteur au-dessus du sol, feuilles comprises | 493 | 518 | 503 | 459 |
+| Profondeur de la racine | 837 | 782 | 766 | 813 |
+| Longueur et largeur de la tige | 523 sur 51 | 525 sur 70 | 525 sur 53 | 494 sur 43 |
+| Feuilles de plus de 300 cellules, sans les cotylédons | 7 | 7 | 11 | 5 |
+| Épaisseur de ces feuilles | 3,9 à 5,1 | 3,2 à 5,5 | 3,4 à 5,8 | 3,6 à 4,4 |
+| Part de tige nue entre la première et la dernière feuille | 14 % | 12 % | 6 % | 1 % |
+| Sucre en réserve (150 000 au départ) | 1 135 000 | 981 000 | 1 015 000 | 955 000 |
+| Centres vivants, tige et racine | 2 et 1 | 2 et 1 | 3 et 1 | 2 et 1 |
 
 La largeur de tige compte aussi ses ondulations.
 
@@ -85,24 +85,26 @@ Une cellule torturée ne fige plus la plante : le tissu trouve son repos à chaq
 Au noir (`sky=0`), elle fait une longue tige pâle aux cotylédons fermés, sept à huit fois plus haute au pas 300. Elle y serpente plus qu'avant.
 
 Penchée à 150 degrés, presque à l'envers, elle lève : sa tige fait demi-tour, sort de terre et verdit vers le pas 600
-(graine 1 filmée). Couchée, elle se redresse aussi, avec un petit nœud au coude. Exactement à l'envers (`tilt=180`),
+(graine 1 filmée). Couchée, elle se redresse aussi ; sa racine dépasse d'abord la verticale, puis revient. Exactement à l'envers (`tilt=180`),
 elle échoue encore : la racine redescend, la tige amorce son virage, mais n'est pas sortie de terre au pas 600.
+
+Sur huit graines, la racine reste entre 5 et 12 degrés de la verticale en moyenne, du pas 320 au pas 1000, 25 au pire.
 
 ## Ce qui reste faible
 
 Du plus visible au moins visible.
 
-- **Une racine peut perdre le bas en vieillissant** : celle de la graine 1 finit à l'horizontale au pas 1000. Cause
-  pas cherchée.
+- **Un œil neuf n'y voit pas de vraies feuilles** : des languettes et des moignons, sous un sommet nu et épais. Il reconnaît
+  une plantule au pas 164, puis pense à une asperge. Les quatre graines se ressemblent trop, penchées du même côté.
 - **Exactement à l'envers, la tige tourne trop lentement** pour sortir de terre (ci-dessus).
-- **La pointe de tige est sur le fil** : elle s'éteint (vu avant ce lot sur la graine 5) ou se dédouble (trois
-  graines sur quatre au pas 1000, jusqu'à quatre centres). Son frein porte à environ 8 cellules et plafonne. Quatre règles
+- **La pointe de tige est sur le fil** : elle s'éteint (vu avant ce lot sur la graine 5) ou se dédouble (quatre
+  graines sur quatre au pas 1000, jusqu'à trois centres). Son frein porte à environ 8 cellules et plafonne. Quatre règles
   essayées au tour 4 et jetées (« Choix du projet ») : chacune échange le dédoublement contre l'extinction. À chercher : ce
   qui fixe la taille du dôme.
 - **La tige est un quart plus courte** depuis que la racine a sa fontaine d'auxine. Cause supposée, pas prouvée.
 - **La racine est creuse** : 20 à 24 % de ses cellules internes bordent un vide au pas 400. Cause pas trouvée.
 - **Les feuilles et les cotylédons sont petits pour cette tige**, et les étages de feuilles, serrés au sommet.
-- **Des à-coups restent** : 0,02 à 0,04 en moyenne, 0,34 au pire (pas 25), relevés une image sur quatre pas.
+- **Des à-coups restent** : 0,02 à 0,04 en moyenne, 0,40 au pire (vers le pas 38), relevés une image sur quatre pas.
 - **Les parois tirent trois fois plus** : 8 % de leur repos au pas 1000. Cause pas trouvée.
 
 Les défauts qui suivent datent du lot des feuilles ; leurs chiffres n'ont pas été remesurés.

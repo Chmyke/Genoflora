@@ -100,6 +100,10 @@ fn pack(g: &Genome, part: impl Fn(Vec3) -> Option<Part>) -> Tissue {
                         if (p.y > TOP - 2.0 && r < 2.6) || (p.y < FOOT + 5.0 && r < 2.6) {
                             cell.centre = 0.9;
                         }
+                        // The mother left auxin at the end of the radicle: it is where its centre sits.
+                        if root_tip {
+                            cell.auxin = 1.0;
+                        }
                         if !shoot_tip && !root_tip {
                             cell.age = 0.1;
                         }

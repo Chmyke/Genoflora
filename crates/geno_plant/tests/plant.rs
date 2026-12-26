@@ -493,3 +493,46 @@ fn a_stem_pointing_down_turns_up() {
         .normalize_or_zero();
     assert!(heads.y > 0.5, "the tip of the stem heads {:.2} up", heads.y);
 }
+
+/// WHY: the centre of the root drifted to one side of its tip, which turned after it: in the long run a
+/// root lay flat, though its tip still felt gravity. Here half of the centre is put out by hand.
+#[test]
+fn a_root_whose_centre_is_pushed_aside_comes_back_down() {
+    let young = |t: &Tissue| -> Vec<usize> {
+        (0..t.len())
+            .filter(|&i| !t.cells[i].shoot && t.cells[i].age <= 0.0)
+            .collect()
+    };
+    let (mut sum, mut n) = (0.0, 0.0);
+    for seed in [1.0, 2.0] {
+        let mut plant = grow(
+            Genome {
+                seed,
+                ..Genome::default()
+            },
+            60,
+        )
+        .plant;
+        let t = &mut plant.tissue;
+        let middle = mean(young(t).into_iter().map(|i| t.pos[i])).x;
+        for (c, at) in t.cells.iter_mut().zip(&t.pos) {
+            if !c.shoot && at.x < middle {
+                c.centre = 0.0;
+            }
+        }
+        for step in 1..=160 {
+            plant.step();
+            if step >= 80 && step % 20 == 0 {
+                let t = &plant.tissue;
+                let tip = young(t);
+                assert!(tip.len() > 100, "only {} young cells left", tip.len());
+                // In the root `along` points away from the tip.
+                let heads = mean(tip.into_iter().map(|i| t.turn[i] * -t.cells[i].along));
+                sum += heads.normalize_or_zero().dot(Vec3::NEG_Y).acos().to_degrees();
+                n += 1.0;
+            }
+        }
+    }
+    let lean = sum / n;
+    assert!(lean < 20.0, "the root heads {lean} degrees away from down");
+}

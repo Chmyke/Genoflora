@@ -52,7 +52,10 @@ genome! {
     /// Restraint that doubles that need.
     restraint_half = 0.42;
     /// The same in the root, whose pair of signals is another one (CLE40 and WOX5).
-    restraint_half_root = 0.8;
+    restraint_half_root = 0.55;
+    /// Dose of auxin under which the centre of the root hardly holds: it settles where auxin gathers
+    /// (PLETHORA).
+    centre_auxin = 0.6;
     /// Spread of the centre state to touching cells.
     centre_spread = 0.005;
     /// Making, decay and spread of the restraint.

@@ -83,6 +83,29 @@ contrainte ; un choix « pour avancer » se conteste librement. Séance de remis
 
 ## Journal des décisions
 
+### Une racine qui garde le bas en vieillissant (2026-12-26, boucle, tour 5)
+
+Constat : au pas 1000, la racine de la graine 1 pointait à 104 degrés du bas, et les autres serpentaient. Mesuré : la pointe
+sentait toujours la pesanteur, mais son centre dérivait d'un côté et elle tournait après lui (corrélation de -0,68 avec les
+40 pas suivants, de -0,55 avec les 40 d'avant ; la géométrie d'une pointe courbée en explique une part).
+
+- **Le centre de la racine tient là où l'auxine s'accumule** (`centre_auxin`), et son frein est plus serré
+  (`restraint_half_root` 0,8 devient 0,55). Le frein seul éteint la racine sur trois graines sur trois.
+- **Le bout de la radicule porte de l'auxine dès la graine** : l'embryon naissait sans en avoir, et le centre mourait.
+
+Angle moyen avec la verticale, pas 320 à 1000, graines 1, 2 et 3 : 52, 24, 16 avant ; 16, 25, 21 avec la seule auxine de
+l'embryon ; 5, 12, 7 avec la règle. Sur huit graines, 25 au pire, aucune racine éteinte. Coût : une racine un peu moins
+profonde (750 à 840).
+
+Limite du test (`a_root_whose_centre_is_pushed_aside_comes_back_down`) : il éteint la moitié du centre sur les graines 1 et
+2. Sur la graine 3, la même expérience ne montrait pas de différence.
+
+Essais jetés : la peau reprend l'auxine au cœur (AUX1), la racine couchée déborde à 86 degrés ; peau qui pompe plus, auxine
+détruite moins vite, freinage plus fort : pas mieux ; `centre_auxin` à 0,3 sans serrer le frein : le centre grossit sans
+fin (678 cellules) ; à 1 : il s'éteint.
+
+Annuler : `centre_auxin=0` et `restraint_half_root=0.8`, et retirer l'auxine du bout de la radicule dans `embryo.rs`.
+
 ### Une pointe de tige qui se dédouble : essais jetés (2026-12-26, boucle, tour 4)
 
 Constat : au pas 1000, trois graines sur quatre ont plusieurs centres. Mesuré : le centre se coupe en morceaux d'une
