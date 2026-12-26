@@ -96,8 +96,9 @@ Du plus visible au moins visible.
   pas cherchée.
 - **Exactement à l'envers, la tige tourne trop lentement** pour sortir de terre (ci-dessus).
 - **La pointe de tige est sur le fil** : elle s'éteint (vu avant ce lot sur la graine 5) ou se dédouble (trois
-  graines sur quatre au pas 1000, jusqu'à quatre centres). Son frein porte à environ 8 cellules et plafonne. Trois réglages
-  essayés, aucun ne la tient : c'est le modèle de la pointe qui est à revoir.
+  graines sur quatre au pas 1000, jusqu'à quatre centres). Son frein porte à environ 8 cellules et plafonne. Quatre règles
+  essayées au tour 4 et jetées (« Choix du projet ») : chacune échange le dédoublement contre l'extinction. À chercher : ce
+  qui fixe la taille du dôme.
 - **La tige est un quart plus courte** depuis que la racine a sa fontaine d'auxine. Cause supposée, pas prouvée.
 - **La racine est creuse** : 20 à 24 % de ses cellules internes bordent un vide au pas 400. Cause pas trouvée.
 - **Les feuilles et les cotylédons sont petits pour cette tige**, et les étages de feuilles, serrés au sommet.

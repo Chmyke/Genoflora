@@ -83,6 +83,22 @@ contrainte ; un choix « pour avancer » se conteste librement. Séance de remis
 
 ## Journal des décisions
 
+### Une pointe de tige qui se dédouble : essais jetés (2026-12-26, boucle, tour 4)
+
+Constat : au pas 1000, trois graines sur quatre ont plusieurs centres. Mesuré : le centre se coupe en morceaux d'une
+cinquantaine de cellules, et chacun tient, car une cellule n'écoute que ses voisines. Rien n'est gardé dans le code.
+
+- le centre éteint le signal de la peau qui l'aide (CLE40 et BAM1, Schlegel 2021), seul : 2 à 9 centres au pas 1000 sur
+  cinq graines ;
+- le centre tenu par son seul facteur mobile (la protéine WUS voyage) : il envahit la tige ou s'éteint ;
+- un frein qui porte moins loin : plusieurs centres ;
+- les deux premiers ensemble, le facteur mobile servant de quorum : le meilleur essai. Sur huit graines au pas 1000,
+  cinq ont un seul centre, deux en ont plusieurs, une est éteinte ; un réglage voisin donne deux, six et zéro ;
+- la peau rallume en plus le centre (cytokinine) : sa taille varie du simple au triple pour un quart de frein en plus.
+
+Leçon : chaque réglage échange le dédoublement contre l'extinction. Le frein se dilue quand le dôme grossit, donc le centre
+et le dôme grossissent ensemble : la cause à chercher est ce qui fixe la taille du dôme, pas le centre.
+
 ### Une tige qui se redresse sans défaire son virage (2026-12-26, boucle, tour 3)
 
 Constat : à l'envers, la tige descendait dans la terre. Même penchée à 150 degrés, elle portait autant d'auxine en
