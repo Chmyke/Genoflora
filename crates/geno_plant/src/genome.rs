@@ -175,7 +175,7 @@ genome! {
     dark_stretch = 0.8;
 
     // Ageing: from 0 (just out of the meristem) to 1 (walls set, no growth).
-    age_stem = 0.008;
+    age_stem = 0.006;
     age_leaf = 0.008;
     age_root = 0.012;
     /// Share of that speed left in the dark.
@@ -188,13 +188,15 @@ genome! {
     /// Signal of the organ's foot that keeps the blade narrow (petiole).
     foot_spread = 0.8;
     /// How much the same signal slows down ageing.
-    foot_holds = 0.96;
+    foot_holds = 0.97;
     foot_decay = 0.03;
     foot_half = 0.65;
     /// Loss of the same signal in the stem, which sets how far around an organ it is felt, and dose that
     /// halves the growth of the stem there.
     node_decay = 0.08;
     node_half = 0.5;
+    /// How much the row of organ cells glued to the stem is kept from lengthening along it.
+    foot_tight = 0.7;
 
     // Walls.
     /// Age past which the walls no longer give way to pressure.

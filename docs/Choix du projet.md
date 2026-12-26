@@ -83,6 +83,33 @@ contrainte ; un choix « pour avancer » se conteste librement. Séance de remis
 
 ## Journal des décisions
 
+### Des étages de feuilles qui s'écartent (2026-12-26, boucle, tour 7)
+
+Constat : au pas 1000, les feuilles faisaient un bouquet, avec 0 à 4 % de tige nue. Mesuré en suivant les pieds : un pied naît
+haut de 2,4, finit entre 14 et 22, et double à la fin, quand ses cellules gonflent en étirant une tige déjà mûre. L'étage
+suivant n'est que 27 plus haut.
+
+- **La rangée de feuille collée à la tige reste courte le long de celle-ci** (`foot_tight` 0,7).
+- **La tige mûrit moins vite** (`age_stem` 0,008 devient 0,006) et le pied reste jeune un peu plus (`foot_holds` 0,97).
+
+| Quatre graines, pas 1000 | Avant | Les trois | Sans `foot_tight` |
+|---|---|---|---|
+| Tige nue | 0 à 4 % | 18 à 33 % | 17 à 22 % |
+| Longueur de la tige | 505 à 539 | 875 à 914 | 840 à 918 |
+| Plus grande feuille, en cellules | 3 818 à 7 708 | 3 276 à 6 101 | 7 520 à 13 594 |
+| À-coups moyens | 0,039 à 0,063 | 0,034 à 0,049 | 0,054 à 0,071 |
+| Centres de tige | 1 à 3 | 1 à 4 | 1 à 2 |
+
+Réserve : au pas 400, sur huit graines, `foot_tight` fait moins bien que son absence (18 % de tige nue contre 39, quatre
+pointes dédoublées contre aucune). Gardé pour le pas 1000, où il évite les lames en aiguille et les feuilles géantes. La
+pointe qui se dédouble est le prix, et le premier défaut à reprendre.
+
+Essais jetés : source du signal du pied qui s'éteint (moignons) ; recrutement arrêté selon le temps depuis la fondation (7 % de
+tige nue) ; toute la rangée du pied freinée (moignons) ; `node_decay` 0,12. Réfuté : hors de la pointe, neuf cellules de tige
+sur dix ne sont pas freinées par les pieds.
+
+Annuler : `foot_tight=0 age_stem=0.008 foot_holds=0.96`.
+
 ### Des feuilles qui continuent de se diviser par le pied (2026-12-26, boucle, tour 6)
 
 Constat : les feuilles restaient des moignons. Mesuré : leurs cellules gonflent bien (6 à 10 fois leur volume de naissance),

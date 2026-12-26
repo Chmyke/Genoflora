@@ -242,6 +242,18 @@ fn it_leaves_bare_stem_between_two_tiers_of_leaves() {
     assert!(mean > 0.1, "share of bare stem, tip by tip: {bare:?}");
 }
 
+/// WHY: the foot of a leaf once climbed the stem as its cells swelled, 27 high on average, as much as the
+/// stem left between two tiers: the leaves made one clump.
+#[test]
+fn the_foot_of_its_leaves_stays_short_along_the_stem() {
+    let feet: Vec<f32> = TIPS
+        .iter()
+        .flat_map(|tip| tip.organs.iter().filter(|o| o.cells > LEAF).map(|o| o.foot.x))
+        .collect();
+    let mean = feet.iter().sum::<f32>() / feet.len() as f32;
+    assert!(mean < 23.0, "height of the feet, leaf by leaf: {feet:?}");
+}
+
 /// WHY: a plant once stopped at step 900, its reserve spent: its leaves never paid for themselves.
 #[test]
 fn its_leaves_fill_its_reserve_again() {

@@ -25,6 +25,8 @@ struct Around {
     bend: Vec3,
     /// Touches an organ young enough to win cells over.
     organ: bool,
+    /// Which way the stem it touches lengthens.
+    body: Vec3,
 }
 
 fn around(t: &Tissue, i: usize, g: &Genome) -> Around {
@@ -38,6 +40,7 @@ fn around(t: &Tissue, i: usize, g: &Genome) -> Around {
         glow: 0.0,
         bend: Vec3::ZERO,
         organ: false,
+        body: Vec3::ZERO,
     };
     let back = t.turn[i].inverse();
     for k in 0..w.len() {
@@ -51,6 +54,8 @@ fn around(t: &Tissue, i: usize, g: &Genome) -> Around {
             a.along += turn * n.along;
             a.across += turn * n.across;
             a.face += r * (n.face - c.face);
+        } else if n.organ <= 0.5 {
+            a.body += turn * n.along;
         }
         // Skin leads: what lies deeper than the layer under it is never won over.
         a.organ |= n.organ > 0.5 && n.skin && n.age < g.organ_open;
@@ -257,6 +262,11 @@ fn live(t: &Tissue, i: usize, g: &Genome, fed: f32) -> Life {
         // cells, grows by itself: held back, it would gather the blade into a roll.
         let flat = Mat3::IDENTITY - one(c.out);
         grow = flat * grow * flat * if organ { 1.0 } else { g.skin_free };
+    }
+    // The boundary holds back both sides: the row of an organ glued to the stem stays short along it.
+    let tight = Mat3::IDENTITY - one(a.body.normalize_or_zero()) * g.foot_tight;
+    if organ {
+        grow = tight * grow * tight;
     }
     let mut room = Mat3::ZERO;
     c.volume *= 1.0 + grow.x_axis.x + grow.y_axis.y + grow.z_axis.z;
