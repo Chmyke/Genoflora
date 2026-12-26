@@ -50,7 +50,7 @@ genome! {
     /// Centre a cell must feel in and around itself to keep the state on, without restraint.
     centre_half = 0.3;
     /// Restraint that doubles that need.
-    restraint_half = 0.4;
+    restraint_half = 0.42;
     /// The same in the root, whose pair of signals is another one (CLE40 and WOX5).
     restraint_half_root = 0.8;
     /// Spread of the centre state to touching cells.
@@ -80,6 +80,8 @@ genome! {
     // Auxin.
     auxin_made = 0.02;
     auxin_decay = 0.02;
+    /// How much faster a root cell breaks auxin down for each usual dose it holds.
+    auxin_sheds = 2.0;
     auxin_spread = 1.0;
     /// Strength of the PIN pumps of young skin.
     pin_pump = 8.0;
@@ -96,8 +98,16 @@ genome! {
     /// fewer of them.
     pin_gravity = 0.2;
     pin_gravity_leaf = 0.05;
+    /// Same pumps in the lengthening cells of the root, which hold no grains.
+    pin_gravity_root = 0.0;
+    /// Same pumps at the very tip of the root, where its grains are (columella).
+    pin_cap = 1.0;
+    /// Pumps of the skin of the root, turned away from its tip (PIN2).
+    pin_back = 3.0;
+    /// Pumps of the core of the root, turned to its tip (PIN1).
+    pin_down = 2.0;
     /// Same pumps, turned by the bend the cell feels in its own axis, for a unit angle from one of its
-    /// ends to the other: what brings a stem, a root or a leaf back straight.
+    /// ends to the other: what brings a stem or a leaf back straight.
     pin_bend = 12.0;
 
     // Organs.
@@ -148,7 +158,10 @@ genome! {
     /// How much auxin gathered on one side speeds up the lengthening of that side in the shoot, and
     /// slows it down in the root.
     bend_auxin = 0.5;
-    bend_root = 1.5;
+    bend_root = 4.0;
+    /// How much more the hollow side of a bent root lengthens, for a unit angle from one end of a cell to
+    /// the other.
+    straightens = 15.0;
     /// Lengthening added in the dark (PIF).
     dark_stretch = 0.8;
 

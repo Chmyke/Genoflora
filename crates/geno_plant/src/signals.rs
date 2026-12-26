@@ -57,22 +57,37 @@ fn ways(t: &Tissue, g: &Genome) -> Vec<Ways> {
                 0.0
             };
             // Starch grains of the lengthening cells: only what pulls sideways turns the pumps.
-            let falls = if !young(c, g) && c.age < 1.0 {
+            // In the root only the very tip holds such grains (columella); the skin then carries the auxin
+            // of each side back to the cells that lengthen.
+            let falls = if !c.shoot && young(c, g) {
                 let along = t.turn[i] * c.along;
-                // The pumps also turn towards the hollow side of what bends in the shoot, the bulging
-                // side of a bent root: where auxin brings it back straight.
+                (Vec3::NEG_Y - along * along.dot(Vec3::NEG_Y)) * (g.pin_cap * c.centre.min(1.0))
+            } else if !young(c, g) && c.age < 1.0 {
+                let along = t.turn[i] * c.along;
+                // The pumps also turn towards the hollow side of what bends in the shoot, where auxin
+                // brings it back straight. Not in the root: it would undo what its tip tells it.
                 // It feels how much it is bent from one of its ends to the other: a long cell, more.
-                let own = t.turn[i] * c.bend * c.length() * if c.shoot { 1.0 } else { -1.0 };
+                let own = t.turn[i] * c.bend * c.length() * if c.shoot { 1.0 } else { 0.0 };
                 let falls = Vec3::NEG_Y - along * along.dot(Vec3::NEG_Y);
                 let grains = if c.organ > 0.5 {
                     g.pin_gravity_leaf
-                } else {
+                } else if c.shoot {
                     g.pin_gravity
+                } else {
+                    g.pin_gravity_root
                 };
                 falls * grains + (own * g.pin_bend).clamp_length_max(2.0 * g.pin_gravity)
             } else {
                 Vec3::ZERO
             };
+            // The fountain of the root: auxin comes down its core to the tip, and goes back up its skin.
+            let flows = match (c.shoot, c.skin) {
+                (true, _) => 0.0,
+                (_, true) if c.age < 1.0 => g.pin_back,
+                (_, true) => 0.0,
+                _ => -g.pin_down,
+            };
+            let falls = falls + t.turn[i] * c.along * flows;
             // A young organ drains its auxin inwards: the first thread of its vein.
             let drains = c.organ > 0.5 && c.skin && c.age < g.organ_open;
             let inner = w.to[..w.len()]
@@ -155,6 +170,11 @@ pub fn exchange(t: &mut Tissue, g: &Genome) {
                     0.0
                 },
                 out: pump[at.clone()].iter().sum(),
+                sheds: if c.shoot {
+                    g.auxin_decay
+                } else {
+                    g.auxin_decay * (1.0 + g.auxin_sheds * c.auxin * g.auxin_decay / g.auxin_made)
+                },
             }
         })
         .collect();
@@ -230,6 +250,8 @@ struct Fixed {
     /// Ease of passing to cells of the organ only.
     kin: f32,
     out: f32,
+    /// Loss of auxin: the more a root cell holds, the faster it breaks it down (GH3, DAO1).
+    sheds: f32,
 }
 
 /// The signals of one cell after one round. Each exchange is solved for the new value: stable
@@ -254,7 +276,7 @@ fn turn_over(c: &[f32; 8], near: &[f32; 8], pumped: f32, f: &Fixed, g: &Genome) 
         (stem + g.stem_made * centre + g.stem_spread * near[2])
             / (1.0 + g.stem_decay + g.stem_spread * f.ease),
         (auxin + g.auxin_made + g.auxin_spread * near[AUXIN] + pumped)
-            / (1.0 + g.auxin_decay + g.auxin_spread * f.ease + f.out),
+            / (1.0 + f.sheds + g.auxin_spread * f.ease + f.out),
         0.0,
         0.0,
         // The foot of an organ tells the stem cells around it.

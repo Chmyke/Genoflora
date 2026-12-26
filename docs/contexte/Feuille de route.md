@@ -58,7 +58,7 @@ collées, échelle du moment) sont dans `docs/Choix du projet.md`.
   monte, la racine descend), les feuilles ensuite, sans angle imposé. L'ancien jalon « phyllotaxie
   à 137,5° ± 5° » est abandonné comme objectif ; l'angle reste une mesure de vérification.
 
-## État (2026-12-26, après la zone d'élongation)
+## État (2026-12-26, après la racine guidée par sa pointe)
 
 Une graine entièrement enfouie lève sur une tige fine, qui oscille puis se redresse ; ses cotylédons s'ouvrent
 et verdissent, sa racine descend. La pointe sort ensuite des feuilles minces. Mesuré sur quatre graines, 1000
@@ -66,17 +66,18 @@ pas, sans réglage propre à chacune :
 
 | À 1000 pas | Graine 1 | Graine 2 | Graine 3 | Graine 4 |
 |---|---|---|---|---|
-| Cellules | 54 504 | 57 784 | 54 852 | 59 073 |
-| Hauteur au-dessus du sol | 589 | 562 | 566 | 610 |
-| Profondeur de la racine | 921 | 871 | 910 | 928 |
-| Longueur et largeur de la tige | 593 sur 39 | 601 sur 54 | 587 sur 42 | 624 sur 35 |
-| Feuilles de plus de 300 cellules, sans les cotylédons | 6 | 10 | 7 | 9 |
-| Épaisseur de ces feuilles | 3,9 à 5,2 | 3,2 à 5,7 | 3,5 à 7,1 | 3,1 à 6,0 |
-| Part de tige nue entre la première et la dernière feuille | 13 % | 4 % | 7 % | 23 % |
-| Sucre en réserve (150 000 au départ) | 1 307 000 | 1 419 000 | 1 148 000 | 1 302 000 |
-| Centres vivants, tige et racine | 1 et 1 | 1 et 1 | 1 et 1 | 1 et 1 |
+| Cellules | 65 553 | 62 481 | 61 870 | 65 891 |
+| Hauteur au-dessus du sol, feuilles comprises | 585 | 421 | 502 | 458 |
+| Profondeur de la racine | 908 | 887 | 883 | 888 |
+| Longueur et largeur de la tige | 485 sur 45 | 463 sur 49 | 500 sur 27 | 476 sur 51 |
+| Feuilles de plus de 300 cellules, sans les cotylédons | 11 | 10 | 9 | 12 |
+| Épaisseur de ces feuilles | 3,6 à 5,6 | 3,6 à 5,7 | 3,3 à 5,7 | 3,4 à 5,4 |
+| Part de tige nue entre la première et la dernière feuille | 7 % | 5 % | 23 % | 2 % |
+| Sucre en réserve (150 000 au départ) | 1 257 000 | 1 197 000 | 1 160 000 | 1 066 000 |
+| Centres vivants, tige et racine | 2 et 1 | 5 et 1 | 1 et 1 | 4 et 1 |
 
-Avant ce lot : 72 000 à 89 000 cellules pour 233 à 278 de haut. La largeur de tige compte aussi ses ondulations.
+Avant ce lot : tige de 587 à 624 de long, un seul centre par pointe. La largeur de tige compte aussi ses
+ondulations.
 
 Les longueurs sont en diamètres d'une cellule qui vient de naître.
 
@@ -84,17 +85,23 @@ Une cellule torturée ne fige plus la plante : le tissu trouve son repos à chaq
 
 Au noir (`sky=0`), elle fait une longue tige pâle aux cotylédons fermés, sept fois plus haute au pas 300.
 
-Exactement à l'envers (`tilt=180`), elle échoue : au pas 600, la racine monte encore droit en l'air et les
-cotylédons sont restés sous terre (graines 1 et 2). Couchée, un test la garde. Presque à l'envers
-(`tilt=150`) : pas refait depuis ce lot.
+Exactement à l'envers (`tilt=180`), la racine se tourne maintenant vers le bas (quatre graines sur quatre avant le
+dernier réglage, les graines 1 et 2 refilmées depuis), mais la plante échoue encore : la racine l'a soulevée hors
+du sol, et la tige descend dans la terre au lieu de remonter. Couchée, un test la garde ; sa racine descend, puis
+dépasse un peu la verticale. Presque à l'envers (`tilt=150`) : pas refait.
 
 ## Ce qui reste faible
 
 Du plus visible au moins visible.
 
-- **À l'envers, la graine ne se retourne pas** (ci-dessus). C'est ce qui empêche de valider la plantule.
+- **À l'envers, la tige ne remonte pas** (ci-dessus). C'est ce qui empêche de valider la plantule.
+- **La pointe de tige est sur le fil** : elle s'éteint (une graine sur douze, la 5) ou se dédouble (trois sur
+  quatre au pas 1000, jusqu'à cinq centres). Son frein porte à environ 8 cellules et plafonne. Trois réglages
+  essayés, aucun ne la tient : c'est le modèle de la pointe qui est à revoir.
+- **La tige est un quart plus courte** depuis que la racine a sa fontaine d'auxine. Cause supposée, pas prouvée.
+- **La racine est creuse** : 20 à 24 % de ses cellules internes bordent un vide au pas 400. Cause pas trouvée.
 - **Les feuilles et les cotylédons sont petits pour cette tige**, et les étages de feuilles, serrés au sommet.
-- **Le mouvement est moins lisse** : à-coups de 0,05 en moyenne et 0,77 au pire (pas 73), contre 0,02 et 0,36.
+- **Des à-coups restent** : 0,03 à 0,04 en moyenne, 0,36 au pire (pas 25), relevés une image sur quatre pas.
 - **Les parois tirent trois fois plus** : 8 % de leur repos au pas 1000. Cause pas trouvée.
 
 Les défauts qui suivent datent du lot des feuilles ; leurs chiffres n'ont pas été remesurés.
@@ -108,8 +115,7 @@ Les défauts qui suivent datent du lot des feuilles ; leurs chiffres n'ont pas �
    pas. Une vraie pointe les sort une par une.
 4. **Quelques pieds s'étirent encore** le long de la tige, jusqu'à 42 de haut (graine 2), et ces
    étages-là se touchent.
-5. **La pointe de tige peut se dédoubler** : deux centres au sommet des graines 1 et 4 au pas 1000. Cause
-   pas cherchée.
+5. (Pointe dédoublée : voir plus haut.)
 6. **La tige se troue en vieillissant.** Une de ses cellules internes sur douze borde un vide au pas
    200, une sur cinq au pas 600, un peu plus au pas 1000 ; la racine reste à une sur dix (les quatre
    graines). Les bords des cotylédons s'effritent aussi.

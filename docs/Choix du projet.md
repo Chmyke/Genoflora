@@ -83,6 +83,47 @@ contrainte ; un choix « pour avancer » se conteste librement. Séance de remis
 
 ## Journal des décisions
 
+### Une racine que sa pointe guide (2026-12-26, boucle, tour 2)
+
+Constat : à l'envers, la racine montait droit en l'air. Chaque cellule y sentait la pesanteur pour elle-même, et
+le redressement, par les mêmes pompes à auxine, défaisait aussitôt le virage.
+
+Ce qui a changé :
+
+- **Seule la pointe sent la pesanteur** (`pin_cap`). L'auxine descend par le cœur (`pin_down`) et remonte par la
+  peau (`pin_back`) freiner les cellules qui s'allongent.
+- **Le frein sature** (`bend_root`), et une racine trop chargée détruit son auxine plus vite (`auxin_sheds`).
+- **Le redressement se fait par la croissance**, sans auxine (`straightens`). Que la peau en soit l'acteur est
+  notre choix : les sources lues ne le disent pas.
+- **Le frein du centre de tige est un peu desserré** (`restraint_half` 0,40 devient 0,42) : sans cela, le centre
+  de la graine 1 s'éteint. C'est un réglage, pas une cause.
+
+Mesuré avant ce dernier réglage : quatre racines à l'envers sur quatre se tournent vers le bas, et les droites
+restent à moins de 23 degrés de la verticale. Sans `pin_cap`, le test `a_root_pointing_up_turns_down` échoue.
+
+Ce que cela coûte :
+
+- la tige perd environ un quart de sa hauteur au pas 400, cause supposée : la racine lui prend son auxine ;
+- la pointe de tige reste fragile : sur douze graines, la 5 perd son centre vers le pas 400, alors qu'elle le
+  gardait avant ce lot ;
+- la racine est plus creuse : 20 à 24 % de ses cellules internes au bord d'un vide (graines 1 à 3), contre 16 %.
+
+Deux tests ont bougé : la borne des cellules au bord d'un vide passe de 0,19 à 0,25 ; la forme des feuilles n'est
+plus jugée que sur celles de plus de 20 de long, car un bourgeon n'a pas encore de lame.
+
+Essayé et jeté :
+
+- `pin_cap` à 3 : racine droite en zigzag ; à 0,5 : elle ne se retourne plus ;
+- `pin_down` à 1 : retournement mou ; à 3 : la racine droite s'arrête ;
+- frein proportionnel à l'auxine : la racine s'étouffe ;
+- redressement par les pompes : la racine se bloque à l'horizontale ; aucun redressement : elle dérive ;
+- `pin_back` à 6 ou `straightens` à 30 : retournement trop mou ;
+- graine plus profonde (`depth=40`) : la tige à l'envers descend quand même ;
+- frein du centre plus brusque passé un seuil : le centre s'emballe et se dédouble ; `restraint_half` à 0,44 et
+  plus : il grossit sans fin ; `centre_spread` doublé : il meurt.
+
+Comment annuler : `git revert` du commit.
+
 ### Une tige qui s'allonge au lieu de se diviser (2026-12-26, boucle, tour 1)
 
 Constat : au noir, la plante fabriquait des cellules sans fin au lieu de s'étirer ; à l'envers, sa racine
