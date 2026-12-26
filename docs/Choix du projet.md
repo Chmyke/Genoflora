@@ -83,6 +83,43 @@ contrainte ; un choix « pour avancer » se conteste librement. Séance de remis
 
 ## Journal des décisions
 
+### Des feuilles qui continuent de se diviser par le pied (2026-12-26, boucle, tour 6)
+
+Constat : les feuilles restaient des moignons. Mesuré : leurs cellules gonflent bien (6 à 10 fois leur volume de naissance),
+mais il en manque. Toute la feuille cessait de se diviser presque d'un coup, pied compris, à 200 à 1200 cellules.
+
+Aucune règle ajoutée, trois réglages : le signal du pied garde ses cellules jeunes plus longtemps (`foot_holds` 0,9 devient
+0,96), la lame s'élargit un peu plus vite (`grow_blade` 0,03 devient 0,036) et un peu plus près du pied (`foot_half` 0,6
+devient 0,65). Sur huit graines au pas 400 :
+
+| Moyenne de huit graines | Avant | Après |
+|---|---|---|
+| Longueur de la plus grande vraie feuille | 59 | 118 |
+| Part de tige nue | 13 % | 13 % |
+| Pointes de tige dédoublées | 0 | 0 |
+
+Au pas 1000, quatre graines : la plus grande feuille passe de 61 à 103 de long à 245 à 320.
+
+Coût : sur six pointes seules au pas 600, la tige nue passe de 20 à 12 % en moyenne ; au pas 1000, sur les quatre graines,
+de 1 à 14 % à 0 à 4 %. Les à-coups doublent environ sur les graines 2 et 4.
+
+Test changé : `it_leaves_bare_stem_between_two_tiers_of_leaves` lisait une seule pointe, alors que la part va de 4 à 25 %
+d'une pointe à l'autre, et que l'ancien réglage y échouait aussi avec la graine 2 (9 %). Il lit la moyenne de six pointes,
+au même seuil de 10 %. Contrôle : sans la frontière du pied (`node_half=1000`), elle tombe à 0 ou 1 % sur les cinq pointes
+menées au bout. La marge est mince. Avec la seule graine 1, ce lot serait rouge (4 %).
+
+Essais jetés :
+
+- `foot_holds` à 0,97 : feuilles plus grandes encore, mais 1 % de tige nue sur la graine 1 ; `age_leaf` plus lent : une
+  feuille de 30 000 cellules ;
+- frontière du pied affaiblie (`node_decay` 0,16 et 0,3, `node_half` 0,8) : pas plus de tige nue, feuilles jusqu'à
+  48 000 cellules ;
+- tige gardée jeune autour d'un pied (CUC entretient STM) : bonne sur deux graines, du hasard sur six (15 % de tige nue
+  contre 12 % sans), et des lames plus épaisses et plus petites. Cause réelle, à reprendre avec les bourgeons ;
+- division dans le plan de la lame (méristème en plaque), essayée avec la règle d'avant : elle n'amincit rien.
+
+Annuler : `foot_holds=0.9 grow_blade=0.03 foot_half=0.6`.
+
 ### Une racine qui garde le bas en vieillissant (2026-12-26, boucle, tour 5)
 
 Constat : au pas 1000, la racine de la graine 1 pointait à 104 degrés du bas, et les autres serpentaient. Mesuré : la pointe

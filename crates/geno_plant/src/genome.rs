@@ -161,7 +161,7 @@ genome! {
     grow_girth = 0.0005;
     /// Lengthening of an organ away from its foot, and widening of its blade.
     grow_leaf = 0.04;
-    grow_blade = 0.03;
+    grow_blade = 0.036;
     /// How much auxin gathered on one side speeds up the lengthening of that side in the shoot, and
     /// slows it down in the root.
     bend_auxin = 0.5;
@@ -188,9 +188,9 @@ genome! {
     /// Signal of the organ's foot that keeps the blade narrow (petiole).
     foot_spread = 0.8;
     /// How much the same signal slows down ageing.
-    foot_holds = 0.9;
+    foot_holds = 0.96;
     foot_decay = 0.03;
-    foot_half = 0.6;
+    foot_half = 0.65;
     /// Loss of the same signal in the stem, which sets how far around an organ it is felt, and dose that
     /// halves the growth of the stem there.
     node_decay = 0.08;

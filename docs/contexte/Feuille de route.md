@@ -58,7 +58,7 @@ collées, échelle du moment) sont dans `docs/Choix du projet.md`.
   monte, la racine descend), les feuilles ensuite, sans angle imposé. L'ancien jalon « phyllotaxie
   à 137,5° ± 5° » est abandonné comme objectif ; l'angle reste une mesure de vérification.
 
-## État (2026-12-26, après la racine qui garde le bas)
+## État (2026-12-26, après les feuilles qui grandissent)
 
 Une graine entièrement enfouie lève sur une tige fine, qui oscille puis se redresse ; ses cotylédons s'ouvrent
 et verdissent, sa racine descend. La pointe sort ensuite des feuilles minces. Mesuré sur quatre graines, 1000
@@ -66,15 +66,16 @@ pas, sans réglage propre à chacune :
 
 | À 1000 pas | Graine 1 | Graine 2 | Graine 3 | Graine 4 |
 |---|---|---|---|---|
-| Cellules | 56 465 | 55 288 | 58 081 | 47 688 |
-| Hauteur au-dessus du sol, feuilles comprises | 493 | 518 | 503 | 459 |
-| Profondeur de la racine | 837 | 782 | 766 | 813 |
-| Longueur et largeur de la tige | 523 sur 51 | 525 sur 70 | 525 sur 53 | 494 sur 43 |
-| Feuilles de plus de 300 cellules, sans les cotylédons | 7 | 7 | 11 | 5 |
-| Épaisseur de ces feuilles | 3,9 à 5,1 | 3,2 à 5,5 | 3,4 à 5,8 | 3,6 à 4,4 |
-| Part de tige nue entre la première et la dernière feuille | 14 % | 12 % | 6 % | 1 % |
-| Sucre en réserve (150 000 au départ) | 1 135 000 | 981 000 | 1 015 000 | 955 000 |
-| Centres vivants, tige et racine | 2 et 1 | 2 et 1 | 3 et 1 | 2 et 1 |
+| Cellules | 76 299 | 82 353 | 72 516 | 78 970 |
+| Hauteur au-dessus du sol, feuilles comprises | 535 | 540 | 524 | 602 |
+| Profondeur de la racine | 800 | 793 | 766 | 796 |
+| Longueur et largeur de la tige | 505 sur 61 | 539 sur 42 | 535 sur 37 | 527 sur 56 |
+| Feuilles de plus de 300 cellules, sans les cotylédons | 11 | 14 | 12 | 13 |
+| Longueur de la plus grande | 245 | 245 (une aiguille) | 254 | 320 |
+| Épaisseur de ces feuilles | 3,3 à 5,9 | 3,0 à 6,7 | 2,4 à 4,8 | 2,5 à 5,3 |
+| Part de tige nue entre la première et la dernière feuille | 1 % | 0 % | 4 % | 1 % |
+| Sucre en réserve (150 000 au départ) | 1 707 000 | 1 572 000 | 1 744 000 | 1 672 000 |
+| Centres vivants, tige et racine | 2 et 1 | 2 et 1 | 1 et 1 | 3 et 1 |
 
 La largeur de tige compte aussi ses ondulations.
 
@@ -94,18 +95,21 @@ Sur huit graines, la racine reste entre 5 et 12 degrés de la verticale en moyen
 
 Du plus visible au moins visible.
 
-- **Un œil neuf n'y voit pas de vraies feuilles** : des languettes et des moignons, sous un sommet nu et épais. Il reconnaît
-  une plantule au pas 164, puis pense à une asperge. Les quatre graines se ressemblent trop, penchées du même côté.
+- **Les feuilles s'entassent en un bouquet au sommet** : au pas 1000, 0 à 4 % de tige nue entre la première et la dernière
+  (1 à 14 % avant les grandes feuilles). La tige ne s'allonge presque pas entre deux étages.
+- **Les feuilles sont pointues, sans pétiole ni nervure**, aux bords déchiquetés ; une lame sur la graine 2 s'étire en aiguille.
+- **Les quatre graines se ressemblent trop**, tige en arc du même côté.
 - **Exactement à l'envers, la tige tourne trop lentement** pour sortir de terre (ci-dessus).
-- **La pointe de tige est sur le fil** : elle s'éteint (vu avant ce lot sur la graine 5) ou se dédouble (quatre
+- **La pointe de tige est sur le fil** : elle s'éteint (vu avant ce lot sur la graine 5) ou se dédouble (trois
   graines sur quatre au pas 1000, jusqu'à trois centres). Son frein porte à environ 8 cellules et plafonne. Quatre règles
   essayées au tour 4 et jetées (« Choix du projet ») : chacune échange le dédoublement contre l'extinction. À chercher : ce
   qui fixe la taille du dôme.
 - **La tige est un quart plus courte** depuis que la racine a sa fontaine d'auxine. Cause supposée, pas prouvée.
 - **La racine est creuse** : 20 à 24 % de ses cellules internes bordent un vide au pas 400. Cause pas trouvée.
-- **Les feuilles et les cotylédons sont petits pour cette tige**, et les étages de feuilles, serrés au sommet.
-- **Des à-coups restent** : 0,02 à 0,04 en moyenne, 0,40 au pire (vers le pas 38), relevés une image sur quatre pas.
-- **Les parois tirent trois fois plus** : 8 % de leur repos au pas 1000. Cause pas trouvée.
+- **Les cotylédons sont petits pour cette tige.**
+- **Des à-coups restent**, et les grandes feuilles en ajoutent sur deux graines : 0,04 à 0,06 en moyenne (0,02 à 0,04
+  avant), 0,41 au pire (vers le pas 38), relevés une image sur quatre pas.
+- **Les parois tirent trois fois plus** : 8 à 9 % de leur repos au pas 1000. Cause pas trouvée.
 
 Les défauts qui suivent datent du lot des feuilles ; leurs chiffres n'ont pas été remesurés.
 

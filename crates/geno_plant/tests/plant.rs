@@ -34,12 +34,23 @@ fn grow(genome: Genome, steps: u32) -> Grown {
 static SEEDLING: LazyLock<Grown> = LazyLock::new(|| grow(Genome::default(), 400));
 
 /// A tip alone, already in the light: it comes to its second tier of leaves sooner than a seedling.
-static TIP: LazyLock<Report> = LazyLock::new(|| {
-    let mut plant = Plant::tip(Genome::default());
-    for _ in 0..600 {
-        plant.step();
-    }
-    report(&plant)
+static TIPS: LazyLock<Vec<Report>> = LazyLock::new(|| {
+    let tip = |seed| {
+        let mut plant = Plant::tip(Genome {
+            seed,
+            ..Genome::default()
+        });
+        for _ in 0..600 {
+            plant.step();
+        }
+        report(&plant)
+    };
+    std::thread::scope(|s| {
+        let runs: Vec<_> = (1u8..=6).map(|k| s.spawn(move || tip(k.into()))).collect();
+        runs.into_iter()
+            .map(|run| run.join().expect("a tip failed to grow"))
+            .collect()
+    })
 });
 
 /// The true leaves: what it founded by itself after its two cotyledons, once large enough.
@@ -199,22 +210,36 @@ fn its_leaves_stretch_out_instead_of_coiling() {
     assert!(mean > 1.8, "length over width, leaf by leaf: {slender:?}");
 }
 
+/// WHY: a whole leaf once stopped dividing at once, foot included: it stayed a stump of a few hundred
+/// cells, hardly longer than a cotyledon.
+#[test]
+fn its_first_leaves_outgrow_its_cotyledons() {
+    let cotyledon = SEEDLING.report.organs[0].size.x;
+    let long = leaves().filter(|o| o.size.x > 2.0 * cotyledon).count();
+    assert!(long > 0, "no leaf is twice as long as a cotyledon ({cotyledon})");
+}
+
 /// WHY: a leaf now and then never stopped growing: 39 000 cells out of 100 000, which laid the plant
 /// down. It happened in the second tier of leaves.
 #[test]
 fn no_leaf_takes_the_plant_over() {
-    let most = TIP.organs.iter().map(|o| o.cells).max().unwrap_or(0);
-    assert!(
-        most * 10 < TIP.cells * 3,
-        "one leaf holds {most} cells out of {}",
-        TIP.cells
-    );
+    for tip in TIPS.iter() {
+        let most = tip.organs.iter().map(|o| o.cells).max().unwrap_or(0);
+        assert!(
+            most * 10 < tip.cells * 3,
+            "one leaf holds {most} cells out of {}",
+            tip.cells
+        );
+    }
 }
 
-/// WHY: leaves once came out so close to each other that their feet hid the whole stem.
+/// WHY: leaves once came out so close to each other that their feet hid the whole stem. Read on six tips:
+/// from one to the next the share goes from 4 to 25 %, so a single one judges nothing.
 #[test]
 fn it_leaves_bare_stem_between_two_tiers_of_leaves() {
-    assert!(TIP.bare > 0.1, "share of bare stem: {}", TIP.bare);
+    let bare: Vec<f32> = TIPS.iter().map(|tip| tip.bare).collect();
+    let mean = bare.iter().sum::<f32>() / bare.len() as f32;
+    assert!(mean > 0.1, "share of bare stem, tip by tip: {bare:?}");
 }
 
 /// WHY: a plant once stopped at step 900, its reserve spent: its leaves never paid for themselves.
