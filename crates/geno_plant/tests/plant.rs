@@ -471,3 +471,25 @@ fn a_root_pointing_up_turns_down() {
         .normalize();
     assert!(up.y > 0.5, "the tip of the root heads {} up", -up.y);
 }
+
+/// WHY: straightening turned the same auxin pumps as gravity and undid its work: a stem that started
+/// pointing down kept growing down, in the dark of the soil.
+#[test]
+fn a_stem_pointing_down_turns_up() {
+    let plant = grow(
+        Genome {
+            tilt: 150.0,
+            seed: 1.0,
+            ..Genome::default()
+        },
+        240,
+    )
+    .plant;
+    let t = &plant.tissue;
+    let heads = (0..t.len())
+        .filter(|&i| t.cells[i].shoot && t.cells[i].organ < 0.5 && t.cells[i].age < 0.3)
+        .map(|i| t.turn[i] * t.cells[i].along)
+        .sum::<Vec3>()
+        .normalize_or_zero();
+    assert!(heads.y > 0.5, "the tip of the stem heads {:.2} up", heads.y);
+}

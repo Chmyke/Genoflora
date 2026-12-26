@@ -83,6 +83,38 @@ contrainte ; un choix « pour avancer » se conteste librement. Séance de remis
 
 ## Journal des décisions
 
+### Une tige qui se redresse sans défaire son virage (2026-12-26, boucle, tour 3)
+
+Constat : à l'envers, la tige descendait dans la terre. Même penchée à 150 degrés, elle portait autant d'auxine en
+haut qu'en bas : le redressement tournait les mêmes pompes que la pesanteur et l'annulait dès une courbure infime.
+
+Ce qui a changé :
+
+- **La tige se redresse par la croissance** de sa peau du côté creux (`straightens_stem`), comme la racine, et plus
+  par ses pompes (`pin_bend_stem` à 0). La feuille garde les siennes.
+- **La tige détruit l'auxine qui s'entasse** (`auxin_sheds_stem`), comme la racine. Sans cela, l'auxine s'accumule
+  dans le coude, jusqu'à des centaines de fois la dose normale, et la tige se noue.
+
+Mesuré, angle de la pointe avec la verticale au pas 280 : penchée à 150 degrés, 12 et 14 à 19 (graines 1 et 3) ;
+couchée, 7 (graine 2). Avant, la tige à 150 degrés restait vers 140 (pas 160). Exactement à l'envers, elle est encore à
+129, 177 et 111 (graines 1 à 3) : aucun côté n'y est plus bas que l'autre, seules les petites irrégularités de la
+plante lui donnent un sens, et elle tourne trop lentement pour lever.
+
+Un test d'image visait le milieu de la plante, que la tige courbe ne traverse plus : il vise maintenant la tige.
+
+Essayé et jeté :
+
+- le même redressement sans détruire l'excès : la tige couchée fait des nœuds, celle du noir ondule, et la pointe de
+  la graine 1 se dédouble ;
+- détruire aussi l'excès dans les feuilles : elles restent petites et la graine 1 n'en ouvre plus que deux ;
+- redressement plus faible (`straightens_stem` 30, avec un vingtième des pompes) : la tige du noir serpente ;
+- garder plus de pompes (`pin_bend_stem` 0,2 et plus) : penchée à 150 degrés, la tige ne remonte plus ;
+- pesanteur plus forte (`pin_gravity` 0,4 ou 0,5) : elle balance ;
+- réponse à l'auxine plus forte (`bend_auxin` 0,8) : tige plus courte ;
+- frein du centre remis à 0,40 : il faiblit (31 cellules pour la graine 1 au pas 400, contre 140).
+
+Comment annuler : `git revert` du commit, ou `straightens_stem=0 pin_bend_stem=1 auxin_sheds_stem=0`.
+
 ### Une racine que sa pointe guide (2026-12-26, boucle, tour 2)
 
 Constat : à l'envers, la racine montait droit en l'air. Chaque cellule y sentait la pesanteur pour elle-même, et

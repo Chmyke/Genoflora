@@ -209,18 +209,18 @@ fn live(t: &Tissue, i: usize, g: &Genome, fed: f32) -> Life {
     let one = |v: Vec3| Mat3::from_cols(v * v.x, v * v.y, v * v.z);
     // Auxin loosens the walls of the shoot, which lengthens, and holds the root back.
     let dose = c.auxin * g.auxin_decay / g.auxin_made;
+    // A bent stem or root straightens without turning its auxin over: the skin of its hollow side lengthens
+    // more, that of its bulging side less.
+    let hollow = if c.skin && c.organ < 0.5 {
+        c.bend.dot(c.out) * c.length()
+    } else {
+        0.0
+    };
     let drive = if c.shoot {
-        (1.0 + (dose - 1.0) * g.bend_auxin).clamp(0.0, 2.5)
+        ((1.0 + (dose - 1.0) * g.bend_auxin) * (1.0 + g.straightens_stem * hollow)).clamp(0.0, 2.5)
     } else {
         // Each further dose slows the root less than the one before: it never stops it dead.
         let slows = (1.0 + g.bend_root) / (1.0 + g.bend_root * dose);
-        // A bent root straightens without turning its auxin over: the skin of its hollow side lengthens
-        // more, that of its bulging side less.
-        let hollow = if c.skin {
-            c.bend.dot(c.out) * c.length()
-        } else {
-            0.0
-        };
         slows * (1.0 + g.straightens * hollow).clamp(0.0, 2.0)
     };
     let mut grow = if organ {

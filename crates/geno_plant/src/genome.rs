@@ -82,6 +82,8 @@ genome! {
     auxin_decay = 0.02;
     /// How much faster a root cell breaks auxin down for each usual dose it holds.
     auxin_sheds = 2.0;
+    /// The same in the lengthening cells of the stem, whose usual dose it leaves unchanged.
+    auxin_sheds_stem = 2.0;
     auxin_spread = 1.0;
     /// Strength of the PIN pumps of young skin.
     pin_pump = 8.0;
@@ -109,6 +111,8 @@ genome! {
     /// Same pumps, turned by the bend the cell feels in its own axis, for a unit angle from one of its
     /// ends to the other: what brings a stem or a leaf back straight.
     pin_bend = 12.0;
+    /// Share of it that the stem keeps, next to its growth (`straightens_stem`).
+    pin_bend_stem = 0.0;
 
     // Organs.
     /// Auxin that turns a young flank cell into the founder of an organ.
@@ -162,6 +166,8 @@ genome! {
     /// How much more the hollow side of a bent root lengthens, for a unit angle from one end of a cell to
     /// the other.
     straightens = 15.0;
+    /// The same in the stem.
+    straightens_stem = 80.0;
     /// Lengthening added in the dark (PIF).
     dark_stretch = 0.8;
 

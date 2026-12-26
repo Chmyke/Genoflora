@@ -87,9 +87,15 @@ fn the_same_scene_gives_the_same_picture() {
 fn cells_stand_out_near_by() {
     let scene = Scene::of(&STUDIO.plant, Mode::Natural, false);
     let all = camera(&scene);
-    // The middle of the stem, between the soil and the top.
+    // The middle of the stem, between the soil and the top, wherever its curve takes it there.
+    let t = &STUDIO.plant.tissue;
+    let middle = all.target.with_y(scene.high.y * 0.4);
+    let nearest = (0..t.len()).map(|i| t.pos[i]).min_by(|a, b| {
+        let off = |p: &glam::Vec3| (p.y - middle.y).abs();
+        off(a).total_cmp(&off(b))
+    });
     let stem = Camera {
-        target: all.target.with_y(scene.high.y * 0.4),
+        target: nearest.unwrap_or(middle),
         distance: 60.0,
         ..all
     };

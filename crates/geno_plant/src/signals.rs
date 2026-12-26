@@ -64,10 +64,10 @@ fn ways(t: &Tissue, g: &Genome) -> Vec<Ways> {
                 (Vec3::NEG_Y - along * along.dot(Vec3::NEG_Y)) * (g.pin_cap * c.centre.min(1.0))
             } else if !young(c, g) && c.age < 1.0 {
                 let along = t.turn[i] * c.along;
-                // The pumps also turn towards the hollow side of what bends in the shoot, where auxin
-                // brings it back straight. Not in the root: it would undo what its tip tells it.
+                // The pumps of a leaf also turn towards the hollow side of what bends, where auxin brings it
+                // back straight. Not in the stem nor the root: it would undo what gravity tells them.
                 // It feels how much it is bent from one of its ends to the other: a long cell, more.
-                let own = t.turn[i] * c.bend * c.length() * if c.shoot { 1.0 } else { 0.0 };
+                let own = t.turn[i] * c.bend * c.length() * if c.organ > 0.5 { 1.0 } else { g.pin_bend_stem };
                 let falls = Vec3::NEG_Y - along * along.dot(Vec3::NEG_Y);
                 let grains = if c.organ > 0.5 {
                     g.pin_gravity_leaf
@@ -171,7 +171,14 @@ pub fn exchange(t: &mut Tissue, g: &Genome) {
                 },
                 out: pump[at.clone()].iter().sum(),
                 sheds: if c.shoot {
-                    g.auxin_decay
+                    // Its usual dose stays the same; only what piles up beyond it goes faster.
+                    let excess = if young(c, g) || c.organ > 0.5 {
+                        0.0
+                    } else {
+                        g.auxin_sheds_stem
+                    };
+                    let dose = c.auxin * g.auxin_decay / g.auxin_made;
+                    g.auxin_decay * (1.0 + excess * dose) / (1.0 + excess)
                 } else {
                     g.auxin_decay * (1.0 + g.auxin_sheds * c.auxin * g.auxin_decay / g.auxin_made)
                 },
