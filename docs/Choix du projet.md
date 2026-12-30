@@ -83,6 +83,40 @@ contrainte ; un choix « pour avancer » se conteste librement. Séance de remis
 
 ## Journal des décisions
 
+### Ménage : un moteur plus rapide, trois règles de moins (2026-12-30, boucle, tour 8)
+
+- **La recherche d'équilibre repart du mouvement du pas d'avant** (`Cell::drift`), au lieu de zéro : 2,4 fois moins de tours.
+  La plante n'est plus la même au bit près, mais du même genre (trois graines, pas 400).
+- **Une cellule cherche un trou à côté d'elle un pas sur quatre**, et non à chaque pas.
+- Le reste du gain ne change pas un bit : `grow` écrit maintenant une empreinte de la plante (`bits`), qui le prouve.
+
+Quinze règles éteintes une à une au pas 400, sur quatre graines, puis les cinq sans effet éteintes ensemble au pas 1000 :
+
+| Moyenne de quatre graines, pas 1000 | Toutes les règles | Sans les trois retirées | Sans `stiffness` ni `pin_vein` en plus |
+|---|---|---|---|
+| Cellules | 84 460 | 78 782 | 94 756 |
+| Tige nue | 19 % | 16 % | 11 % |
+| Centres de tige | 2,75 | 1,75 | 3,25 |
+| Cellules du centre de racine | 65 | 54 | 20 (un éteint) |
+| Plus grande feuille, en cellules | 5 322 | 4 762 | 8 533 |
+| À-coups moyens | 0,039 | 0,039 | 0,057 |
+
+- **Retirées** : la cellule de feuille qui se range du côté de la face de ses voisines (`face_joins`), l'épaississement régulier de la
+  jeune tige (`grow_girth`, trop faible pour se voir ; l'épaississement viendra avec les rameaux), les parois étirées par une
+  pression trop forte (`swelling`, `turgor`). Et deux gènes déjà à zéro : `pin_gravity_root`, `pin_bend_stem`.
+- **Gardées malgré un effet invisible au pas 400** : `stiffness` et `pin_vein`. Leçon : une règle ne se retire pas sur le pas 400 seul.
+- **Vitales** : sans `heed_tip` ou `evening`, un centre s'éteint ; sans `organ_deaf`, celui de la tige meurt ; sans `centre_spread`,
+  il envahit la pointe.
+- Test changé : le nombre de feuilles se lisait sur une graine, au bord du seuil (deux à quatre selon la graine). Il se lit sur la
+  moyenne de six pointes, mêmes bornes.
+
+Épreuve du jalon 2, passée au même tour : pompes à auxine de la pointe éteintes (`tip pin_pump=0`), trois pointes sur trois font au
+pas 600 une tige nue sans aucune feuille, comme le mutant pin1. Le nouveau test y verrait zéro feuille.
+
+Essais jetés : blocs plus fins dans la recherche (moins de tours, chacun plus cher) ; compilation pour ce seul processeur (7 %).
+
+Annuler : `git revert` du commit de retrait, ou de celui de la vitesse, l'un sans l'autre.
+
 ### Des étages de feuilles qui s'écartent (2026-12-26, boucle, tour 7)
 
 Constat : au pas 1000, les feuilles faisaient un bouquet, avec 0 à 4 % de tige nue. Mesuré en suivant les pieds : un pied naît

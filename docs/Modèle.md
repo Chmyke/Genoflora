@@ -23,8 +23,8 @@ Aucune règle ne décrit une forme.
 - Une cellule est **collée** à ses voisines. Elle n'en change que par une division, jamais en
   glissant. Chaque paroi est connue des deux cellules, chacune dans son propre repère.
 - La croissance allonge les parois. L'équilibre est cherché d'un coup pour toute la plante
-  (gradient conjugué, aidé par des blocs rigides de cellules) : ce qui se passe à un bout arrive à
-  l'autre dans le même pas. Le tissu ne va jamais vers un état plus tendu.
+  (gradient conjugué, aidé par des blocs rigides de cellules, à partir du mouvement du pas d'avant) : ce
+  qui se passe à un bout arrive à l'autre dans le même pas. Le tissu ne va jamais vers un état plus tendu.
 - Les parois jeunes **cèdent** : elles prennent une part de la forme imposée, puis se figent avec l'âge.
   Autour du pied d'un organe, celles de la tige ne cèdent presque pas : le pied reste court. Dans
   l'organe, des fibres les retiennent d'une face à l'autre.
@@ -59,7 +59,7 @@ Aucune règle ne décrit une forme.
 | À l'obscurité la tige s'allonge plus et mûrit moins vite | Étiolement (PIF) | [Gendreau 1997](https://pmc.ncbi.nlm.nih.gov/articles/PMC158305) |
 | Sortie de la pointe, une cellule cesse tôt de se diviser, puis s'allonge vite en se gonflant d'eau, ce qui coûte peu de sucre (`divide_until`, `divide_root`, `sugar_water`) | Zone d'élongation : l'hypocotyle s'allonge sans ajouter de cellules | [Gendreau 1997](https://pmc.ncbi.nlm.nih.gov/articles/PMC158305) |
 | La racine s'accroche à la terre peu à peu, en mûrissant | Poils absorbants, qui ne poussent qu'après la zone d'élongation | souvenir |
-| Une cellule écrasée ne grandit plus, une cellule sous pression étire ses parois | Lockhart | souvenir |
+| Une cellule écrasée ne grandit plus, une cellule plus serrée que ses voisines leur prend de la place | Lockhart | souvenir |
 
 « Souvenir » : cause connue, source pas rouverte. « Non vérifié » : lien repris d'un ancien document.
 

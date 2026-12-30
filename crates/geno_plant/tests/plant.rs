@@ -165,7 +165,7 @@ fn each_tip_keeps_one_living_centre() {
 }
 
 #[test]
-fn it_opens_two_flat_cotyledons_then_makes_leaves_by_itself() {
+fn it_opens_two_flat_cotyledons() {
     let r = &SEEDLING.report;
     for o in &r.organs[..2] {
         assert!(
@@ -175,8 +175,15 @@ fn it_opens_two_flat_cotyledons_then_makes_leaves_by_itself() {
             o.size.z
         );
     }
-    let leaves = leaves().count();
-    assert!((3..20).contains(&leaves), "{leaves} leaves");
+}
+
+/// Read on six tips: at a given step, one seed has two large leaves and the next one four.
+#[test]
+fn its_tip_makes_leaves_by_itself() {
+    let grown = |tip: &Report| tip.organs.iter().filter(|o| o.cells > LEAF).count();
+    let leaves: Vec<usize> = TIPS.iter().map(grown).collect();
+    let mean = leaves.iter().sum::<usize>() as f32 / leaves.len() as f32;
+    assert!((3.0..20.0).contains(&mean), "leaves, tip by tip: {leaves:?}");
 }
 
 /// WHY: its leaves were once tongues thicker than the stem was wide, whose foot stretched along it.

@@ -62,21 +62,17 @@ fn ways(t: &Tissue, g: &Genome) -> Vec<Ways> {
             let falls = if !c.shoot && young(c, g) {
                 let along = t.turn[i] * c.along;
                 (Vec3::NEG_Y - along * along.dot(Vec3::NEG_Y)) * (g.pin_cap * c.centre.min(1.0))
-            } else if !young(c, g) && c.age < 1.0 {
+            } else if c.organ > 0.5 && c.age < 1.0 {
                 let along = t.turn[i] * c.along;
                 // The pumps of a leaf also turn towards the hollow side of what bends, where auxin brings it
                 // back straight. Not in the stem nor the root: it would undo what gravity tells them.
                 // It feels how much it is bent from one of its ends to the other: a long cell, more.
-                let own = t.turn[i] * c.bend * c.length() * if c.organ > 0.5 { 1.0 } else { g.pin_bend_stem };
+                let own = t.turn[i] * c.bend * c.length();
                 let falls = Vec3::NEG_Y - along * along.dot(Vec3::NEG_Y);
-                let grains = if c.organ > 0.5 {
-                    g.pin_gravity_leaf
-                } else if c.shoot {
-                    g.pin_gravity
-                } else {
-                    g.pin_gravity_root
-                };
-                falls * grains + (own * g.pin_bend).clamp_length_max(2.0 * g.pin_gravity)
+                falls * g.pin_gravity_leaf + (own * g.pin_bend).clamp_length_max(2.0 * g.pin_gravity)
+            } else if c.shoot && !young(c, g) && c.age < 1.0 {
+                let along = t.turn[i] * c.along;
+                (Vec3::NEG_Y - along * along.dot(Vec3::NEG_Y)) * g.pin_gravity
             } else {
                 Vec3::ZERO
             };
@@ -298,13 +294,9 @@ fn turn_over(c: &[f32; 8], near: &[f32; 8], pumped: f32, f: &Fixed, g: &Genome) 
     ];
     if f.organ {
         let side = g.face_bias * stem;
-        // Set while the organ is young, by the side that looks at the tip. Then each cell keeps its face
-        // and sides with its neighbours, which holds one clean border; what is left of the balance only
-        // moves that border, so that neither face eats the other up.
-        let force = face - face.powi(3)
-            + g.face_joins * (near[4] / f.kin.max(1e-3) - face)
-            + g.face_balance * f.new * (side - balance)
-            - g.face_evens * balance;
+        // Set while the organ is young, by the side that looks at the tip. Then each cell keeps its face;
+        // what is left of the balance only moves the border between the two, so that neither face eats the other up.
+        let force = face - face.powi(3) + g.face_balance * f.new * (side - balance) - g.face_evens * balance;
         new[4] = (face + g.face_rate * force).clamp(-1.2, 1.2);
         new[5] = (balance + 0.02 * (face + f.new * side) + g.face_spread * near[5])
             / (1.02 + g.face_spread * f.kin);

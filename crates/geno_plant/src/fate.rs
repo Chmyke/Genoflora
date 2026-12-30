@@ -244,7 +244,6 @@ fn live(t: &Tissue, i: usize, g: &Genome, fed: f32) -> Life {
         }
     } else {
         let stretch = if c.shoot { 1.0 + g.dark_stretch * dark } else { 1.0 };
-        let girth = if c.shoot { g.grow_girth * soft * lit } else { 0.0 };
         // Out of the meristem it goes on at the same pace while it divides, then lengthens fast.
         let (fast, until) = if c.shoot {
             (g.grow_stem, g.divide_until)
@@ -253,7 +252,7 @@ fn live(t: &Tissue, i: usize, g: &Genome, fed: f32) -> Life {
         };
         let share = (c.age / until).min(1.0);
         let pace = g.grow_leaving * (1.0 - share) + fast * share;
-        one(c.along) * (pace * soft * drive * stretch - girth) + Mat3::from_diagonal(Vec3::splat(girth))
+        one(c.along) * (pace * soft * drive * stretch)
     } * (fed * loose(&c, g));
     if c.skin {
         // The outer wall is thick: a skin cell grows within the skin, and holds back the body, which
@@ -277,27 +276,19 @@ fn live(t: &Tissue, i: usize, g: &Genome, fed: f32) -> Life {
             .map(|&j| t.cells[j as usize].press)
             .sum::<f32>()
             / w.len() as f32;
-        // Past what its walls bear, it stretches them, where their fibres let it: in the plane of a
-        // leaf, along a stem.
-        // A cell already spread twice as far as its size stretches no further.
-        let spread =
-            (c.shape.x_axis.x + c.shape.y_axis.y + c.shape.z_axis.z).sqrt() / c.volume.max(0.05).cbrt();
-        let burst = g.swelling * (c.press - g.turgor).max(0.0) * (2.0 - spread).clamp(0.0, 1.0);
         let push = (g.pressing * (c.press - near)).clamp(-0.03, 0.03);
-        let held = Mat3::IDENTITY - one(c.across) * g.fibres;
-        let (gives, yields) = if organ {
-            (held, held)
-        } else if in_tip && c.shoot {
-            (Mat3::IDENTITY, Mat3::IDENTITY)
+        // The fibres of an organ hold it from one face to the other.
+        let gives = if organ {
+            Mat3::IDENTITY - one(c.across) * g.fibres
         } else {
-            (Mat3::IDENTITY, one(c.along))
+            Mat3::IDENTITY
         };
         let flat = if c.skin {
             Mat3::IDENTITY - one(c.out)
         } else {
             Mat3::IDENTITY
         };
-        room = flat * (gives * push + yields * burst.min(0.03)) * flat;
+        room = flat * (gives * push) * flat;
     }
     // Pressure centres a soft cell between its neighbours; a skin cell, within the skin.
     let mut middle = (Vec3::ZERO, 1e-3f32);

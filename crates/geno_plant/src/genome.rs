@@ -103,8 +103,6 @@ genome! {
     /// fewer of them.
     pin_gravity = 0.2;
     pin_gravity_leaf = 0.05;
-    /// Same pumps in the lengthening cells of the root, which hold no grains.
-    pin_gravity_root = 0.0;
     /// Same pumps at the very tip of the root, where its grains are (columella).
     pin_cap = 1.0;
     /// Pumps of the skin of the root, turned away from its tip (PIN2).
@@ -112,10 +110,8 @@ genome! {
     /// Pumps of the core of the root, turned to its tip (PIN1).
     pin_down = 2.0;
     /// Same pumps, turned by the bend the cell feels in its own axis, for a unit angle from one of its
-    /// ends to the other: what brings a stem or a leaf back straight.
+    /// ends to the other: what brings a leaf back straight.
     pin_bend = 12.0;
-    /// Share of it that the stem keeps, next to its growth (`straightens_stem`).
-    pin_bend_stem = 0.0;
 
     // Organs.
     /// Auxin that turns a young flank cell into the founder of an organ.
@@ -138,8 +134,6 @@ genome! {
     /// What is left of that balance once the faces are set: enough to move the border between them, too
     /// little to turn a cell among its like.
     face_evens = 0.3;
-    /// How much a cell sides with the face of its neighbours.
-    face_joins = 0.4;
     face_spread = 1.0;
     face_bias = 1.0;
 
@@ -158,7 +152,6 @@ genome! {
     grow_leaving = 0.024;
     grow_stem = 0.04;
     grow_root = 0.05;
-    grow_girth = 0.0005;
     /// Lengthening of an organ away from its foot, and widening of its blade.
     grow_leaf = 0.04;
     grow_blade = 0.036;
@@ -211,9 +204,6 @@ genome! {
     filling = 0.2;
     /// Speed at which a squeezed cell takes room from its neighbours.
     pressing = 0.2;
-    /// Pressure the walls bear, and speed at which they stretch past it.
-    turgor = 0.2;
-    swelling = 0.1;
     /// Share of its growth a skin cell makes by itself; the body stretches it for the rest.
     skin_free = 0.5;
     /// How firmly the outer wall of the skin resists bending.

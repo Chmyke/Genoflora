@@ -58,7 +58,7 @@ collées, échelle du moment) sont dans `docs/Choix du projet.md`.
   monte, la racine descend), les feuilles ensuite, sans angle imposé. L'ancien jalon « phyllotaxie
   à 137,5° ± 5° » est abandonné comme objectif ; l'angle reste une mesure de vérification.
 
-## État (2026-12-26, après les étages qui s'écartent)
+## État (2026-12-30, après le ménage)
 
 Une graine entièrement enfouie lève sur une tige fine, qui oscille puis se redresse ; ses cotylédons s'ouvrent
 et verdissent, sa racine descend. La pointe sort ensuite des feuilles minces. Mesuré sur quatre graines, 1000
@@ -66,16 +66,18 @@ pas, sans réglage propre à chacune :
 
 | À 1000 pas | Graine 1 | Graine 2 | Graine 3 | Graine 4 |
 |---|---|---|---|---|
-| Cellules | 73 765 | 80 415 | 93 448 | 83 718 |
-| Hauteur au-dessus du sol, feuilles comprises | 782 | 777 | 802 | 810 |
-| Profondeur de la racine | 783 | 822 | 779 | 807 |
-| Longueur et largeur de la tige | 875 sur 76 | 901 sur 54 | 914 sur 76 | 906 sur 61 |
-| Feuilles de plus de 300 cellules, sans les cotylédons | 11 | 16 | 18 | 12 |
-| Longueur de la plus grande | 284 | 183 | 280 | 233 |
-| Épaisseur de ces feuilles | 3,1 à 5,3 | 2,7 à 6,3 | 2,9 à 7,6 | 3,0 à 6,5 |
-| Part de tige nue entre la première et la dernière feuille | 33 % | 21 % | 18 % | 27 % |
-| Sucre en réserve (150 000 au départ) | 2 089 000 | 1 763 000 | 1 975 000 | 2 105 000 |
-| Centres vivants, tige et racine | 1 et 1 | 4 et 1 | 2 et 1 | 3 et 1 |
+| Cellules | 68 864 | 85 577 | 76 505 | 84 180 |
+| Hauteur au-dessus du sol, feuilles comprises | 698 | 789 | 783 | 842 |
+| Profondeur de la racine | 833 | 801 | 802 | 764 |
+| Longueur et largeur de la tige | 819 sur 55 | 923 sur 54 | 888 sur 70 | 945 sur 65 |
+| Feuilles de plus de 300 cellules, sans les cotylédons | 9 | 12 | 12 | 15 |
+| Longueur de la plus grande | 230 | 191 | 245 | 219 |
+| Épaisseur de ces feuilles | 3,8 à 7,4 | 3,2 à 5,9 | 2,6 à 6,2 | 2,9 à 7,5 |
+| Part de tige nue entre la première et la dernière feuille | 10 % | 10 % | 13 % | 33 % |
+| Sucre en réserve (150 000 au départ) | 1 985 000 | 2 034 000 | 2 032 000 | 2 022 000 |
+| Centres vivants, tige et racine | 1 et 1 | 2 et 1 | 2 et 1 | 2 et 1 |
+
+Le moteur va deux fois plus vite qu'avant ce lot : 300 pas en 25 s au lieu de 50, mesuré deux fois de suite.
 
 La largeur de tige compte aussi ses ondulations.
 
@@ -100,12 +102,12 @@ Du plus visible au moins visible.
 - **Les quatre graines se ressemblent trop**, tige en arc du même côté.
 - **Exactement à l'envers, la tige tourne trop lentement** pour sortir de terre (ci-dessus).
 - **La pointe de tige est sur le fil** : elle s'éteint (vu avant ce lot sur la graine 5) ou se dédouble (trois
-  graines sur quatre au pas 1000, jusqu'à quatre centres ; quatre graines sur huit dès le pas 400). Son frein porte à environ 8 cellules et plafonne. Quatre règles
+  graines sur quatre au pas 1000, deux centres chacune ; quatre graines sur huit dès le pas 400). Son frein porte à environ 8 cellules et plafonne. Quatre règles
   essayées au tour 4 et jetées (« Choix du projet ») : chacune échange le dédoublement contre l'extinction. À chercher : ce
   qui fixe la taille du dôme.
 - **La racine est creuse** : 20 à 24 % de ses cellules internes bordent un vide au pas 400. Cause pas trouvée.
 - **Les cotylédons sont petits pour cette tige.**
-- **Des à-coups restent** : 0,03 à 0,05 en moyenne (0,02 à 0,04 avant les grandes feuilles), 0,41 au pire (vers le pas 38), relevés une image sur quatre pas.
+- **Des à-coups restent** : 0,03 à 0,05 en moyenne (0,02 à 0,04 avant les grandes feuilles), 0,58 au pire, relevés une image sur quatre pas.
 - **Les parois tirent trois fois plus** : 8 à 9 % de leur repos au pas 1000. Cause pas trouvée.
 
 Les défauts qui suivent datent du lot des feuilles ; leurs chiffres n'ont pas été remesurés.
@@ -161,3 +163,4 @@ d'auxine, relais du signal des plastes à la pointe. Leur code et leurs mesures 
   suivent, `board` pour une planche.
 - Le réel, pour comparer : `docs/Vraie plante.md` (timelapses, chiffres publiés, échelle du modèle).
 - Mesures seules : `cargo run --release -p geno_plant --example grow -- steps=400 every=100`.
+  La dernière ligne (`bits`) est l'empreinte de la plante : la même, et c'est la même plante au bit près.
