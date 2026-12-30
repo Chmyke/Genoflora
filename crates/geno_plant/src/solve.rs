@@ -6,6 +6,7 @@
 //! what happens at one end of the plant to the other at once.
 
 use crate::mechanics::{CHUNK, Edges};
+use crate::tissue::GRAIN;
 use glam::{DMat3, DVec3, Mat3, Vec3};
 use rayon::prelude::*;
 
@@ -54,7 +55,7 @@ impl Body<'_> {
     fn turning(&self) -> Vec<Turning> {
         (0..self.len())
             .into_par_iter()
-            .with_min_len(CHUNK)
+            .with_min_len(GRAIN)
             .map(|i| {
                 let (mut total, mut m, mut size) = (Vec3::ZERO, Mat3::ZERO, 1e-3);
                 for u in &self.mine[self.edges.range(i)] {
@@ -75,7 +76,7 @@ impl Body<'_> {
     fn turns(&self, turning: &[Turning], x: &[Vec3], turns: &mut Vec<Vec3>) {
         (0..self.len())
             .into_par_iter()
-            .with_min_len(CHUNK)
+            .with_min_len(GRAIN)
             .map(|i| {
                 let at = self.edges.range(i);
                 let pull: Vec3 = self.edges.to[at.clone()]
@@ -92,7 +93,7 @@ impl Body<'_> {
     fn pulls(&self, turning: &[Turning], x: &[Vec3], turns: &[Vec3], pulls: &mut Vec<Vec3>) {
         (0..self.len())
             .into_par_iter()
-            .with_min_len(CHUNK)
+            .with_min_len(GRAIN)
             .map(|i| {
                 let at = self.edges.range(i);
                 let mut pull =
@@ -108,13 +109,14 @@ impl Body<'_> {
             .collect_into_vec(pulls);
     }
 
-    /// The move that answers `pull`, how each cell turns with it, and the rounds it took.
-    pub fn rest(&self, pos: &[Vec3], pull: Vec<Vec3>) -> (Vec<Vec3>, Vec<Vec3>, usize) {
+    /// The move that answers `pull`, how each cell turns with it, and the rounds it took. The search starts
+    /// from the move `from`: a plant goes on much as it did.
+    pub fn rest(&self, pos: &[Vec3], pull: Vec<Vec3>, from: Vec<Vec3>) -> (Vec<Vec3>, Vec<Vec3>, usize) {
         let turning = self.turning();
         let blocks = Blocks::of(self.edges, self.held, pos);
         let ease: Vec<Mat3> = (0..self.len())
             .into_par_iter()
-            .with_min_len(CHUNK)
+            .with_min_len(GRAIN)
             .map(|i| {
                 let walls = self.edges.range(i).len() as f32 + PRESS * self.pressed[i].len() as f32;
                 (Mat3::from_diagonal(Vec3::splat(walls.max(1.0))) + self.held[i]).inverse()
@@ -126,17 +128,25 @@ impl Body<'_> {
             r.par_iter()
                 .zip(&ease)
                 .enumerate()
-                .with_min_len(CHUNK)
+                .with_min_len(GRAIN)
                 .map(|(i, (r, e))| *e * *r + blocks.moved(&whole, pos, i))
                 .collect_into_vec(z);
         };
-        let mut x = vec![Vec3::ZERO; self.len()];
+        let mut x = from;
         let mut r = pull;
         let (mut z, mut q, mut turns) = (Vec::new(), Vec::new(), Vec::new());
         guess(&r, &mut z);
+        // What is enough depends on the whole pull, not on what the start leaves of it.
+        let enough = (dot(&r, &z) * LEFT * LEFT).max(1e-9);
+        self.turns(&turning, &x, &mut turns);
+        self.pulls(&turning, &x, &turns, &mut q);
+        r.par_iter_mut()
+            .zip(&q)
+            .with_min_len(GRAIN)
+            .for_each(|(r, q)| *r -= *q);
+        guess(&r, &mut z);
         let mut p = z.clone();
         let mut rz = dot(&r, &z);
-        let enough = (rz * LEFT * LEFT).max(1e-9);
         let mut rounds = 0;
         while rounds < ROUNDS && rz > enough {
             rounds += 1;
@@ -145,11 +155,11 @@ impl Body<'_> {
             let along = (rz / dot(&p, &q).max(1e-30)) as f32;
             x.par_iter_mut()
                 .zip(&p)
-                .with_min_len(CHUNK)
+                .with_min_len(GRAIN)
                 .for_each(|(x, p)| *x += *p * along);
             r.par_iter_mut()
                 .zip(&q)
-                .with_min_len(CHUNK)
+                .with_min_len(GRAIN)
                 .for_each(|(r, q)| *r -= *q * along);
             guess(&r, &mut z);
             let next = dot(&r, &z);
@@ -157,7 +167,7 @@ impl Body<'_> {
             rz = next;
             p.par_iter_mut()
                 .zip(&z)
-                .with_min_len(CHUNK)
+                .with_min_len(GRAIN)
                 .for_each(|(p, z)| *p = *z + *p * keep);
         }
         self.turns(&turning, &x, &mut turns);

@@ -1,8 +1,8 @@
 //! What cells make, lose and hand to the cells they touch.
 
 use crate::Genome;
-use crate::mechanics::{CHUNK, Edges};
-use crate::tissue::{Cell, MOST, Tissue};
+use crate::mechanics::Edges;
+use crate::tissue::{Cell, GRAIN, MOST, Tissue};
 use glam::Vec3;
 use rayon::prelude::*;
 
@@ -40,7 +40,7 @@ struct Ways {
 fn ways(t: &Tissue, g: &Genome) -> Vec<Ways> {
     (0..t.len())
         .into_par_iter()
-        .with_min_len(CHUNK)
+        .with_min_len(GRAIN)
         .map(|i| {
             let (w, c) = (&t.walls[i], &t.cells[i]);
             let (squash, back) = (c.squash(), t.turn[i].inverse());
@@ -137,7 +137,7 @@ pub fn exchange(t: &mut Tissue, g: &Genome) {
     let pumped_in: Vec<f32> = edges.twin.iter().map(|&e| pump[e as usize]).collect();
     let fixed: Vec<Fixed> = (0..t.len())
         .into_par_iter()
-        .with_min_len(CHUNK)
+        .with_min_len(GRAIN)
         .map(|i| {
             let (c, at) = (&t.cells[i], edges.range(i));
             let organ = c.organ > 0.5;
@@ -206,7 +206,7 @@ pub fn exchange(t: &mut Tissue, g: &Genome) {
     for _ in 0..ROUNDS {
         (0..now.len())
             .into_par_iter()
-            .with_min_len(CHUNK)
+            .with_min_len(GRAIN)
             .map(|i| {
                 let f = &fixed[i];
                 let mut near = [0.0f32; 8];

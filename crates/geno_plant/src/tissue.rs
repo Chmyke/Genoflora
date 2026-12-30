@@ -6,6 +6,9 @@
 use glam::{Mat3, Quat, Vec3};
 use rayon::prelude::*;
 
+/// Fewest cells worth handing to a thread. It never changes a result, only how fast it comes.
+pub const GRAIN: usize = 512;
+
 /// Most neighbours one cell can hold.
 pub const MOST: usize = 28;
 
@@ -15,6 +18,8 @@ const CROWD: usize = 16;
 /// Neighbours it takes to surround a cell.
 const ROUND: usize = 8;
 
+/// Steps between two looks of a cell for a gap beside it.
+const LOOKS: u32 = 4;
 /// Walls between a cell and the farthest one it looks for across a gap.
 const HOPS: usize = 3;
 /// Unevenness of the neighbours around a cell past which there is a gap on one side.
@@ -104,6 +109,8 @@ pub struct Cell {
     /// Which organ the cell belongs to (0: none). Read by the measures only, never by a rule.
     pub label: u32,
     pub birth: u32,
+    /// How far the last step took the cell, in the world: where the search for rest starts from.
+    pub drift: Vec3,
 }
 
 /// How much longer than wide a cell must be before its length counts.
@@ -356,7 +363,10 @@ impl Tissue {
         if self.walls[i].len() <= CROWD {
             let w = &self.walls[i];
             let next = w.to[..w.len()].iter().map(|&j| &self.walls[j as usize]);
-            let near: Vec<u32> = next.flat_map(|n| &n.to[..n.len()]).copied().collect();
+            let mut near: Vec<u32> = next.flat_map(|n| &n.to[..n.len()]).copied().collect();
+            // Two neighbours share most of theirs: each cell is looked at once.
+            near.sort_unstable();
+            near.dedup();
             self.glue_nearest(i, near.into_iter());
         }
     }
@@ -365,6 +375,11 @@ impl Tissue {
     /// sits between them. The skin, a closed sheet, needs no new wall between its own cells.
     fn meets(&self, i: usize, k: usize) -> Option<f32> {
         let (c, n, w) = (&self.cells[i], &self.cells[k], &self.walls[i]);
+        // What costs least to know comes first: most cells looked at stop here.
+        if k == i || (c.skin && n.skin) || w.len() > CROWD || self.walls[k].len() > CROWD || self.joined(i, k)
+        {
+            return None;
+        }
         let (p, there) = (self.pos[i], self.pos[k]);
         let d2 = there.distance_squared(p);
         let felt = |c: &Cell, turn: Quat| c.squash().of(turn.inverse() * (there - p)).length_squared();
@@ -375,13 +390,10 @@ impl Tissue {
                 q.distance_squared(p) + q.distance_squared(there) < 1.25 * d2
             })
         };
-        let free = k != i
-            && d2 < (near * 4.0).powi(2)
-            && felt(c, self.turn[i]).min(felt(n, self.turn[k])) < near * near
-            && !(c.skin && n.skin)
-            && w.len() <= CROWD
-            && self.walls[k].len() <= CROWD;
-        (free && !self.joined(i, k) && !hidden()).then_some(d2)
+        let free = d2 < (near * 4.0).powi(2)
+            && !hidden()
+            && felt(c, self.turn[i]).min(felt(n, self.turn[k])) < near * near;
+        free.then_some(d2)
     }
 
     /// Glues cell `i` to those of the given cells that it touches, nearest first: each one hides
@@ -404,38 +416,38 @@ impl Tissue {
     /// The cells reached from cell `i` through that many walls, never across the skin: organs that
     /// only touch are not one tissue.
     fn within(&self, i: usize, hops: usize) -> Vec<u32> {
-        let mut found = vec![i as u32];
-        let mut from = 0;
+        // Kept in order, so that looking a cell up stays quick.
+        let (mut found, mut edge) = (vec![i as u32], vec![i as u32]);
         for _ in 0..hops {
-            let to = found.len();
-            for n in from..to {
-                let j = found[n] as usize;
-                if n > 0 && self.cells[j].skin {
-                    continue;
-                }
-                let w = &self.walls[j];
-                for k in &w.to[..w.len()] {
-                    if !found.contains(k) {
-                        found.push(*k);
-                    }
+            let mut next = Vec::new();
+            for &j in &edge {
+                if j as usize == i || !self.cells[j as usize].skin {
+                    let w = &self.walls[j as usize];
+                    next.extend_from_slice(&w.to[..w.len()]);
                 }
             }
-            from = to;
+            next.sort_unstable();
+            next.dedup();
+            next.retain(|k| found.binary_search(k).is_err());
+            found.extend_from_slice(&next);
+            found.sort_unstable();
+            edge = next;
         }
         found
     }
 
     /// Glues the inner cells left with too few walls, or beside a gap, to the cells of the same tissue
-    /// that they touch.
-    pub fn mend(&mut self) {
+    /// that they touch. A gap opens slowly: each cell looks around it one step in `LOOKS`.
+    pub fn mend(&mut self, step: u32) {
         let loose: Vec<usize> = (0..self.len())
             .into_par_iter()
-            .with_min_len(4096)
+            .with_min_len(GRAIN)
+            .filter(|&i| (i as u32).wrapping_add(step).is_multiple_of(LOOKS))
             .filter(|&i| !self.cells[i].skin && (self.walls[i].len() < ROUND || self.void(i) != Vec3::ZERO))
             .collect();
         let found: Vec<(usize, Vec<u32>)> = loose
             .into_par_iter()
-            .with_min_len(256)
+            .with_min_len(16)
             .map(|i| {
                 (
                     i,
@@ -470,7 +482,7 @@ impl Tissue {
         let squash: Vec<Squash> = self
             .cells
             .par_iter()
-            .with_min_len(4096)
+            .with_min_len(GRAIN)
             .map(Cell::squash)
             .collect();
         let far = |t: &Self, i: usize, k: usize| {

@@ -1,9 +1,8 @@
 //! What each cell does with what it senses: ageing, founding an organ, growing, dividing.
 
 use crate::Genome;
-use crate::mechanics::CHUNK;
 use crate::signals::{heard, loose, young};
-use crate::tissue::{Cell, Tissue, draw};
+use crate::tissue::{Cell, GRAIN, Tissue, draw};
 use glam::{Mat3, Vec3};
 use rayon::prelude::*;
 
@@ -372,7 +371,7 @@ fn divides(c: &Cell, g: &Genome) -> bool {
 pub fn live_all(t: &mut Tissue, g: &Genome, fed: f32, step: u32) -> f32 {
     let lives: Vec<Life> = (0..t.len())
         .into_par_iter()
-        .with_min_len(CHUNK)
+        .with_min_len(GRAIN)
         .map(|i| live(t, i, g, fed))
         .collect();
     let mut gained = 0.0;
@@ -388,7 +387,7 @@ pub fn live_all(t: &mut Tissue, g: &Genome, fed: f32, step: u32) -> f32 {
     let size: Vec<f32> = t
         .cells
         .par_iter()
-        .with_min_len(CHUNK)
+        .with_min_len(GRAIN)
         .map(|c| c.volume.cbrt())
         .collect();
     // A wall belongs to the two cells it joins: it stretches by the mean of what they do.
@@ -396,7 +395,7 @@ pub fn live_all(t: &mut Tissue, g: &Genome, fed: f32, step: u32) -> f32 {
     t.walls
         .par_iter_mut()
         .enumerate()
-        .with_min_len(CHUNK)
+        .with_min_len(GRAIN)
         .for_each(|(i, w)| {
             let back = turn[i].inverse();
             let squash = lives[i].0.squash();
@@ -414,7 +413,7 @@ pub fn live_all(t: &mut Tissue, g: &Genome, fed: f32, step: u32) -> f32 {
     name(t, &founders);
     t.part(g.reach, &size);
     divide_ripe(t, g, step);
-    t.mend();
+    t.mend(step);
     gained
 }
 

@@ -34,5 +34,11 @@ fn main() -> Result<(), String> {
         p.step();
         motion.watch(&p);
     }
+    // One number for the whole shape: the same number, the same plant to the last bit.
+    let mut h = 0xcbf2_9ce4_8422_2325u64;
+    for v in p.tissue.pos.iter().flat_map(|p| p.to_array()) {
+        h = (h ^ u64::from(v.to_bits())).wrapping_mul(0x100_0000_01b3);
+    }
+    println!("bits {h:016x}");
     Ok(())
 }

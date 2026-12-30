@@ -8,11 +8,11 @@ use crate::Genome;
 use crate::boxes::Boxes;
 use crate::signals::loose;
 use crate::solve::{Body, PRESS};
-use crate::tissue::Tissue;
+use crate::tissue::{GRAIN, Tissue};
 use glam::{Mat3, Quat, Vec3};
 use rayon::prelude::*;
 
-/// Cells handled by one thread at a time.
+/// Cells added up together: the same groups whatever the threads, so that a sum keeps its last bit.
 pub const CHUNK: usize = 4096;
 /// Most passes of the search in one step: a pass that only goes part of the way calls for another.
 const PASSES: usize = 3;
@@ -113,7 +113,7 @@ impl Edges {
 fn face(pos: &[Vec3], turn: &mut [Quat], edges: &Edges, rest: &[Vec3]) {
     turn.par_iter_mut()
         .enumerate()
-        .with_min_len(CHUNK)
+        .with_min_len(GRAIN)
         .for_each(|(i, q)| {
             let at = edges.range(i);
             let mut pull = Mat3::ZERO;
@@ -131,7 +131,7 @@ fn face(pos: &[Vec3], turn: &mut [Quat], edges: &Edges, rest: &[Vec3]) {
 fn turned_walls(turn: &[Quat], edges: &Edges, rest: &[Vec3]) -> Vec<Vec3> {
     (0..turn.len())
         .into_par_iter()
-        .with_min_len(CHUNK)
+        .with_min_len(GRAIN)
         .flat_map_iter(|i| {
             let frame = Mat3::from_quat(turn[i]);
             rest[edges.range(i)].iter().map(move |r| frame * *r)
@@ -144,7 +144,7 @@ fn turned_walls(turn: &[Quat], edges: &Edges, rest: &[Vec3]) -> Vec<Vec3> {
 fn stored(pos: &[Vec3], mine: &[Vec3], edges: &Edges, close: &[Vec<(u32, f32)>]) -> f64 {
     let parts: Vec<f64> = (0..pos.len())
         .into_par_iter()
-        .with_min_len(CHUNK)
+        .with_min_len(GRAIN)
         .fold_chunks(
             CHUNK,
             || 0.0f64,
@@ -169,7 +169,7 @@ fn stored(pos: &[Vec3], mine: &[Vec3], edges: &Edges, close: &[Vec<(u32, f32)>])
 fn soil(t: &Tissue, edges: &Edges, g: &Genome) -> Vec<Mat3> {
     (0..t.len())
         .into_par_iter()
-        .with_min_len(CHUNK)
+        .with_min_len(GRAIN)
         .map(|i| {
             let (c, walls) = (&t.cells[i], edges.range(i).len() as f32);
             let mut hold = Mat3::ZERO;
@@ -188,7 +188,7 @@ fn soil(t: &Tissue, edges: &Edges, g: &Genome) -> Vec<Mat3> {
 }
 
 /// One pass towards rest; returns the rounds of search it took and the share of the way it went.
-fn approach(t: &mut Tissue, edges: &Edges, rest: &[Vec3], held: &[Mat3]) -> (usize, f32) {
+fn approach(t: &mut Tissue, edges: &Edges, rest: &[Vec3], held: &[Mat3], from: Vec<Vec3>) -> (usize, f32) {
     let close = touches(t);
     let pos = &t.pos;
     let mine = turned_walls(&t.turn, edges, rest);
@@ -196,13 +196,13 @@ fn approach(t: &mut Tissue, edges: &Edges, rest: &[Vec3], held: &[Mat3]) -> (usi
     let theirs: Vec<Vec3> = edges
         .twin
         .par_iter()
-        .with_min_len(CHUNK)
+        .with_min_len(GRAIN)
         .map(|&e| mine[e as usize])
         .collect();
     let pressed: Vec<Vec<(u32, Vec3, f32)>> = close
         .par_iter()
         .enumerate()
-        .with_min_len(CHUNK)
+        .with_min_len(GRAIN)
         .map(|(i, near)| {
             near.iter()
                 .filter_map(|&(j, keep)| {
@@ -215,7 +215,7 @@ fn approach(t: &mut Tissue, edges: &Edges, rest: &[Vec3], held: &[Mat3]) -> (usi
         .collect();
     let pull: Vec<Vec3> = (0..t.len())
         .into_par_iter()
-        .with_min_len(CHUNK)
+        .with_min_len(GRAIN)
         .map(|i| {
             let mut pull = Vec3::ZERO;
             for e in edges.range(i) {
@@ -238,7 +238,7 @@ fn approach(t: &mut Tissue, edges: &Edges, rest: &[Vec3], held: &[Mat3]) -> (usi
         held,
         pressed,
     };
-    let (moves, turns, rounds) = body.rest(pos, pull);
+    let (moves, turns, rounds) = body.rest(pos, pull, from);
     // That answer holds for small turns. Past them it could load the tissue instead of easing it:
     // then the tissue goes only part of the way.
     let mut share = 1.0;
@@ -247,14 +247,14 @@ fn approach(t: &mut Tissue, edges: &Edges, rest: &[Vec3], held: &[Mat3]) -> (usi
             .pos
             .par_iter()
             .zip(&moves)
-            .with_min_len(CHUNK)
+            .with_min_len(GRAIN)
             .map(|(p, m)| *p + *m * share)
             .collect();
         let mut turn: Vec<Quat> = t
             .turn
             .par_iter()
             .zip(&turns)
-            .with_min_len(CHUNK)
+            .with_min_len(GRAIN)
             .map(|(q, w)| (Quat::from_scaled_axis((*w * share).clamp_length_max(0.5)) * *q).normalize())
             .collect();
         face(&to, &mut turn, edges, rest);
@@ -280,8 +280,14 @@ pub fn settle(t: &mut Tissue, g: &Genome) -> (usize, f32) {
     // The walls have grown since: each cell turns to them, then all settle together.
     face(&t.pos, &mut t.turn, &edges, &rest);
     let (mut rounds, mut left) = (0, 1.0);
-    for _ in 0..PASSES {
-        let (r, share) = approach(t, &edges, &rest, &held);
+    let was = t.pos.clone();
+    for pass in 0..PASSES {
+        let from = t
+            .cells
+            .iter()
+            .map(|c| if pass == 0 { c.drift } else { Vec3::ZERO })
+            .collect();
+        let (r, share) = approach(t, &edges, &rest, &held, from);
         rounds += r;
         left *= 1.0 - share;
         if share == 1.0 || share == 0.0 {
@@ -289,13 +295,16 @@ pub fn settle(t: &mut Tissue, g: &Genome) -> (usize, f32) {
         }
     }
     let share = 1.0 - left;
+    for ((c, now), was) in t.cells.iter_mut().zip(&t.pos).zip(&was) {
+        c.drift = *now - *was;
+    }
     // Growing walls yield: they take part of the shape the tissue imposed on them.
     let (pos, turn) = (&t.pos, &t.turn);
     t.walls
         .par_iter_mut()
         .zip(&mut t.cells)
         .enumerate()
-        .with_min_len(CHUNK)
+        .with_min_len(GRAIN)
         .for_each(|(i, (w, c))| {
             let soft = g.yielding * (1.0 - c.age) * loose(c, g);
             let back = turn[i].inverse();
@@ -449,7 +458,8 @@ mod tests {
         face(&t.pos, &mut t.turn, &edges, &rest);
         let mut before = load(&t);
         for _ in 0..5 {
-            approach(&mut t, &edges, &rest, &held);
+            let still = vec![Vec3::ZERO; t.len()];
+            approach(&mut t, &edges, &rest, &held, still);
             let after = load(&t);
             assert!(
                 after <= before,
