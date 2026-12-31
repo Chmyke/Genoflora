@@ -112,7 +112,8 @@ Du plus visible au moins visible.
   qui fixe la taille du dôme.
 - **La racine est creuse** : 20 à 24 % de ses cellules internes bordent un vide au pas 400. Cause pas trouvée.
 - **Les cotylédons restent étroits**, même s'ils gonflent maintenant jusqu'à une centaine de long (64 avant).
-- **La peau de la tige et de la racine est hérissée** : des cellules dépassent comme des écailles, « presque une écorce » pour un regard neuf.
+- **La peau garde quelques marches et de petits trous sombres** entre cellules, en bien moins grand nombre depuis le tour 16 (`docs/Choix du projet.md`).
+  Piste : la direction « dehors » que chaque cellule porte penche de 9 degrés, et elle sert aussi à sa croissance.
 - **Une plante serrée tremble par moments** en fin de vie : jusqu'à 0,43 en moyenne sur la graine 1.
 - **Au noir, passé le pas 250, des cellules du collet s'étirent sans fin** (jusqu'à 2 000 de long au pas 500) et font un paquet blanc au ras du sol. La réserve
   est vide depuis longtemps, mais leurs parois s'allongent encore. Vu au tour 14, déjà là avant.

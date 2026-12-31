@@ -1,6 +1,6 @@
 //! The plant as the renderer needs it: each visible cell, its proportions, its walls, its colour.
 
-use geno_plant::{Cell, Plant};
+use geno_plant::{Cell, Plant, Tissue};
 use glam::{Mat3, Vec3, Vec4};
 
 /// What the colour of the cells shows.
@@ -110,6 +110,31 @@ fn colour(c: &Cell, mode: Mode) -> Vec4 {
     }
 }
 
+/// Outward direction of a skin cell as it is drawn: square to the plane its skin neighbours really lie in.
+///
+/// WHY not the direction the cell itself holds: it leans 9 degrees from that plane, up to 20, and a long
+/// cell so drawn lifts one end like a tile. The skin looked like bark, though its cells sit level.
+fn lay(t: &Tissue, i: usize) -> Vec3 {
+    let own = (t.turn[i] * t.cells[i].out).normalize_or(Vec3::X);
+    let w = &t.walls[i];
+    let mut sheet = Mat3::ZERO;
+    let mut near = 0;
+    for &j in &w.to[..w.len()] {
+        if t.cells[j as usize].skin {
+            let d = t.pos[j as usize] - t.pos[i];
+            sheet += Mat3::from_cols(d * d.x, d * d.y, d * d.z);
+            near += 1;
+        }
+    }
+    let all = sheet.x_axis.x + sheet.y_axis.y + sheet.z_axis.z;
+    let mut out = own;
+    for _ in 0..30 {
+        out = (out * all - sheet * out).normalize_or(out);
+    }
+    // On a sharp edge the skin folds, and its neighbours make no plane.
+    if near < 3 || out.dot(own) < 0.7 { own } else { out }
+}
+
 impl Scene {
     /// `inside`: also hands over the cells under the skin, for a plant cut open.
     pub fn of(plant: &Plant, mode: Mode, inside: bool) -> Self {
@@ -149,7 +174,11 @@ impl Scene {
                 s.walls
                     .push(faces.extend(faces.dot(d) * mine / (mine + theirs)).to_array());
             }
-            let n = c.out.normalize_or(Vec3::X);
+            let n = if c.skin {
+                back * lay(t, i)
+            } else {
+                c.out.normalize_or(Vec3::X)
+            };
             let u = c
                 .along
                 .reject_from_normalized(n)
@@ -166,6 +195,8 @@ impl Scene {
             let most = 2.0 * c.volume.max(0.05).cbrt() * c.slender().powf(2.0 / 3.0);
             let reach = |a: Vec3, k: f32| (0.5 * k * (3.0 * a.dot(m * a)).sqrt()).clamp(0.15, most);
             let axis = |a: Vec3, k: f32| (t.turn[i] * a).extend(reach(a, k)).to_array();
+            // Laid flat, a thinner skin cell would leave the corners where three meet open to the sky.
+            let thick = if c.skin { 1.6 } else { 1.15 };
             // The surface as the eye reads it: evened out with the skin around.
             let mut out = Vec3::ZERO;
             if c.skin {
@@ -177,7 +208,7 @@ impl Scene {
             }
             s.bodies.push(Body {
                 pos: p.extend((s.walls.len() - first) as f32).to_array(),
-                axes: [axis(u, 1.7), axis(v, 1.7), axis(n, 1.15)],
+                axes: [axis(u, 1.7), axis(v, 1.7), axis(n, thick)],
                 out: out.extend(first as f32).to_array(),
                 colour: colour(c, mode).to_array(),
                 more: [c.light, 0.0, 0.0, 0.0],
@@ -194,5 +225,47 @@ impl Scene {
             s.walls.push([0.0; 4]);
         }
         s
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use geno_plant::Genome;
+
+    /// WHY: drawn along the direction it holds, a long cell lifted one end like a tile, and stem and root
+    /// looked like bark. Between two cells of the skin, the step was over 0.4 cell high one time in ten.
+    #[test]
+    fn two_cells_of_the_skin_meet_without_a_step() {
+        let mut plant = Plant::seed(Genome::default());
+        for _ in 0..120 {
+            plant.step();
+        }
+        let t = &plant.tissue;
+        let scene = Scene::of(&plant, Mode::Natural, false);
+        let skin: Vec<usize> = (0..t.len()).filter(|&i| t.cells[i].skin).collect();
+        assert_eq!(skin.len(), scene.bodies.len());
+        let mut steps = Vec::new();
+        for (a, &i) in skin.iter().enumerate() {
+            let w = &t.walls[i];
+            for &j in &w.to[..w.len()] {
+                let Ok(b) = skin.binary_search(&(j as usize)) else {
+                    continue;
+                };
+                let middle = (t.pos[i] + t.pos[j as usize]) * 0.5;
+                let [one, two] = [a, b].map(|k| Vec4::from_array(scene.bodies[k].axes[2]));
+                let up = (one + two).truncate().normalize();
+                // Height of the flat top of each, over the middle of the wall they share.
+                let top = |at: Vec3, n: Vec4| {
+                    (at + n.truncate() * n.w - middle).dot(n.truncate()) / n.truncate().dot(up).max(0.2)
+                };
+                steps.push(
+                    (top(t.pos[i], one) - top(t.pos[j as usize], two)).abs() / t.cells[i].volume.cbrt(),
+                );
+            }
+        }
+        steps.sort_by(f32::total_cmp);
+        let high = steps[steps.len() * 9 / 10];
+        assert!(high < 0.35, "one step in ten is over {high} cell high");
     }
 }

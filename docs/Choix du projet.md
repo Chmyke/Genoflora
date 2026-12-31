@@ -83,6 +83,20 @@ contrainte ; un choix « pour avancer » se conteste librement. Séance de remis
 
 ## Journal des décisions
 
+### Chaque cellule de peau est dessinée sur le plan de ses voisines (2026-12-31, boucle, tour 16)
+
+Défaut : la peau de la tige et de la racine ressemblait à une écorce. Mesuré : les centres des cellules sont de niveau, mais chaque cellule était dessinée
+selon la direction « dehors » qu'elle porte, qui penche de 9 degrés en médiane et de 20 pour une sur dix. Sur une cellule longue, un bout se levait comme une tuile.
+
+- La vue pose chaque cellule sur le plan que forment ses voisines de peau (`lay`, `scene.rs`). Aucun lissage, aucune surface ajoutée, la plante ne change pas.
+- Marche entre deux voisines, pour une paire sur dix, en hauteur de cellule (graine 1, pas 400) : tige 0,54 puis 0,29 ; racine 0,56 puis 0,18 ; feuille 0,45 puis 0,27, avant
+  d'épaissir les cellules. Le test, sur la version livrée, donne 0,30 au pas 120 (limite 0,35).
+- Posées à plat, les cellules laissaient voir le ciel aux coins où trois se rejoignent (61 trous contre 36 avant, graine 4 au pas 1000). Dessinées un peu plus
+  épaisses (1,6 au lieu de 1,15), il en reste 43. Les élargir ne changeait presque rien (57).
+- Pas touché : la direction que la cellule porte dans la simulation, qui sert à sa croissance. La corriger là changerait toute la plante : piste ouverte.
+
+Comment annuler : `git revert` du commit.
+
 ### Essai jeté : une racine plus rapide (2026-12-31, boucle, tour 15)
 
 Défaut : passé le pas 300, la racine avance de 0,6 longueur par pas, soit 0,003 mm/h (réel : 0,08 à 0,32). Mesuré par tranche derrière la pointe : ses cellules
