@@ -83,6 +83,23 @@ contrainte ; un choix « pour avancer » se conteste librement. Séance de remis
 
 ## Journal des décisions
 
+### Ménage : aucune règle de trop (2026-12-31, boucle, tour 13)
+
+Vingt et une règles éteintes une à une au pas 600 (quatre graines), puis les quatre qui semblaient muettes au pas 1000 (huit graines) :
+
+| Règle éteinte | Ce qu'on voit | Verdict |
+|---|---|---|
+| Pesanteur dans la feuille (`pin_gravity_leaf`) | Les feuilles pendent plus : 16° sous l'horizontale au lieu de 11, et 9 % sous 45° au lieu de 3 | Gardée |
+| Redressement de la racine (`straightens`) | Au pas 1000, son centre meurt sur la moitié des graines (11 cellules au lieu de 67) | Gardée |
+| Pompe des nervures (`pin_vein`) | Une pointe morte sur huit, tension 0,085 au lieu de 0,081 | Gardée |
+| L'eau coûte peu de sucre (`sugar_water`) | Rien au jour ; au noir, réserve vide au pas 100 et tige quatre fois plus courte | Gardée |
+
+La pesanteur dans la feuille a d'abord été retirée : rien ne bougeait dans les chiffres. C'est le film qui a montré des feuilles tombantes,
+qu'aucune mesure ne regardait. Le bilan donne maintenant leur angle (`tilt`). L'effet est modeste, l'écart entre graines étant de 5 à 6°,
+mais il va dans le même sens au pas 500 (3° contre 11°).
+
+Leçon : une règle muette au pas 600 peut compter au pas 1000, au noir, ou là où rien ne mesure. La retirer demande les trois regards.
+
 ### Ménage : des cellules voisines rangées ensemble (2026-12-31, boucle, tour 13)
 
 - **Les cellules voisines sont côte à côte en mémoire** (`Tissue::sort`, tous les 50 pas) : une fille naissait au bout de la liste, loin des siennes.
@@ -92,6 +109,9 @@ contrainte ; un choix « pour avancer » se conteste librement. Séance de remis
 
 Gain, moteurs côte à côte, 700 pas, deux graines : 154 s deviennent 130, sur un PC occupé. La plante n'est plus la même au bit près, mais du
 même genre (huit graines, pas 1000 : cellules, feuilles, tension et pointes dans la plage des seize graines d'avant).
+
+À-coups inchangés (pas 600 à 1000, valeur du milieu : 0,056 sur huit graines, 0,056 sur les seize d'avant). Mais une plante serrée tremble
+par moments, avant comme après : jusqu'à 0,43 en moyenne sur la graine 1 en fin de vie. Défaut ouvert.
 
 Essai jeté : arrêter la recherche d'équilibre plus tôt (`LEFT` 0,02 ou 0,04), rien à gagner. L'équilibre reste 65 % du temps d'une vie.
 
@@ -481,7 +501,7 @@ Essayé et jeté :
 - tige qui attend près d'un pied pour s'allonger plus tard : aucune tige nue de plus.
 
 Comment annuler : `git revert` du lot (« Leaves: thin blades that head away from the stem »). Une règle
-seule s'éteint par son gène : `pin_gravity_leaf=0`, `node_half=1e6` (frontière), `organ_apart=1e6`,
+seule s'éteint par son gène : `node_half=1e6` (frontière), `organ_apart=1e6`,
 `fibres=0`, `face_evens=0`.
 
 ### Refonte du moteur (2026-12-24, mandat de Mickaël)

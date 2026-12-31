@@ -21,6 +21,8 @@ pub struct Organ {
     /// Width of its narrowest fifth next to the foot, over that of its widest part beyond: a petiole is
     /// well under 1. 0 for an organ too small to tell.
     pub waist: f32,
+    /// Angle from its foot to the middle of its cells, in degrees: under 0, it hangs below its foot.
+    pub tilt: f32,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -45,6 +47,8 @@ pub struct Report {
     pub bare: f32,
     /// Middle value of the `waist` of its organs large enough to have one, cotyledons included.
     pub waist: f32,
+    /// Mean `tilt` of its leaves, cotyledons included.
+    pub tilt: f32,
     pub most_walls: usize,
     /// Mean stretch of the walls: 0 when the tissue has found its shape.
     pub strain: f32,
@@ -54,7 +58,7 @@ impl std::fmt::Display for Report {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(
             f,
-            "{:5} cells {:6} top {:6.1} bottom {:6.1} centre {}+{} in {}+{} stalk {:.0}x{:.0}x{:.0} bare {:.2} waist {:.2} strain {:.3} in {} ({:.2}) sugar {:.0} |",
+            "{:5} cells {:6} top {:6.1} bottom {:6.1} centre {}+{} in {}+{} stalk {:.0}x{:.0}x{:.0} bare {:.2} waist {:.2} tilt {:.0} strain {:.3} in {} ({:.2}) sugar {:.0} |",
             self.step,
             self.cells,
             self.top,
@@ -68,6 +72,7 @@ impl std::fmt::Display for Report {
             self.stalk.z,
             self.bare,
             self.waist,
+            self.tilt,
             self.strain,
             self.rounds,
             self.share,
@@ -136,6 +141,7 @@ fn organ(t: &Tissue, label: u32, own: &[usize]) -> Organ {
     let mut far: Vec<f32> = own.iter().map(|&i| t.pos[i].distance(middle)).collect();
     far.sort_unstable_by(f32::total_cmp);
     let length = far[far.len() * 98 / 100].max(1e-3);
+    let heart = own.iter().map(|&i| t.pos[i]).sum::<Vec3>() / own.len().max(1) as f32;
     let up: Vec<Vec3> = foot.iter().map(|p| axis * axis.dot(*p)).collect();
     let around: Vec<Vec3> = foot.iter().map(|p| p.reject_from_normalized(axis)).collect();
     let mut heights: Vec<f32> = foot.iter().map(|p| p.y).collect();
@@ -149,6 +155,7 @@ fn organ(t: &Tissue, label: u32, own: &[usize]) -> Organ {
         foot: Vec2::new(size(&up).x, size(&around).x),
         node: Vec2::new(node(5).unwrap_or(f32::MAX), node(95).unwrap_or(f32::MIN)),
         waist: waist(t, own),
+        tilt: (heart - middle).normalize_or_zero().y.asin().to_degrees(),
     }
 }
 
@@ -298,6 +305,13 @@ pub fn report(p: &Plant) -> Report {
     let mut waists: Vec<f32> = r.organs.iter().map(|o| o.waist).filter(|&w| w > 0.0).collect();
     waists.sort_unstable_by(f32::total_cmp);
     r.waist = waists.get(waists.len() / 2).copied().unwrap_or(0.0);
+    let tilts: Vec<f32> = r
+        .organs
+        .iter()
+        .filter(|o| o.cells > LEAF)
+        .map(|o| o.tilt)
+        .collect();
+    r.tilt = tilts.iter().sum::<f32>() / tilts.len().max(1) as f32;
     r
 }
 
