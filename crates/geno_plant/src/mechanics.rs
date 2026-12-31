@@ -175,8 +175,9 @@ fn soil(t: &Tissue, edges: &Edges, g: &Genome) -> Vec<Mat3> {
             let mut hold = Mat3::ZERO;
             if t.pos[i].y < 0.0 {
                 let a = t.turn[i] * c.along;
+                let packed = -t.pos[i].y / (g.soil_packs - t.pos[i].y);
                 hold = (Mat3::from_diagonal(Vec3::splat(1.02)) - Mat3::from_cols(a * a.x, a * a.y, a * a.z))
-                    * (g.soil_holds * walls);
+                    * (g.soil_holds * walls * packed);
             }
             if !c.shoot && t.pos[i].y < 0.0 {
                 // Its hairs grow as it ages: it takes hold little by little, not all at once.

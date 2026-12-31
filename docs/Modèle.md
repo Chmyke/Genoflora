@@ -59,7 +59,11 @@ Aucune règle ne décrit une forme.
 | À l'obscurité la tige s'allonge plus et mûrit moins vite | Étiolement (PIF) | [Gendreau 1997](https://pmc.ncbi.nlm.nih.gov/articles/PMC158305) |
 | Sortie de la pointe, une cellule cesse tôt de se diviser, puis s'allonge vite en se gonflant d'eau, ce qui coûte peu de sucre (`divide_until`, `divide_root`, `sugar_water`) | Zone d'élongation : l'hypocotyle s'allonge sans ajouter de cellules | [Gendreau 1997](https://pmc.ncbi.nlm.nih.gov/articles/PMC158305) |
 | La racine s'accroche à la terre peu à peu, en mûrissant | Poils absorbants, qui ne poussent qu'après la zone d'élongation | souvenir |
+| La terre cède facilement en surface, de moins en moins en profondeur (`soil_packs`) | Elle se tasse sous son propre poids | souvenir |
 | Une cellule écrasée ne grandit plus, une cellule plus serrée que ses voisines leur prend de la place | Lockhart | souvenir |
+
+État de départ, pas une règle : l'embryon est posé replié (`seed_fold`), comme [un embryon mûr](https://pmc.ncbi.nlm.nih.gov/articles/PMC6941128/figure/ijms-20-06120-f001).
+La crosse qui sort de terre, son redressement et l'ouverture des cotylédons viennent des règles ci-dessus.
 
 « Souvenir » : cause connue, source pas rouverte. « Non vérifié » : lien repris d'un ancien document.
 

@@ -12,6 +12,9 @@ const FOOT: f32 = -19.0;
 const TOP: f32 = 25.0;
 /// Half length, half width, half thickness of a cotyledon.
 const COTYLEDON: Vec3 = Vec3::new(12.0, 8.0, 3.0);
+/// Height where the fold of the stem starts, and radius of that fold.
+const FOLD: f32 = -1.0;
+const BEND: f32 = 1.5 * RADIUS;
 /// Distance under which two cells of the packing are glued.
 const REACH: f32 = 1.45;
 /// Length of the axis left under a tip cut from the embryo.
@@ -57,23 +60,46 @@ fn joins(a: Part, p: Vec3, b: Part, q: Vec3) -> bool {
     }
 }
 
-fn out_of(t: &Tissue, i: usize) -> Vec3 {
-    let w = &t.walls[i];
-    -w.rest[..w.len()].iter().sum::<Vec3>().normalize_or_zero()
+/// Where a point of the folded embryo would be were it straight, and how the tissue is turned there.
+fn unfold(p: Vec3, fold: f32) -> (Vec3, Quat) {
+    let from = p - Vec3::new(BEND, FOLD, 0.0);
+    if from.x < 0.0 && from.y <= 0.0 {
+        return (p, Quat::IDENTITY);
+    }
+    let round = from.y.atan2(-from.x).rem_euclid(std::f32::consts::TAU);
+    let turn = Quat::from_rotation_z(-round.min(fold));
+    // What lies past the fold goes on straight.
+    let straight = turn.inverse() * from + Vec3::new(BEND, FOLD + BEND * round.min(fold), 0.0);
+    (straight, turn)
 }
 
-/// Cells packed in the given parts of space, glued, with their skin.
-fn pack(g: &Genome, part: impl Fn(Vec3) -> Option<Part>) -> Tissue {
+/// Way straight out of the tissue, where the cell lies.
+fn out_of(t: &Tissue, i: usize) -> Vec3 {
+    let w = &t.walls[i];
+    t.turn[i] * -w.rest[..w.len()].iter().sum::<Vec3>().normalize_or_zero()
+}
+
+/// Glues two cells where they lie.
+fn glue(t: &mut Tissue, i: usize, j: usize) {
+    let d = t.pos[j] - t.pos[i];
+    let (from_i, from_j) = (t.turn[i].inverse() * d, t.turn[j].inverse() * -d);
+    t.glue(i, j, from_i, from_j);
+}
+
+/// Cells packed in the given parts of a straight embryo, folded by that angle, glued, with their skin.
+fn pack(g: &Genome, fold: f32, part: impl Fn(Vec3) -> Option<Part>) -> Tissue {
+    let part = |p: Vec3| part(unfold(p, fold).0);
     let seed = g.seed as u32;
     let mut t = Tissue::default();
-    let mut parts = Vec::new();
+    // The part each cell belongs to, and its place were the embryo straight.
+    let (mut parts, mut place) = (Vec::new(), Vec::new());
     // Close packing, each cell a little off its place.
     let (a, b, c) = (1.0f32, 0.866_025_4f32, 0.816_496_6f32);
-    let mut n = 0u32;
     for iy in -30i32..70 {
         for iz in -24i32..=24 {
-            for ix in -24i32..=24 {
-                n += 1;
+            for ix in -24i32..=48 {
+                // Its own number, whatever the width searched, for the same draws.
+                let n = (((iy + 30) * 49 + iz + 24) * 49 + ix + 25) as u32;
                 let shift = Vec3::new(
                     (iz & 1) as f32 * 0.5 + (iy & 1) as f32 * 0.5,
                     0.0,
@@ -82,6 +108,7 @@ fn pack(g: &Genome, part: impl Fn(Vec3) -> Option<Part>) -> Tissue {
                 let noise = Vec3::new(draw(seed, n, 1), draw(seed, n, 2), draw(seed, n, 3)) - 0.5;
                 let p = Vec3::new(ix as f32 * a, iy as f32 * c, iz as f32 * b) + shift + noise * 0.25;
                 let Some(part) = part(p) else { continue };
+                let (at, (p, turn)) = (p, unfold(p, fold));
                 let mut cell = Cell {
                     shoot: p.y > -3.0,
                     volume: 1.0,
@@ -118,17 +145,19 @@ fn pack(g: &Genome, part: impl Fn(Vec3) -> Option<Part>) -> Tissue {
                         cell.age = g.divide_leaf;
                     }
                 }
-                t.push(p, cell);
+                let i = t.push(at, cell);
+                t.turn[i] = turn;
                 parts.push(part);
+                place.push(p);
             }
         }
     }
     for i in 0..t.len() {
         for j in i + 1..t.len() {
             let d = t.pos[j] - t.pos[i];
-            let foot = joins(parts[i], t.pos[i], parts[j], t.pos[j]);
+            let foot = joins(parts[i], place[i], parts[j], place[j]);
             if foot && d.length() < REACH {
-                t.glue(i, j, d, -d);
+                glue(&mut t, i, j);
             }
         }
     }
@@ -144,7 +173,7 @@ fn pack(g: &Genome, part: impl Fn(Vec3) -> Option<Part>) -> Tissue {
             );
             match part(p + way.normalize() * 0.95) {
                 None => true,
-                Some(there) => there != own && !joins(own, p, there, p),
+                Some(there) => there != own && !joins(own, place[i], there, place[i]),
             }
         });
     }
@@ -158,12 +187,12 @@ fn pack(g: &Genome, part: impl Fn(Vec3) -> Option<Part>) -> Tissue {
             if far < 2.3
                 && facing
                 && !t.joined(i, j)
-                && joins(parts[i], t.pos[i], parts[j], t.pos[j])
+                && joins(parts[i], place[i], parts[j], place[j])
                 && !skin
                     .iter()
                     .any(|&k| k != i && k != j && t.pos[k].distance(middle) < 0.48 * far)
             {
-                t.glue(i, j, d, -d);
+                glue(&mut t, i, j);
             }
         }
     }
@@ -172,20 +201,20 @@ fn pack(g: &Genome, part: impl Fn(Vec3) -> Option<Part>) -> Tissue {
 
 /// The embryo as it lies in the soil.
 pub fn embryo(g: &Genome) -> Tissue {
-    let mut t = pack(g, part);
+    let mut t = pack(g, g.seed_fold.to_radians(), part);
     let lay = Quat::from_rotation_z(g.tilt.to_radians()) * Quat::from_rotation_y(0.7);
     t.pos.iter_mut().for_each(|p| *p = lay * *p);
     // However it lies, the soil covers it whole.
     let highest = t.pos.iter().map(|p| p.y).fold(f32::MIN, f32::max);
     t.pos.iter_mut().for_each(|p| p.y -= highest + g.depth);
-    t.turn.fill(lay);
+    t.turn.iter_mut().for_each(|q| *q = lay * *q);
     t
 }
 
 /// A shoot tip cut from the embryo, upright in the light: the least that makes leaves. For trials.
 pub fn tip(g: &Genome) -> Tissue {
     let low = TOP - STUB;
-    let mut t = pack(g, |p| {
+    let mut t = pack(g, 0.0, |p| {
         let whole = p.y >= low && p.x.hypot(p.z) <= RADIUS;
         part(p).filter(|there| whole && *there == Part::Axis)
     });

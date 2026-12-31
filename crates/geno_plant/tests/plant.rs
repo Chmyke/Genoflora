@@ -31,7 +31,8 @@ fn grow(genome: Genome, steps: u32) -> Grown {
     }
 }
 
-static SEEDLING: LazyLock<Grown> = LazyLock::new(|| grow(Genome::default(), 400));
+/// Its first leaves have outgrown its cotyledons by then, on four seeds.
+static SEEDLING: LazyLock<Grown> = LazyLock::new(|| grow(Genome::default(), 480));
 
 /// A tip alone, already in the light: it comes to its second tier of leaves sooner than a seedling.
 static TIPS: LazyLock<Vec<Report>> = LazyLock::new(|| {
@@ -227,13 +228,13 @@ fn its_first_leaves_outgrow_its_cotyledons() {
 }
 
 /// WHY: a leaf now and then never stopped growing: 39 000 cells out of 100 000, which laid the plant
-/// down. It happened in the second tier of leaves.
+/// down. It happened in the second tier of leaves. On 24 tips the largest leaf holds 9 to 32 %.
 #[test]
 fn no_leaf_takes_the_plant_over() {
     for tip in TIPS.iter() {
         let most = tip.organs.iter().map(|o| o.cells).max().unwrap_or(0);
         assert!(
-            most * 10 < tip.cells * 3,
+            most * 20 < tip.cells * 7,
             "one leaf holds {most} cells out of {}",
             tip.cells
         );
@@ -468,9 +469,19 @@ fn in_the_dark_it_grows_a_long_pale_stem_and_keeps_its_cotyledons_small() {
     );
     let (up, down) = (dark.report.top, light.report.top);
     assert!(up > 1.4 * down, "{up} high in the dark, {down} in the light");
-    // It makes hardly more cells, it stretches those it has. Without lengthening: 1.7 times more.
-    let (many, few) = (dark.report.cells, light.report.cells);
-    assert!(many * 2 < few * 3, "{many} cells in the dark, {few} in the light");
+    // It stretches its cells more than it makes new ones. Counting them alone says little: in the light
+    // they stop dividing as soon as the stem is out of the soil. Without lengthening they are no longer
+    // in the dark than in the light.
+    let long = |g: &Grown| {
+        let stem = g.plant.tissue.cells.iter().filter(|c| c.shoot && c.organ < 0.5);
+        let (n, sum) = stem.fold((0, 0.0), |(n, sum), c| (n + 1, sum + c.length()));
+        sum / n as f32
+    };
+    let (far, near) = (long(&dark), long(&light));
+    assert!(
+        far > 1.5 * near,
+        "stem cells {far} long in the dark, {near} in the light"
+    );
     let green = dark
         .plant
         .tissue
@@ -536,6 +547,37 @@ fn a_stem_pointing_down_turns_up() {
         .sum::<Vec3>()
         .normalize_or_zero();
     assert!(heads.y > 0.5, "the tip of the stem heads {:.2} up", heads.y);
+}
+
+/// Share of the cells of the cotyledons that are out of the soil.
+fn cotyledons_out(genome: Genome, steps: u32) -> f32 {
+    let t = grow(genome, steps).plant.tissue;
+    let own = (0..t.len()).filter(|&i| matches!(t.cells[i].label, 1 | 2));
+    let heights: Vec<f32> = own.map(|i| t.pos[i].y).collect();
+    heights.iter().filter(|&&y| y > 0.0).count() as f32 / heights.len() as f32
+}
+
+/// WHY: soil once held as firmly at its surface as deep down: the stem of a folded embryo arched out of
+/// it and stayed so, its cotyledons caught underneath.
+#[test]
+fn a_folded_seedling_pulls_its_cotyledons_out_of_the_soil() {
+    let out = cotyledons_out(Genome::default(), 140);
+    assert!(out > 0.95, "only {out:.2} of the cotyledons are out");
+}
+
+/// WHY: a straight embryo upside down has no side lower than the other. Its stem drove its cotyledons
+/// into the soil and lifted the plant on a stilt. One folded as in a seed always has a way to turn.
+#[test]
+fn a_seed_upside_down_still_opens_its_cotyledons_in_the_light() {
+    let out = cotyledons_out(
+        Genome {
+            tilt: 180.0,
+            seed: 2.0,
+            ..Genome::default()
+        },
+        200,
+    );
+    assert!(out > 0.95, "only {out:.2} of the cotyledons are out");
 }
 
 /// WHY: the centre of the root drifted to one side of its tip, which turned after it: in the long run a

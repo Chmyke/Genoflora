@@ -38,8 +38,13 @@ genome! {
     depth = 4.0;
     /// Tilt of the buried embryo from the vertical, in degrees.
     tilt = 12.0;
+    /// How far the embryo is folded in its seed, in degrees: its stem is bent, its cotyledons lie back
+    /// towards its root.
+    seed_fold = 120.0;
     /// How firmly soil resists being pushed aside, against the pull of the walls.
     soil_holds = 0.001;
+    /// Depth where it holds half of that: its own weight packs it, and near the surface it gives way.
+    soil_packs = 300.0;
     /// Sugar packed in the seed, in volumes of newborn cells it can build.
     reserve = 150000.0;
 

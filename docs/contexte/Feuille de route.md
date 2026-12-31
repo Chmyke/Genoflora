@@ -58,24 +58,24 @@ collées, échelle du moment) sont dans `docs/Choix du projet.md`.
   monte, la racine descend), les feuilles ensuite, sans angle imposé. L'ancien jalon « phyllotaxie
   à 137,5° ± 5° » est abandonné comme objectif ; l'angle reste une mesure de vérification.
 
-## État (2026-12-30, après le ménage)
+## État (2026-12-31, après la levée en crosse)
 
-Une graine entièrement enfouie lève sur une tige fine, qui oscille puis se redresse ; ses cotylédons s'ouvrent
+Une graine entièrement enfouie, son embryon replié, lève en crosse sur une tige fine qui se redresse ; ses cotylédons s'ouvrent
 et verdissent, sa racine descend. La pointe sort ensuite des feuilles minces. Mesuré sur quatre graines, 1000
 pas, sans réglage propre à chacune :
 
 | À 1000 pas | Graine 1 | Graine 2 | Graine 3 | Graine 4 |
 |---|---|---|---|---|
-| Cellules | 68 864 | 85 577 | 76 505 | 84 180 |
-| Hauteur au-dessus du sol, feuilles comprises | 698 | 789 | 783 | 842 |
-| Profondeur de la racine | 833 | 801 | 802 | 764 |
-| Longueur et largeur de la tige | 819 sur 55 | 923 sur 54 | 888 sur 70 | 945 sur 65 |
-| Feuilles de plus de 300 cellules, sans les cotylédons | 9 | 12 | 12 | 15 |
-| Longueur de la plus grande | 230 | 191 | 245 | 219 |
-| Épaisseur de ces feuilles | 3,8 à 7,4 | 3,2 à 5,9 | 2,6 à 6,2 | 2,9 à 7,5 |
-| Part de tige nue entre la première et la dernière feuille | 10 % | 10 % | 13 % | 33 % |
-| Sucre en réserve (150 000 au départ) | 1 985 000 | 2 034 000 | 2 032 000 | 2 022 000 |
-| Centres vivants, tige et racine | 1 et 1 | 2 et 1 | 2 et 1 | 2 et 1 |
+| Cellules | 85 571 | 70 901 | 81 698 | 76 919 |
+| Hauteur au-dessus du sol, feuilles comprises | 647 | 587 | 596 | 658 |
+| Profondeur de la racine | 805 | 809 | 811 | 812 |
+| Longueur et largeur de la tige | 662 sur 57 | 604 sur 62 | 604 sur 59 | 683 sur 49 |
+| Feuilles de plus de 300 cellules, sans les cotylédons | 15 | 10 | 13 | 14 |
+| Longueur de la plus grande | 261 | 237 | 334 | 157 |
+| Épaisseur de ces feuilles | 2,5 à 6,1 | 3,4 à 5,8 | 3,4 à 5,8 | 3,3 à 5,6 |
+| Part de tige nue entre la première et la dernière feuille | 16 % | 13 % | 19 % | 19 % |
+| Sucre en réserve (150 000 au départ) | 2 012 000 | 1 973 000 | 1 945 000 | 1 953 000 |
+| Centres vivants, tige et racine | 4 et 1 | 2 et 1 | 5 et 1 | 2 et 1 |
 
 Le moteur va deux fois plus vite qu'avant ce lot : 300 pas en 25 s au lieu de 50, mesuré deux fois de suite.
 
@@ -85,11 +85,12 @@ Les longueurs sont en diamètres d'une cellule qui vient de naître.
 
 Une cellule torturée ne fige plus la plante : le tissu trouve son repos à chaque pas.
 
-Au noir (`sky=0`), elle fait une longue tige pâle aux cotylédons fermés, près de six fois plus haute au pas 300. Elle y serpente plus qu'avant.
+Au noir (`sky=0`), elle fait une longue tige pâle aux cotylédons fermés, près de six fois plus haute au pas 300. Elle y serpente, et depuis la
+levée en crosse sa base fait une boucle.
 
 Penchée à 150 degrés, presque à l'envers, elle lève : sa tige fait demi-tour, sort de terre et verdit vers le pas 600
 (graine 1 filmée). Couchée, elle se redresse aussi ; sa racine dépasse d'abord la verticale, puis revient. Exactement à l'envers (`tilt=180`),
-elle échoue encore : la racine redescend, la tige amorce son virage, mais n'est pas sortie de terre au pas 600.
+sa tige et ses cotylédons sortent et verdissent, mais sa racine jaillit en l'air et y reste (graines 1 et 2 filmées, 250 pas).
 
 Sur huit graines, la racine reste entre 5 et 12 degrés de la verticale en moyenne, du pas 320 au pas 1000, 25 au pire.
 
@@ -100,9 +101,9 @@ Du plus visible au moins visible.
 - **Les feuilles naissent par groupes de trois, à la même hauteur**, d'où des étages encore serrés.
 - **Les feuilles sont pointues, sans pétiole ni nervure**, aux bords déchiquetés.
 - **Les quatre graines se ressemblent trop**, tige en arc du même côté.
-- **Exactement à l'envers, la tige tourne trop lentement** pour sortir de terre (ci-dessus).
-- **La pointe de tige est sur le fil** : elle s'éteint (vu avant ce lot sur la graine 5) ou se dédouble (trois
-  graines sur quatre au pas 1000, deux centres chacune ; quatre graines sur huit dès le pas 400). Son frein porte à environ 8 cellules et plafonne. Quatre règles
+- **À l'envers, la racine reste en l'air** : elle s'allonge plus vite qu'elle ne tourne, et la graine n'est qu'à 4 longueurs sous terre.
+- **La pointe de tige est sur le fil** : elle s'éteint (vu avant ce lot sur la graine 5) ou se dédouble (sept graines sur huit
+  au pas 1000, de deux à cinq centres). Son frein porte à environ 8 cellules et plafonne. Quatre règles
   essayées au tour 4 et jetées (« Choix du projet ») : chacune échange le dédoublement contre l'extinction. À chercher : ce
   qui fixe la taille du dôme.
 - **La racine est creuse** : 20 à 24 % de ses cellules internes bordent un vide au pas 400. Cause pas trouvée.
