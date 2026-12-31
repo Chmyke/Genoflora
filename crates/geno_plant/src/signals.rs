@@ -21,6 +21,21 @@ pub fn heard(c: &Cell, g: &Genome) -> f32 {
     c.auxin * youth / (1.0 + youth) / (1.0 + (c.stem / g.organ_deaf).powi(6))
 }
 
+/// How much looser its walls get as a cell of an organ stops dividing and swells with water: it grows
+/// faster, and gives way as much more to what pulls on it. The boundary holds back the foot.
+pub(crate) fn swells(c: &Cell, g: &Genome) -> f32 {
+    if c.organ > 0.5 && c.age >= g.divide_leaf {
+        1.0 + g.leaf_swells * blade(c, g)
+    } else {
+        1.0
+    }
+}
+
+/// Share of its widening the signal of the foot leaves to a cell of an organ.
+pub(crate) fn blade(c: &Cell, g: &Genome) -> f32 {
+    1.0 / (1.0 + (c.foot / g.foot_half).powi(4))
+}
+
 /// How far the walls of a cell loosen: around the foot of an organ, those of the stem hardly do (CUC
 /// and LOB hold brassinosteroid back there), so they neither grow nor give way.
 pub fn loose(c: &Cell, g: &Genome) -> f32 {

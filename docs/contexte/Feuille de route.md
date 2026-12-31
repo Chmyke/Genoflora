@@ -58,7 +58,7 @@ collées, échelle du moment) sont dans `docs/Choix du projet.md`.
   monte, la racine descend), les feuilles ensuite, sans angle imposé. L'ancien jalon « phyllotaxie
   à 137,5° ± 5° » est abandonné comme objectif ; l'angle reste une mesure de vérification.
 
-## État (2026-12-31, après la levée en crosse)
+## État (2026-12-31, après les feuilles qui gonflent)
 
 Une graine entièrement enfouie, son embryon replié, lève en crosse sur une tige fine qui se redresse ; ses cotylédons s'ouvrent
 et verdissent, sa racine descend. La pointe sort ensuite des feuilles minces. Mesuré sur quatre graines, 1000
@@ -66,16 +66,16 @@ pas, sans réglage propre à chacune :
 
 | À 1000 pas | Graine 1 | Graine 2 | Graine 3 | Graine 4 |
 |---|---|---|---|---|
-| Cellules | 85 571 | 70 901 | 81 698 | 76 919 |
-| Hauteur au-dessus du sol, feuilles comprises | 647 | 587 | 596 | 658 |
-| Profondeur de la racine | 805 | 809 | 811 | 812 |
-| Longueur et largeur de la tige | 662 sur 57 | 604 sur 62 | 604 sur 59 | 683 sur 49 |
-| Feuilles de plus de 300 cellules, sans les cotylédons | 15 | 10 | 13 | 14 |
-| Longueur de la plus grande | 261 | 237 | 334 | 157 |
-| Épaisseur de ces feuilles | 2,5 à 6,1 | 3,4 à 5,8 | 3,4 à 5,8 | 3,3 à 5,6 |
-| Part de tige nue entre la première et la dernière feuille | 16 % | 13 % | 19 % | 19 % |
-| Sucre en réserve (150 000 au départ) | 2 012 000 | 1 973 000 | 1 945 000 | 1 953 000 |
-| Centres vivants, tige et racine | 4 et 1 | 2 et 1 | 5 et 1 | 2 et 1 |
+| Cellules | 87 720 | 63 639 | 77 243 | 74 475 |
+| Hauteur au-dessus du sol, feuilles comprises | 710 | 854 | 661 | 658 |
+| Profondeur de la racine | 847 | 793 | 827 | 794 |
+| Longueur et largeur de la tige | 647 sur 55 | 663 sur 32 | 662 sur 28 | 674 sur 58 |
+| Feuilles de plus de 300 cellules, sans les cotylédons | 18 | 9 | 11 | 11 |
+| Longueur de la plus grande | 377 | 285 | 411 | 521 |
+| Épaisseur de ces feuilles | 3,2 à 6,8 | 3,7 à 7,5 | 3,7 à 6,0 | 3,4 à 6,1 |
+| Part de tige nue entre la première et la dernière feuille | 13 % | 16 % | 28 % | 22 % |
+| Sucre en réserve (150 000 au départ) | 3 985 000 | 3 503 000 | 3 883 000 | 3 812 000 |
+| Centres vivants, tige et racine | 2 et 1 | 1 et 1 | 1 et 1 | 1 et 1 |
 
 Le moteur va deux fois plus vite qu'avant ce lot : 300 pas en 25 s au lieu de 50, mesuré deux fois de suite.
 
@@ -90,7 +90,8 @@ levée en crosse sa base fait une boucle.
 
 Penchée à 150 degrés, presque à l'envers, elle lève : sa tige fait demi-tour, sort de terre et verdit vers le pas 600
 (graine 1 filmée). Couchée, elle se redresse aussi ; sa racine dépasse d'abord la verticale, puis revient. Exactement à l'envers (`tilt=180`),
-sa tige et ses cotylédons sortent et verdissent, mais sa racine jaillit en l'air et y reste (graines 1 et 2 filmées, 250 pas).
+sa tige et ses cotylédons sortent et verdissent ; sa racine jaillit en l'air, fait une arche et redescend. Au pas 1000, sur quatre graines, elle
+est rentrée en terre sur deux, effleure sur une, pend encore sur la dernière ; toutes font leurs feuilles.
 
 Sur huit graines, la racine reste entre 5 et 12 degrés de la verticale en moyenne, du pas 320 au pas 1000, 25 au pire.
 
@@ -101,19 +102,23 @@ Du plus visible au moins visible.
 - **Les feuilles naissent par groupes de trois, à la même hauteur**, d'où des étages encore serrés.
 - **Les feuilles sont pointues, sans pétiole ni nervure**, aux bords déchiquetés.
 - **Les quatre graines se ressemblent trop**, tige en arc du même côté.
-- **À l'envers, la racine reste en l'air** : elle s'allonge plus vite qu'elle ne tourne, et la graine n'est qu'à 4 longueurs sous terre.
+- **La racine est 25 à 100 fois trop lente** passé le départ : 0,6 longueur par pas (0,003 mm/h), contre 0,08 à 0,32 mm/h en vrai
+  (graines 1 à 3, pas 300 à 700). Piste, pas vérifiée : sa pointe a peu de cellules qui se divisent.
 - **La pointe de tige est sur le fil** : elle s'éteint (vu avant ce lot sur la graine 5) ou se dédouble (sept graines sur huit
   au pas 1000, de deux à cinq centres). Son frein porte à environ 8 cellules et plafonne. Quatre règles
   essayées au tour 4 et jetées (« Choix du projet ») : chacune échange le dédoublement contre l'extinction. À chercher : ce
   qui fixe la taille du dôme.
 - **La racine est creuse** : 20 à 24 % de ses cellules internes bordent un vide au pas 400. Cause pas trouvée.
-- **Les cotylédons sont petits pour cette tige.**
+- **Les cotylédons restent étroits**, même s'ils gonflent maintenant jusqu'à une centaine de long (64 avant).
+- **La peau de la tige et de la racine est hérissée** : des cellules dépassent comme des écailles, « presque une écorce » pour un regard neuf.
+- **Huit graines ont l'air d'une seule** : la graine ne change que la place des cellules au départ (un quart de cellule au plus) et le hasard des
+  divisions. Pose, pliure, profondeur et sucre sont les mêmes pour toutes.
 - **Des à-coups restent** : 0,03 à 0,05 en moyenne (0,02 à 0,04 avant les grandes feuilles), 0,58 au pire, relevés une image sur quatre pas.
 - **Les parois tirent trois fois plus** : 8 à 9 % de leur repos au pas 1000. Cause pas trouvée.
 
 Les défauts qui suivent datent du lot des feuilles ; leurs chiffres n'ont pas été remesurés.
 
-1. **Les feuilles sont des lanières** : ni vraie lame sur un pétiole, ni nervure, ni bord découpé. Trois
+1. **Les feuilles restent étroites** : le pied est maintenant plus fin que la lame, mais ni vrai pétiole, ni nervure, ni bord découpé. Trois
    sur dix pendent (plus de 20 degrés sous l'horizontale au pas 1000).
 2. **Une feuille peut encore devenir géante** : sur le banc, une pointe sur huit (graine 5) met 43 % de ses
    cellules dans une seule feuille. Rien ne dit à une feuille qu'elle a fini. Piste, pas vérifiée : un pied
@@ -161,7 +166,7 @@ d'auxine, relais du signal des plastes à la pointe. Leur code et leurs mesures 
 - Ce qu'une règle apporte : `python tools/Bench.py "avec" "sans fibres" fibres=0` fait pousser huit pointes
   avec et sans elle et donne les mesures côte à côte (une minute par jeu de gènes). `--whole` : huit plantes entières.
 - La forme d'une feuille (`waist`, rapport et banc) : largeur du pied sur celle de la lame, au plus étroit et au
-  plus large. Une lanière est près de 1, une feuille à pétiole bien en dessous. Aujourd'hui : 0,90 (huit graines, pas 1000).
+  plus large. Une lanière est près de 1, une feuille à pétiole bien en dessous. Aujourd'hui : 0,6 à 0,7 sur les graines 2 à 4 (0,90 avant que les feuilles gonflent).
 - Depuis un film : `python tools/Film.py gif sortie.gif "Nom=dossier/side.mp4"`, `strip` pour des images qui se
   suivent, `board` pour une planche.
 - Le réel, pour comparer : `docs/Vraie plante.md` (timelapses, chiffres publiés, échelle du modèle).

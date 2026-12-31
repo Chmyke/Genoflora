@@ -1,7 +1,7 @@
 //! What each cell does with what it senses: ageing, founding an organ, growing, dividing.
 
 use crate::Genome;
-use crate::signals::{heard, loose, young};
+use crate::signals::{blade, heard, loose, swells, young};
 use crate::tissue::{Cell, GRAIN, Tissue, draw};
 use glam::{Mat3, Vec3};
 use rayon::prelude::*;
@@ -229,9 +229,10 @@ fn live(t: &Tissue, i: usize, g: &Genome, fed: f32) -> Life {
     };
     let mut grow = if organ {
         let wide = c.along.cross(c.across);
-        let blade = 1.0 / (1.0 + (c.foot / g.foot_half).powi(4));
-        one(c.along) * (g.grow_leaf * soft * drive * (0.1 + 0.9 * lit))
-            + one(wide) * (g.grow_blade * soft * lit * blade)
+        // It divides first, then swells: most of the size of a leaf comes from there.
+        let pace = soft * swells(&c, g);
+        one(c.along) * (g.grow_leaf * pace * drive * (0.1 + 0.9 * lit))
+            + one(wide) * (g.grow_blade * pace * lit * blade(&c, g))
     } else if in_tip {
         let pace = g.grow_young * (1.0 - g.grow_centre * c.centre);
         if c.shoot {

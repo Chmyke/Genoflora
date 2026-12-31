@@ -160,6 +160,8 @@ genome! {
     /// Lengthening of an organ away from its foot, and widening of its blade.
     grow_leaf = 0.04;
     grow_blade = 0.036;
+    /// How much faster a cell of an organ grows both ways once it no longer divides: it fills with water.
+    leaf_swells = 1.0;
     /// How much auxin gathered on one side speeds up the lengthening of that side in the shoot, and
     /// slows it down in the root.
     bend_auxin = 0.5;

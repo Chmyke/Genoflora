@@ -83,6 +83,39 @@ contrainte ; un choix « pour avancer » se conteste librement. Séance de remis
 
 ## Journal des décisions
 
+### Des feuilles qui gonflent (2026-12-31, boucle, tour 12)
+
+Constat : les cotylédons restaient deux bâtonnets, défaut le plus gênant pour un regard neuf. Leurs cellules s'arrêtaient à 8 fois leur volume
+de naissance ; en vrai elles grandissent surtout après leur dernière division.
+
+Ce qui a changé : une cellule de feuille qui ne se divise plus relâche sa paroi (`leaf_swells` 1). Elle grandit deux fois plus vite et cède d'autant
+à ce qui la tire. C'est la phase que la tige et la racine avaient déjà.
+
+| Seize graines, pas 1000 | Avant | Après |
+|---|---|---|
+| Longueur d'une feuille, valeur du milieu | 141 | 195 |
+| Largeur | 44 | 56 |
+| Épaisseur | 4,75 | 5,0 |
+| Tension du tissu | 0,082 | 0,080 |
+| Pointe unique au pas 480 | 9 sur 16 | 14 sur 16 |
+| Pointe unique au pas 1000 | 5 sur 16 | 4 sur 16 |
+| Tige nue | 17 % | 12 % |
+| Hauteur d'un pied, moyenne | 23 | 26 |
+
+(Feuilles de plus de 1000 cellules, sans les cotylédons, qui passent, eux, de 64 à une centaine de long.)
+
+Ce que cela coûte : moins de tige nue, pieds un peu plus hauts, et l'endroit le plus épais d'une plante passe d'environ 6 à 6,6 (9 au pire, sur deux
+graines ; mais 31 avant sur une).
+
+Deux tests ont bougé. Celui de la vue qui veut des cellules visibles de près regarde la tige de huit côtés au lieu d'un, même seuil : une tige
+penchée autrement dans la lumière le faisait échouer, cellules bien visibles. Et la pointe unique est jugée sur quatre graines, dont une au plus peut être dédoublée, au lieu de la seule graine 1. Celle-ci
+passait par chance et échoue maintenant, alors que l'ensemble va mieux.
+
+Essayé et jeté : `leaf_swells` 2 (cotylédons chiffonnés) ; gonflement du pied comme de la lame (pieds trop hauts) ; croissance sans relâcher la
+paroi (tissu trop tendu).
+
+Comment annuler : `git revert` du commit, ou `leaf_swells=0` (l'ancienne plante, au bit près).
+
 ### Une graine qui lève en crosse (2026-12-31, boucle, tour 11)
 
 Constat : exactement à l'envers, la tige enfonçait ses cotylédons dans la terre et soulevait la plante comme une échasse, encore au pas
@@ -106,7 +139,9 @@ Ce qui a changé, ensemble car aucune des deux ne tient seule :
 Ce que cela coûte : tige plus courte d'un quart environ (elle voit la lumière plus tôt, donc fait moins de cellules), premières feuilles
 une soixantaine de pas plus tard, boucle à la base de la tige du noir (une graine filmée), pointe plus souvent dédoublée.
 
-L'épreuve n'est passée qu'à moitié : à l'envers, tige et cotylédons sortent et verdissent (graines 1 et 2 filmées), la racine reste en l'air.
+À l'envers, tige et cotylédons sortent et verdissent. La racine, jugée d'abord au pas 250, semblait rester en l'air : filmée jusqu'au pas 1000
+(tour 12), elle fait une arche et redescend, en terre sur deux graines sur quatre. Elle tourne bien : pointe vers le bas au pas 60 penchée à 135
+degrés, 120 à 180 degrés (graine 1), après 240 pour la graine 2, qui part plus droite. Leçon : juger une épreuve lente sur sa durée entière.
 
 Trois tests ont bougé :
 

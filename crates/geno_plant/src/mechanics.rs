@@ -6,7 +6,7 @@
 
 use crate::Genome;
 use crate::boxes::Boxes;
-use crate::signals::loose;
+use crate::signals::{loose, swells};
 use crate::solve::{Body, PRESS};
 use crate::tissue::{GRAIN, Tissue};
 use glam::{Mat3, Quat, Vec3};
@@ -307,7 +307,7 @@ pub fn settle(t: &mut Tissue, g: &Genome) -> (usize, f32) {
         .enumerate()
         .with_min_len(GRAIN)
         .for_each(|(i, (w, c))| {
-            let soft = g.yielding * (1.0 - c.age) * loose(c, g);
+            let soft = g.yielding * (1.0 - c.age) * loose(c, g) * swells(c, g);
             let back = turn[i].inverse();
             let (mut more, mut all) = (0.0, 1e-3);
             for k in 0..w.len() {

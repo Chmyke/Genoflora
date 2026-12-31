@@ -82,7 +82,9 @@ fn the_same_scene_gives_the_same_picture() {
 }
 
 /// The roadmap wants cells, never a smooth surface laid over them: near by, the skin must show the
-/// grooves between its cells. Smoothed over, the same picture gives 6; with its grooves, 16.
+/// grooves between its cells. Seen from all around: from one side alone, a stem that leaned another way in
+/// the sun halved the figure, its cells as plain as ever. Smoothed over on purpose: 6.2 and
+/// 6.6 on two plants; with its grooves, 11.2 and 11.6.
 #[test]
 fn cells_stand_out_near_by() {
     let scene = Scene::of(&STUDIO.plant, Mode::Natural, false);
@@ -101,13 +103,24 @@ fn cells_stand_out_near_by() {
     };
     // Mean difference of brightness between a point and the next one, over the green points.
     let light = |p: &[u8; 4]| f32::from(p[0]) + f32::from(p[1]) + f32::from(p[2]);
-    let steps: Vec<f32> = picture(&scene, &stem)
-        .windows(2)
-        .filter(|w| green(&w[0]) && green(&w[1]))
-        .map(|w| (light(&w[0]) - light(&w[1])).abs())
-        .collect();
-    let grain = steps.iter().sum::<f32>() / steps.len().max(1) as f32;
-    assert!(grain > 10.0, "near by, the skin is as smooth as clay: {grain}");
+    let grain = |side: u8| {
+        let camera = Camera {
+            yaw: all.yaw + f32::from(side) * std::f32::consts::FRAC_PI_4,
+            ..stem
+        };
+        let steps: Vec<f32> = picture(&scene, &camera)
+            .windows(2)
+            .filter(|w| green(&w[0]) && green(&w[1]))
+            .map(|w| (light(&w[0]) - light(&w[1])).abs())
+            .collect();
+        steps.iter().sum::<f32>() / steps.len().max(1) as f32
+    };
+    let sides: Vec<f32> = (0..8).map(grain).collect();
+    let mean = sides.iter().sum::<f32>() / 8.0;
+    assert!(
+        mean > 10.0,
+        "near by, the skin is as smooth as clay, side by side: {sides:?}"
+    );
 }
 
 #[test]
