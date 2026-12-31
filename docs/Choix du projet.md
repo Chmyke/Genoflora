@@ -83,6 +83,24 @@ contrainte ; un choix « pour avancer » se conteste librement. Séance de remis
 
 ## Journal des décisions
 
+### Le sommet nu : essais jetés (2026-12-31, boucle, tour 9)
+
+Le code est rendu à l'identique. Mesuré : une ébauche grandit moins vite que la pointe, qui la laisse derrière elle ; `foot_half` et
+`foot_tight` la tiennent étroite et courte dès sa première cellule.
+
+| Essai | Ce qu'il donne | Pourquoi jeté |
+|---|---|---|
+| Croissance de plus en tous sens dans l'ébauche | Elle s'élargit sans s'allonger | Rien à voir |
+| Les deux freins du pied montent avec l'âge (`foot_sets`), 0,1 et 0,04 | Vrai bourgeon | Feuilles jusqu'à 72 144 cellules, quatre centres |
+| Le même, 0,02 | 14,5 feuilles au lieu de 11,5 (huit graines, pas 1000) | Une feuille épaisse de 8,28 (borne 8) |
+| Le même, 0,015 | 15 feuilles, la plus belle image | Une feuille prend 30,2 % de sa pointe (borne 30 ; 26 sans la règle) |
+| Le même, 0,01 | Pas plus de feuilles | Rien à gagner |
+| Une feuille s'use avec le temps et son pied se tait (miR396) | Bon sur pointe seule | Plante entière : 11 feuilles au lieu de 15, un centre éteint |
+| Passé l'ébauche, divisions dans le plan de la feuille seulement | Feuilles plus épaisses | Le contraire de l'effet attendu, cause pas trouvée |
+
+Leçons : une pointe seule ne départage pas deux réglages, il faut la plante entière. Et tant que rien n'arrête une feuille ni ne tient
+son épaisseur, tout ce qui aide les ébauches fait aussi des géantes. À reprendre après la lame et le pétiole.
+
 ### Ménage : un moteur plus rapide, trois règles de moins (2026-12-30, boucle, tour 8)
 
 - **La recherche d'équilibre repart du mouvement du pas d'avant** (`Cell::drift`), au lieu de zéro : 2,4 fois moins de tours.
