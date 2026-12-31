@@ -83,6 +83,20 @@ contrainte ; un choix « pour avancer » se conteste librement. Séance de remis
 
 ## Journal des décisions
 
+### Ménage : des cellules voisines rangées ensemble (2026-12-31, boucle, tour 13)
+
+- **Les cellules voisines sont côte à côte en mémoire** (`Tissue::sort`, tous les 50 pas) : une fille naissait au bout de la liste, loin des siennes.
+- **Chaque cellule garde son numéro à vie** (`Cell::id`). Son hasard de division dépendait de sa place : la ranger ailleurs le retirait au
+  sort, et la tension montait de 0,078 à 0,083.
+- Listes de parois, contacts, signaux et divisions préparés sur tous les cœurs, sans changer un bit (empreinte vérifiée).
+
+Gain, moteurs côte à côte, 700 pas, deux graines : 154 s deviennent 130, sur un PC occupé. La plante n'est plus la même au bit près, mais du
+même genre (huit graines, pas 1000 : cellules, feuilles, tension et pointes dans la plage des seize graines d'avant).
+
+Essai jeté : arrêter la recherche d'équilibre plus tôt (`LEFT` 0,02 ou 0,04), rien à gagner. L'équilibre reste 65 % du temps d'une vie.
+
+Comment annuler : `git revert` du commit.
+
 ### Des feuilles qui gonflent (2026-12-31, boucle, tour 12)
 
 Constat : les cotylédons restaient deux bâtonnets, défaut le plus gênant pour un regard neuf. Leurs cellules s'arrêtaient à 8 fois leur volume

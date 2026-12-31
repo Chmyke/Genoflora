@@ -1,5 +1,6 @@
 //! What the plant looks like, in numbers. Read after the fact: no rule reads these.
 
+use crate::plant::SORT;
 use crate::{Plant, Tissue};
 use glam::{Vec2, Vec3};
 
@@ -317,6 +318,11 @@ impl Motion {
     /// the soil changed since the step before, cells that divided left out.
     pub fn watch(&mut self, p: &Plant) {
         let t = &p.tissue;
+        if (p.step.max(1) - 1).is_multiple_of(SORT) {
+            // The cells just changed places in memory: nothing to compare them with.
+            (self.pos, self.moves) = (t.pos.clone(), Vec::new());
+            return;
+        }
         let moves: Vec<Vec3> = t
             .pos
             .iter()

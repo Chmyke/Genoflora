@@ -6,6 +6,8 @@ use rayon::prelude::*;
 
 /// Steps between two looks at the sky.
 const LOOK: u32 = 4;
+/// Steps between two sortings of the cells in memory.
+pub(crate) const SORT: u32 = 50;
 /// Most cells a program lets a plant grow to, ten times a plant of today.
 const MOST_CELLS: usize = 1_000_000;
 
@@ -59,6 +61,9 @@ impl Plant {
 
     pub fn step(&mut self) {
         let g = &self.genome;
+        if self.step.is_multiple_of(SORT) {
+            self.tissue.sort();
+        }
         if self.step.is_multiple_of(LOOK) {
             light::shine(&mut self.tissue, g);
         }

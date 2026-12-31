@@ -109,6 +109,8 @@ pub struct Cell {
     /// Which organ the cell belongs to (0: none). Read by the measures only, never by a rule.
     pub label: u32,
     pub birth: u32,
+    /// Its number, kept for life: its own draws go by it, wherever memory holds the cell.
+    pub id: u32,
     /// How far the last step took the cell, in the world: where the search for rest starts from.
     pub drift: Vec3,
 }
@@ -188,12 +190,53 @@ impl Tissue {
         self.pos.is_empty()
     }
 
-    pub fn push(&mut self, pos: Vec3, cell: Cell) -> usize {
+    pub fn push(&mut self, pos: Vec3, mut cell: Cell) -> usize {
+        cell.id = self.len() as u32;
         self.pos.push(pos);
         self.turn.push(Quat::IDENTITY);
         self.walls.push(Walls::default());
         self.cells.push(cell);
         self.len() - 1
+    }
+
+    /// Puts the cells back side by side in memory as they are in the tissue: a daughter is born at the end
+    /// of the list, far from its neighbours, and reading them then takes most of the time. From the lowest
+    /// cell on, each one follows a neighbour already placed. No cell feels it.
+    pub fn sort(&mut self) {
+        let lowest = |a: &usize, b: &usize| self.pos[*a].y.total_cmp(&self.pos[*b].y);
+        let Some(first) = (0..self.len()).min_by(lowest) else {
+            return;
+        };
+        const NOWHERE: u32 = u32::MAX;
+        let mut place = vec![NOWHERE; self.len()];
+        let mut order: Vec<usize> = Vec::with_capacity(self.len());
+        for start in std::iter::once(first).chain(0..self.len()) {
+            if place[start] != NOWHERE {
+                continue;
+            }
+            let mut next = order.len();
+            place[start] = next as u32;
+            order.push(start);
+            while next < order.len() {
+                let w = &self.walls[order[next]];
+                next += 1;
+                for &j in &w.to[..w.len()] {
+                    if place[j as usize] == NOWHERE {
+                        place[j as usize] = order.len() as u32;
+                        order.push(j as usize);
+                    }
+                }
+            }
+        }
+        self.pos = order.iter().map(|&i| self.pos[i]).collect();
+        self.turn = order.iter().map(|&i| self.turn[i]).collect();
+        self.cells = order.iter().map(|&i| self.cells[i]).collect();
+        self.walls = order.iter().map(|&i| self.walls[i]).collect();
+        for w in &mut self.walls {
+            for j in &mut w.to[..w.n as usize] {
+                *j = place[*j as usize];
+            }
+        }
     }
 
     pub fn joined(&self, i: usize, j: usize) -> bool {
@@ -442,7 +485,7 @@ impl Tissue {
         let loose: Vec<usize> = (0..self.len())
             .into_par_iter()
             .with_min_len(GRAIN)
-            .filter(|&i| (i as u32).wrapping_add(step).is_multiple_of(LOOKS))
+            .filter(|&i| self.cells[i].id.wrapping_add(step).is_multiple_of(LOOKS))
             .filter(|&i| !self.cells[i].skin && (self.walls[i].len() < ROUND || self.void(i) != Vec3::ZERO))
             .collect();
         let found: Vec<(usize, Vec<u32>)> = loose

@@ -35,8 +35,16 @@ fn turned(q: Quat, pull: Mat3) -> Quat {
 /// For each cell, the skin cells of other surfaces that press on it, with the distance they keep.
 fn touches(t: &Tissue) -> Vec<Vec<(u32, f32)>> {
     let mut all = vec![Vec::new(); t.len()];
-    let radius = |i: u32| 0.45 * t.cells[i as usize].volume.cbrt();
+    let size: Vec<f32> = t
+        .cells
+        .par_iter()
+        .with_min_len(GRAIN)
+        .map(|c| 0.45 * c.volume.cbrt())
+        .collect();
+    let radius = |i: u32| size[i as usize];
     let skin: Vec<u32> = (0..t.len() as u32)
+        .into_par_iter()
+        .with_min_len(GRAIN)
         .filter(|&i| t.cells[i as usize].skin)
         .collect();
     let side = 2.0 * skin.iter().map(|&i| radius(i)).fold(0.5, f32::max);
@@ -91,16 +99,13 @@ impl Edges {
             total += w.n as u32;
         }
         first.push(total);
-        let (mut to, mut twin) = (
-            Vec::with_capacity(total as usize),
-            Vec::with_capacity(total as usize),
-        );
-        for w in &t.walls {
-            for k in 0..w.len() {
-                to.push(w.to[k]);
-                twin.push(first[w.to[k] as usize] + w.back[k] as u32);
-            }
-        }
+        let of_all = t.walls.par_iter().with_min_len(GRAIN);
+        let to = of_all.clone().flat_map_iter(|w| w.to[..w.len()].iter().copied());
+        let twin = of_all.flat_map_iter(|w| {
+            let both = w.to[..w.len()].iter().zip(&w.back);
+            both.map(|(&j, &b)| first[j as usize] + u32::from(b))
+        });
+        let (to, twin) = (to.collect(), twin.collect());
         Self { first, to, twin }
     }
 
@@ -274,8 +279,9 @@ pub fn settle(t: &mut Tissue, g: &Genome) -> (usize, f32) {
     let edges = Edges::of(t);
     let rest: Vec<Vec3> = t
         .walls
-        .iter()
-        .flat_map(|w| w.rest[..w.len()].iter().copied())
+        .par_iter()
+        .with_min_len(GRAIN)
+        .flat_map_iter(|w| w.rest[..w.len()].iter().copied())
         .collect();
     let held = soil(t, &edges, g);
     // The walls have grown since: each cell turns to them, then all settle together.

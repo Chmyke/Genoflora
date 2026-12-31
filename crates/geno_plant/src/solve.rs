@@ -404,13 +404,27 @@ impl Blocks {
 
     /// Moves of the blocks under the pull `r` of their cells.
     fn solve(&self, pos: &[Vec3], r: &[Vec3]) -> Vec<Six> {
+        // Each run of cells adds up its own share, then the shares are added in order: same sum, whatever
+        // the number of threads.
+        let shares: Vec<Vec<f64>> = pos
+            .par_chunks(CHUNK)
+            .zip(r.par_chunks(CHUNK))
+            .zip(self.of.par_chunks(CHUNK))
+            .map(|((pos, r), of)| {
+                let mut y = vec![0.0f64; self.rows.len()];
+                for ((p, f), &b) in pos.iter().zip(r).zip(of) {
+                    let b = b as usize;
+                    let turn = (*p - self.middle[b]).cross(*f);
+                    for (k, v) in f.to_array().into_iter().chain(turn.to_array()).enumerate() {
+                        y[b * 6 + k] += f64::from(v);
+                    }
+                }
+                y
+            })
+            .collect();
         let mut y = vec![0.0f64; self.rows.len()];
-        for ((p, f), &b) in pos.iter().zip(r).zip(&self.of) {
-            let b = b as usize;
-            let turn = (*p - self.middle[b]).cross(*f);
-            for (k, v) in f.to_array().into_iter().chain(turn.to_array()).enumerate() {
-                y[b * 6 + k] += f64::from(v);
-            }
+        for share in &shares {
+            y.iter_mut().zip(share).for_each(|(y, s)| *y += s);
         }
         for r in 0..y.len() {
             let (row, low) = (&self.rows[r], self.first[r]);

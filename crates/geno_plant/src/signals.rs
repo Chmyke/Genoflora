@@ -199,7 +199,8 @@ pub fn exchange(t: &mut Tissue, g: &Genome) {
         .collect();
     let mut now: Vec<[f32; 8]> = t
         .cells
-        .iter()
+        .par_iter()
+        .with_min_len(GRAIN)
         .map(|c| {
             [
                 c.centre,
@@ -235,7 +236,8 @@ pub fn exchange(t: &mut Tissue, g: &Genome) {
             .collect_into_vec(&mut next);
         std::mem::swap(&mut now, &mut next);
     }
-    for (c, n) in t.cells.iter_mut().zip(&now) {
+    let cells = t.cells.par_iter_mut().zip(&now).with_min_len(GRAIN);
+    cells.for_each(|(c, n)| {
         [
             c.centre,
             c.restraint,
@@ -246,7 +248,7 @@ pub fn exchange(t: &mut Tissue, g: &Genome) {
             c.foot,
             c.crown,
         ] = *n;
-    }
+    });
 }
 
 /// Place of auxin among the signals of a cell.

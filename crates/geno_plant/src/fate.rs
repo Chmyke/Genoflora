@@ -366,16 +366,20 @@ pub fn live_all(t: &mut Tissue, g: &Genome, fed: f32, step: u32) -> f32 {
         .with_min_len(GRAIN)
         .map(|i| live(t, i, g, fed))
         .collect();
-    let mut gained = 0.0;
-    let mut founders = Vec::new();
-    for (i, (c, grow, ..)) in lives.iter().enumerate() {
-        let made = c.volume * (grow.x_axis.x + grow.y_axis.y + grow.z_axis.z);
-        gained += made * if divides(c, g) { 1.0 } else { g.sugar_water };
-        if c.organ > 0.5 && c.label == 0 {
-            founders.push(i);
-        }
-        t.cells[i] = *c;
-    }
+    let gains: Vec<(f32, bool)> = t
+        .cells
+        .par_iter_mut()
+        .zip(&lives)
+        .with_min_len(GRAIN)
+        .map(|(cell, (c, grow, ..))| {
+            *cell = *c;
+            let made = c.volume * (grow.x_axis.x + grow.y_axis.y + grow.z_axis.z);
+            let cost = made * if divides(c, g) { 1.0 } else { g.sugar_water };
+            (cost, c.organ > 0.5 && c.label == 0)
+        })
+        .collect();
+    let gained = gains.iter().map(|(cost, _)| cost).sum();
+    let founders: Vec<usize> = (0..gains.len()).filter(|&i| gains[i].1).collect();
     let size: Vec<f32> = t
         .cells
         .par_iter()
@@ -424,12 +428,18 @@ fn name(t: &mut Tissue, founders: &[usize]) {
 }
 
 fn divide_ripe(t: &mut Tissue, g: &Genome, step: u32) {
-    for i in 0..t.len() {
-        let c = &t.cells[i];
-        let chance = draw(g.seed as u32, i as u32, c.birth.wrapping_add(7));
-        if divides(c, g) && c.volume > g.divide_at * (0.85 + 0.3 * chance) {
-            let axis = longest(c);
-            t.divide(i, axis, step);
-        }
+    let ripe: Vec<(usize, Vec3)> = t
+        .cells
+        .par_iter()
+        .enumerate()
+        .with_min_len(GRAIN)
+        .filter_map(|(i, c)| {
+            let chance = draw(g.seed as u32, c.id, c.birth.wrapping_add(7));
+            let ripe = divides(c, g) && c.volume > g.divide_at * (0.85 + 0.3 * chance);
+            ripe.then(|| (i, longest(c)))
+        })
+        .collect();
+    for (i, axis) in ripe {
+        t.divide(i, axis, step);
     }
 }

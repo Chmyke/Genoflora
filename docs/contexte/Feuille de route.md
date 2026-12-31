@@ -77,7 +77,7 @@ pas, sans réglage propre à chacune :
 | Sucre en réserve (150 000 au départ) | 3 985 000 | 3 503 000 | 3 883 000 | 3 812 000 |
 | Centres vivants, tige et racine | 2 et 1 | 1 et 1 | 1 et 1 | 1 et 1 |
 
-Le moteur va deux fois plus vite qu'avant ce lot : 300 pas en 25 s au lieu de 50, mesuré deux fois de suite.
+Le moteur : 700 pas en 56 à 74 s sur un PC occupé (graines 1 et 2, 14 fils) ; 65 % du temps va à l'équilibre du tissu.
 
 La largeur de tige compte aussi ses ondulations.
 
