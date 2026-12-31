@@ -252,7 +252,12 @@ fn live(t: &Tissue, i: usize, g: &Genome, fed: f32) -> Life {
             (g.grow_root, g.divide_root)
         };
         let share = (c.age / until).min(1.0);
-        let pace = g.grow_leaving * (1.0 - share) + fast * share;
+        let mut pace = g.grow_leaving * (1.0 - share) + fast * share;
+        if c.shoot && g.tip_holds > 0.0 {
+            // In the dark a stem lengthens from its base up; in the light, all along. Were the short leg of its hook to lengthen too, it would drive
+            // the cotyledons back down into the soil.
+            pace /= 1.0 + dark * (c.stem / g.tip_holds).powi(2);
+        }
         one(c.along) * (pace * soft * drive * stretch)
     } * (fed * loose(&c, g));
     if c.skin {

@@ -101,7 +101,8 @@ Du plus visible au moins visible.
 
 - **Les feuilles naissent par groupes de trois, à la même hauteur**, d'où des étages encore serrés.
 - **Les feuilles sont pointues, sans pétiole ni nervure**, aux bords déchiquetés.
-- **Les quatre graines se ressemblent trop**, tige en arc du même côté.
+- **Enfouie plus bas ou couchée au hasard, elle lève moins bien** : sous 14 cellules de terre, une graine sur deux garde une tige tordue ; tombée à
+  plus de 35 degrés, sa tige court un moment au sol avant de se redresser.
 - **La racine est 25 à 100 fois trop lente** passé le départ : 0,6 longueur par pas (0,003 mm/h), contre 0,08 à 0,32 mm/h en vrai
   (graines 1 à 3, pas 300 à 700). Piste, pas vérifiée : sa pointe a peu de cellules qui se divisent.
 - **La pointe de tige est sur le fil** : elle s'éteint (vu avant ce lot sur la graine 5) ou se dédouble (sept graines sur huit
@@ -111,8 +112,9 @@ Du plus visible au moins visible.
 - **La racine est creuse** : 20 à 24 % de ses cellules internes bordent un vide au pas 400. Cause pas trouvée.
 - **Les cotylédons restent étroits**, même s'ils gonflent maintenant jusqu'à une centaine de long (64 avant).
 - **La peau de la tige et de la racine est hérissée** : des cellules dépassent comme des écailles, « presque une écorce » pour un regard neuf.
-- **Huit graines ont l'air d'une seule** : la graine ne change que la place des cellules au départ (un quart de cellule au plus) et le hasard des
-  divisions. Pose, pliure, profondeur et sucre sont les mêmes pour toutes.
+- **Une plante serrée tremble par moments** en fin de vie : jusqu'à 0,43 en moyenne sur la graine 1.
+- **Au noir, passé le pas 250, des cellules du collet s'étirent sans fin** (jusqu'à 2 000 de long au pas 500) et font un paquet blanc au ras du sol. La réserve
+  est vide depuis longtemps, mais leurs parois s'allongent encore. Vu au tour 14, déjà là avant.
 - **Des à-coups restent** : 0,03 à 0,05 en moyenne (0,02 à 0,04 avant les grandes feuilles), 0,58 au pire, relevés une image sur quatre pas.
 - **Les parois tirent trois fois plus** : 8 à 9 % de leur repos au pas 1000. Cause pas trouvée.
 

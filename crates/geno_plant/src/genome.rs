@@ -156,6 +156,9 @@ genome! {
     /// to the pace of the stem or of the root, which it only keeps by filling with water.
     grow_leaving = 0.024;
     grow_stem = 0.04;
+    /// Signal of the tip that halves that lengthening in the dark: the stem lengthens from its base up, and
+    /// what bears the cotyledons waits (0: it lengthens all along).
+    tip_holds = 0.03;
     grow_root = 0.05;
     /// Lengthening of an organ away from its foot, and widening of its blade.
     grow_leaf = 0.04;

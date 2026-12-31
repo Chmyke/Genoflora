@@ -59,6 +59,7 @@ Aucune règle ne décrit une forme.
 | Une cellule de feuille sent la courbure de son axe et la corrige par ses pompes | Proprioception ; montrée sur des tiges et une feuille composée | [Bastien 2013](https://hal.inrae.fr/view/index/identifiant/hal-00964714), [Rivière 2020](https://www.biorxiv.org/content/10.1101/2020.02.27.967513v1.full.pdf+html), résumés lus |
 | À l'obscurité la tige s'allonge plus et mûrit moins vite | Étiolement (PIF) | [Gendreau 1997](https://pmc.ncbi.nlm.nih.gov/articles/PMC158305) |
 | Sortie de la pointe, une cellule cesse tôt de se diviser, puis s'allonge vite en se gonflant d'eau, ce qui coûte peu de sucre (`divide_until`, `divide_root`, `sugar_water`) | Zone d'élongation : l'hypocotyle s'allonge sans ajouter de cellules | [Gendreau 1997](https://pmc.ncbi.nlm.nih.gov/articles/PMC158305) |
+| Au noir, la tige s'allonge depuis sa base : une cellule qui sent encore la pointe attend (`tip_holds`) | L'allongement monte de la base vers le haut au noir, partout à la fois au jour | [Gendreau 1997](https://pmc.ncbi.nlm.nih.gov/articles/PMC158305), résumé lu ; l'acteur est supposé |
 | La racine s'accroche à la terre peu à peu, en mûrissant | Poils absorbants, qui ne poussent qu'après la zone d'élongation | souvenir |
 | La terre cède facilement en surface, de moins en moins en profondeur (`soil_packs`) | Elle se tasse sous son propre poids | souvenir |
 | Une cellule écrasée ne grandit plus, une cellule plus serrée que ses voisines leur prend de la place | Lockhart | souvenir |

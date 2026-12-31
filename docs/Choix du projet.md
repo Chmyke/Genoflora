@@ -83,6 +83,27 @@ contrainte ; un choix « pour avancer » se conteste librement. Séance de remis
 
 ## Journal des décisions
 
+### La tige lève depuis sa base (2026-12-31, boucle, tour 14)
+
+- **Dans le noir, une cellule de tige qui sent encore la pointe attend avant de s'allonger** (`tip_holds` 0,03). Avant, la jambe courte de la
+  crosse s'allongeait aussi et renfonçait les cotylédons, pendant que le reste faisait une boucle. Vu en posant les graines autrement.
+- Cause réelle : au noir, l'allongement part de la base et monte ; au jour, toutes les cellules s'allongent ensemble
+  ([Gendreau 1997](https://pmc.ncbi.nlm.nih.gov/articles/PMC158305), résumé lu). Que le signal de la pointe en soit l'acteur est supposé.
+
+Part de la tige qui monte (1 = droite), huit graines au pas 180, posées au hasard à 60 degrés :
+
+| Terre au-dessus de la graine | Sans la règle | Avec |
+|---|---|---|
+| 4 cellules | 0,70 | 0,84 |
+| 14 cellules | 0,40 | 0,73 |
+
+Coût : tige 13 % plus courte au pas 1000 (560 contre 649, huit graines). Feuilles, tige nue et à-coups dans la même plage.
+
+Essais jetés : retenir aussi l'allongement au jour (plus de tige nue, trois feuilles au lieu de treize) ; `pin_gravity` 0,6, `bend_auxin` 1,
+`dark_stretch` 0 (la graine enfouie s'emmêle autant) ; `tip_holds` 0,1 (trop faible) et 0,01 (la tige ne monte plus).
+
+Comment annuler : `git revert` du commit, ou `tip_holds=0` (l'ancienne plante, au bit près).
+
 ### Ménage : aucune règle de trop (2026-12-31, boucle, tour 13)
 
 Vingt et une règles éteintes une à une au pas 600 (quatre graines), puis les quatre qui semblaient muettes au pas 1000 (huit graines) :

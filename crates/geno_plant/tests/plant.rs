@@ -602,6 +602,31 @@ fn a_folded_seedling_pulls_its_cotyledons_out_of_the_soil() {
     assert!(out > 0.95, "only {out:.2} of the cotyledons are out");
 }
 
+/// WHY: the stem lengthened all along at once: a seed a little deeper pushed its cotyledons back down, and
+/// its stem tied itself in a loop above them.
+#[test]
+fn a_deeper_seed_comes_up_without_a_loop() {
+    // Which way the skin of the stem heads: 1 when it climbs straight from its collar to its tip.
+    let climbs = |seed: u8| {
+        let deep = Genome {
+            seed: seed.into(),
+            depth: 14.0,
+            ..Genome::default()
+        };
+        let t = grow(deep, 180).plant.tissue;
+        let stem = (0..t.len()).filter(|&i| t.cells[i].shoot && t.cells[i].organ < 0.5 && t.cells[i].skin);
+        mean(stem.map(|i| t.turn[i] * t.cells[i].along)).y
+    };
+    let ups: Vec<f32> = std::thread::scope(|s| {
+        let runs: Vec<_> = (2..=4).map(|k| s.spawn(move || climbs(k))).collect();
+        runs.into_iter()
+            .map(|run| run.join().expect("a seed failed to grow"))
+            .collect()
+    });
+    let mean = ups.iter().sum::<f32>() / 3.0;
+    assert!(mean > 0.7, "how much each stem climbs: {ups:?}");
+}
+
 /// WHY: a straight embryo upside down has no side lower than the other. Its stem drove its cotyledons
 /// into the soil and lifted the plant on a stilt. One folded as in a seed always has a way to turn.
 #[test]
