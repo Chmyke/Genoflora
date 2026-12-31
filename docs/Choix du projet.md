@@ -83,6 +83,23 @@ contrainte ; un choix « pour avancer » se conteste librement. Séance de remis
 
 ## Journal des décisions
 
+### Essai jeté : une racine plus rapide (2026-12-31, boucle, tour 15)
+
+Défaut : passé le pas 300, la racine avance de 0,6 longueur par pas, soit 0,003 mm/h (réel : 0,08 à 0,32). Mesuré par tranche derrière la pointe : ses cellules
+s'allongent de 4 % par heure au plus (réel : 32 à 60 %) et leurs parois sont durcies à 45 longueurs de la pointe. Rien n'est resté dans le code.
+
+| Essai | Vitesse, pas 200 à 400 | Profondeur au pas 1000, quatre graines | Pourquoi jeté |
+|---|---|---|---|
+| Sans changement | 0,63 | 785 à 817 | |
+| Allongement 0,075, courbure 2 au lieu de 4 | 1,12 | non mesurée | Le centre de la racine fond (86 cellules au pas 200, 41 au pas 700, graine 2) |
+| L'auxine garde jeune une cellule de racine qui se divise, dose 0,6 | 1,15 | 992 à 1208 | Déviée, elle dépasse la verticale de 40 degrés : trois tests rouges |
+| Même règle, dose 1,0 | non mesurée | 850 à 879 | Gain de 8 % ; trois tests rouges |
+| Allongement et règle 0,6 ensemble | 2,28 | 1224 à 1522, puis arrêt | Centre mort entre les pas 400 et 800 ; cinq tests rouges |
+
+- Dose 0,3 : tumeur. Allongement 0,1 seul : la racine tourne trop fort, dépasse la verticale et remonte.
+- Leçon : la vitesse est liée à deux autres choses, la courbure (tout ce qui allonge plus vite fait tourner plus fort, ou plus tard) et la survie du centre. Le
+  prochain essai commence par ce qui fait fondre ce centre, pas par la vitesse.
+
 ### Chaque graine tombe à sa façon (2026-12-31, boucle, tour 14)
 
 - **La graine se tourne et s'incline au hasard** (`lies`, 35 degrés au plus autour de `tilt`), tiré de son numéro. Avant, les huit graines

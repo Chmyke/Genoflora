@@ -105,6 +105,7 @@ Du plus visible au moins visible.
   plus de 35 degrés, sa tige court un moment au sol avant de se redresser.
 - **La racine est 25 à 100 fois trop lente** passé le départ : 0,6 longueur par pas (0,003 mm/h), contre 0,08 à 0,32 mm/h en vrai
   (graines 1 à 3, pas 300 à 700). Piste, pas vérifiée : sa pointe a peu de cellules qui se divisent.
+  Trois façons d'accélérer essayées au tour 15 et jetées : le centre de la racine fond ou elle dépasse la verticale (`docs/Choix du projet.md`).
 - **La pointe de tige est sur le fil** : elle s'éteint (vu avant ce lot sur la graine 5) ou se dédouble (sept graines sur huit
   au pas 1000, de deux à cinq centres). Son frein porte à environ 8 cellules et plafonne. Quatre règles
   essayées au tour 4 et jetées (« Choix du projet ») : chacune échange le dédoublement contre l'extinction. À chercher : ce
