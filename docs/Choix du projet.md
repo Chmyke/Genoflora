@@ -83,6 +83,21 @@ contrainte ; un choix « pour avancer » se conteste librement. Séance de remis
 
 ## Journal des décisions
 
+### La lame et le pétiole : essais jetés (2026-12-31, boucle, tour 10)
+
+Le code des règles est rendu à l'identique ; la mesure `waist` (pied sur lame) reste. Valeurs du milieu, huit graines, pas 1000 :
+
+| Essai | Pied / lame | Plus épaisse | Plus grosse feuille | Pourquoi jeté |
+|---|---|---|---|---|
+| Aucun (tour 8) | 0,90 | 6,25 | 5 772 cellules | |
+| La lame s'élargit plus vite (`grow_blade` 0,055 au lieu de 0,036) | 0,69 | 7,95 | 10 200 | Vraies lames à l'image, mais une feuille épaisse de 8,5 (borne 8) et une qui prend 36 % de sa pointe (borne 30) |
+| Le même, et la cellule retient sa part de pétiole quand elle cesse de se diviser (BOP1, BOP2) | 0,67 | 7,05 | 10 930 | Tests verts, mais huit graines neuves (9 à 16) ne montrent rien : pied 0,73 avec, 0,69 sans |
+| `grow_blade` 0,045 seul | non mesuré | non mesuré | non mesuré | Une feuille épaisse de 8,4 ; pied 0,80 sur les plantes des tests |
+
+Leçons : des tests verts sur quelques graines ne prouvent pas qu'une règle serve, il faut la retirer sur des graines jamais regardées.
+Élargir la lame marche à l'image, mais l'épaissit et fait des géantes : c'est le deuxième lot arrêté par là (après le tour 9).
+La cause à chercher d'abord est ce qui arrête une feuille et tient son épaisseur, pas sa largeur.
+
 ### Le sommet nu : essais jetés (2026-12-31, boucle, tour 9)
 
 Le code est rendu à l'identique. Mesuré : une ébauche grandit moins vite que la pointe, qui la laisse derrière elle ; `foot_half` et
