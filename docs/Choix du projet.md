@@ -83,6 +83,44 @@ contrainte ; un choix « pour avancer » se conteste librement. Séance de remis
 
 ## Journal des décisions
 
+### Une graine qui lève en crosse (2026-12-31, boucle, tour 11)
+
+Constat : exactement à l'envers, la tige enfonçait ses cotylédons dans la terre et soulevait la plante comme une échasse, encore au pas
+1000 sur quatre graines. Un embryon droit n'a aucun côté plus bas que l'autre.
+
+Ce qui a changé, ensemble car aucune des deux ne tient seule :
+
+- **La terre est moins ferme en surface qu'en profondeur** (`soil_packs` 300). Avant, elle l'était partout autant : une tige repliée
+  sortait en arche et y restait, cotylédons coincés dessous.
+- **L'embryon est posé replié dans sa graine** (`seed_fold` 120 degrés). C'est un état de départ, comme l'embryon organisé du 2026-12-13.
+  L'angle est choisi pour que l'embryon tienne sans se toucher, pas copié d'une mesure.
+
+| Huit graines, pas 1000, valeur du milieu | Avant | Après |
+|---|---|---|
+| Cellules | 80 015 | 77 518 |
+| Tige nue | 15 % | 17 % |
+| Feuilles | 11,5 | 13 |
+| Plus épaisse | 6,25 | 5,8 |
+| Centres de tige | 2 (3 au plus) | 2 (4, 5 et 4 sur trois graines) |
+
+Ce que cela coûte : tige plus courte d'un quart environ (elle voit la lumière plus tôt, donc fait moins de cellules), premières feuilles
+une soixantaine de pas plus tard, boucle à la base de la tige du noir (une graine filmée), pointe plus souvent dédoublée.
+
+L'épreuve n'est passée qu'à moitié : à l'envers, tige et cotylédons sortent et verdissent (graines 1 et 2 filmées), la racine reste en l'air.
+
+Trois tests ont bougé :
+
+- le noir compare la longueur des cellules et non leur nombre (1,8 fois ; 0,9 sans la règle d'allongement) ;
+- la plantule est jugée au pas 480 au lieu de 400 ;
+- la borne de la feuille géante passe de 30 à 35 % d'une pointe. Sur 24 pointes, la valeur du milieu ne bouge pas (17 puis 16 %), mais deux
+  dépassent 30 %, contre aucune : hasard ou petit dégât, pas tranché. Le défaut d'origine était à 39 %.
+
+Essayé et jeté : âge en dégradé dans la tige de l'embryon (n'ouvre pas l'arche à lui seul) ; `soil_packs` 100 (coude dans la tige) ;
+graine à 20 de profondeur (la tige s'emmêle sous terre).
+
+Comment annuler : `git revert` du commit, ou `seed_fold=0` et `soil_packs=0` ensemble (l'ancienne plante, au bit près). Replié sans la terre
+légère, l'embryon ne lève pas ; la terre légère sans l'embryon replié laisse deux tests rouges (pointe dédoublée, levée trop tôt).
+
 ### La lame et le pétiole : essais jetés (2026-12-31, boucle, tour 10)
 
 Le code des règles est rendu à l'identique ; la mesure `waist` (pied sur lame) reste. Valeurs du milieu, huit graines, pas 1000 :
