@@ -38,6 +38,9 @@ genome! {
     depth = 4.0;
     /// Tilt of the buried embryo from the vertical, in degrees.
     tilt = 12.0;
+    /// How far from there, at most, the seed happens to fall, in degrees, on any side.
+    /// Chance of the soil, not of the plant: 0 lays every seed alike.
+    lies = 35.0;
     /// How far the embryo is folded in its seed, in degrees: its stem is bent, its cotyledons lie back
     /// towards its root.
     seed_fold = 120.0;

@@ -58,7 +58,7 @@ collées, échelle du moment) sont dans `docs/Choix du projet.md`.
   monte, la racine descend), les feuilles ensuite, sans angle imposé. L'ancien jalon « phyllotaxie
   à 137,5° ± 5° » est abandonné comme objectif ; l'angle reste une mesure de vérification.
 
-## État (2026-12-31, après les feuilles qui gonflent)
+## État (2026-12-31, après la tige qui lève depuis sa base)
 
 Une graine entièrement enfouie, son embryon replié, lève en crosse sur une tige fine qui se redresse ; ses cotylédons s'ouvrent
 et verdissent, sa racine descend. La pointe sort ensuite des feuilles minces. Mesuré sur quatre graines, 1000
@@ -66,16 +66,16 @@ pas, sans réglage propre à chacune :
 
 | À 1000 pas | Graine 1 | Graine 2 | Graine 3 | Graine 4 |
 |---|---|---|---|---|
-| Cellules | 87 720 | 63 639 | 77 243 | 74 475 |
-| Hauteur au-dessus du sol, feuilles comprises | 710 | 854 | 661 | 658 |
-| Profondeur de la racine | 847 | 793 | 827 | 794 |
-| Longueur et largeur de la tige | 647 sur 55 | 663 sur 32 | 662 sur 28 | 674 sur 58 |
-| Feuilles de plus de 300 cellules, sans les cotylédons | 18 | 9 | 11 | 11 |
-| Longueur de la plus grande | 377 | 285 | 411 | 521 |
-| Épaisseur de ces feuilles | 3,2 à 6,8 | 3,7 à 7,5 | 3,7 à 6,0 | 3,4 à 6,1 |
-| Part de tige nue entre la première et la dernière feuille | 13 % | 16 % | 28 % | 22 % |
-| Sucre en réserve (150 000 au départ) | 3 985 000 | 3 503 000 | 3 883 000 | 3 812 000 |
-| Centres vivants, tige et racine | 2 et 1 | 1 et 1 | 1 et 1 | 1 et 1 |
+| Cellules | 77 277 | 68 627 | 70 488 | 83 669 |
+| Hauteur au-dessus du sol, feuilles comprises | 486 | 596 | 548 | 546 |
+| Profondeur de la racine | 786 | 817 | 795 | 792 |
+| Longueur et largeur de la tige | 593 sur 101 | 632 sur 63 | 577 sur 36 | 571 sur 53 |
+| Feuilles de plus de 300 cellules, sans les cotylédons | 14 | 10 | 12 | 14 |
+| Longueur de la plus grande | 382 | 358 | 310 | 359 |
+| Épaisseur de ces feuilles | 3,0 à 5,2 | 3,7 à 6,7 | 2,8 à 6,5 | 2,8 à 6,6 |
+| Part de tige nue entre la première et la dernière feuille | 9 % | 22 % | 23 % | 10 % |
+| Sucre en réserve (150 000 au départ) | 3 475 000 | 3 337 000 | 2 929 000 | 3 771 000 |
+| Centres vivants, tige et racine | 3 et 1 | 1 et 1 | 3 et 1 | 4 et 1 |
 
 Le moteur : 700 pas en 56 à 74 s sur un PC occupé (graines 1 et 2, 14 fils) ; 65 % du temps va à l'équilibre du tissu.
 

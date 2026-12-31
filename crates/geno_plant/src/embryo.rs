@@ -5,6 +5,7 @@
 use crate::Genome;
 use crate::tissue::{Cell, Tissue, draw};
 use glam::{Quat, Vec3};
+use std::f32::consts::TAU;
 
 const RADIUS: f32 = 6.6;
 /// Heights along the axis: root tip, collar, shoot tip.
@@ -19,6 +20,8 @@ const BEND: f32 = 1.5 * RADIUS;
 const REACH: f32 = 1.45;
 /// Length of the axis left under a tip cut from the embryo.
 const STUB: f32 = 14.0;
+/// Number of the draws that say how a seed falls, apart from those of its cells.
+const FALL: u32 = u32::MAX;
 
 #[derive(Clone, Copy, PartialEq)]
 enum Part {
@@ -66,7 +69,7 @@ fn unfold(p: Vec3, fold: f32) -> (Vec3, Quat) {
     if from.x < 0.0 && from.y <= 0.0 {
         return (p, Quat::IDENTITY);
     }
-    let round = from.y.atan2(-from.x).rem_euclid(std::f32::consts::TAU);
+    let round = from.y.atan2(-from.x).rem_euclid(TAU);
     let turn = Quat::from_rotation_z(-round.min(fold));
     // What lies past the fold goes on straight.
     let straight = turn.inverse() * from + Vec3::new(BEND, FOLD + BEND * round.min(fold), 0.0);
@@ -202,7 +205,12 @@ fn pack(g: &Genome, fold: f32, part: impl Fn(Vec3) -> Option<Part>) -> Tissue {
 /// The embryo as it lies in the soil.
 pub fn embryo(g: &Genome) -> Tissue {
     let mut t = pack(g, g.seed_fold.to_radians(), part);
-    let lay = Quat::from_rotation_z(g.tilt.to_radians()) * Quat::from_rotation_y(0.7);
+    // A seed falls as it falls: turned to any side, tipped over some way.
+    let chance = |k: u32| draw(g.seed as u32, FALL, k);
+    let turned = if g.lies > 0.0 { TAU * chance(1) } else { 0.7 };
+    let side = Quat::from_rotation_y(TAU * chance(2)) * Vec3::X;
+    let tipped = Quat::from_axis_angle(side, (g.lies * chance(3).sqrt()).to_radians());
+    let lay = tipped * Quat::from_rotation_z(g.tilt.to_radians()) * Quat::from_rotation_y(turned);
     t.pos.iter_mut().for_each(|p| *p = lay * *p);
     // However it lies, the soil covers it whole.
     let highest = t.pos.iter().map(|p| p.y).fold(f32::MIN, f32::max);

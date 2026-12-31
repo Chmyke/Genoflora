@@ -65,6 +65,7 @@ Aucune règle ne décrit une forme.
 | Une cellule écrasée ne grandit plus, une cellule plus serrée que ses voisines leur prend de la place | Lockhart | souvenir |
 
 État de départ, pas une règle : l'embryon est posé replié (`seed_fold`), comme [un embryon mûr](https://pmc.ncbi.nlm.nih.gov/articles/PMC6941128/figure/ijms-20-06120-f001).
+La graine se tourne et s'incline au hasard (`lies`), comme elle tombe.
 La crosse qui sort de terre, son redressement et l'ouverture des cotylédons viennent des règles ci-dessus.
 
 « Souvenir » : cause connue, source pas rouverte. « Non vérifié » : lien repris d'un ancien document.

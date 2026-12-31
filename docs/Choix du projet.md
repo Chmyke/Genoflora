@@ -45,7 +45,7 @@ contrainte ; un choix « pour avancer » se conteste librement. Séance de remis
 - Échelle réduite : une plantule de 50 000 à 100 000 cellules, chaque cellule valant plus qu'une
   vraie, pour voir une plante entière tout de suite · design · Claude · 2026-12-24
 - Le sucre est un pot commun à toute la plante, faute de vaisseaux · code · Claude · 2026-12-24
-- La graine est entièrement sous terre, penchée de 12 degrés ; la terre qui la couvre se règle
+- La graine est entièrement sous terre, penchée de 12 degrés, puis d'un angle tiré au sort (`lies`) ; la terre qui la couvre se règle
   (`depth`), sa pose aussi (`tilt`) · design · Claude · 2026-12-24
 - La plante ne pèse rien, la gravité n'est qu'un signal · code · Claude · 2026-12-24
 - Vue : couleurs naturelles, sol en coupe, cellules nettes de près et fondues de loin · design ·
@@ -82,6 +82,21 @@ contrainte ; un choix « pour avancer » se conteste librement. Séance de remis
   Claude (mandat de refonte) · 2026-12-24
 
 ## Journal des décisions
+
+### Chaque graine tombe à sa façon (2026-12-31, boucle, tour 14)
+
+- **La graine se tourne et s'incline au hasard** (`lies`, 35 degrés au plus autour de `tilt`), tiré de son numéro. Avant, les huit graines
+  étaient posées pareil, et les plantules étaient des clones. C'est un hasard du sol, pas une règle de la plante.
+- Les essais qui jugent une pose précise (couchée, à 150 degrés, à l'envers) coupent ce hasard (`lies=0`).
+
+- 35 degrés est ce que la plante sait rattraper, pas un chiffre du réel. À 60, la graine 1 garde une tige couchée au sol et les pointes se
+  dédoublent plus (2,6 par plante contre 1,9, huit graines au pas 1000).
+- Le test de la tige fine juge quatre graines au lieu d'une, même seuil, trois au moins doivent passer : une graine très penchée sort de terre
+  avec un coude, qui élargit la boîte autour de toute sa tige.
+
+Essai jeté : une profondeur au hasard aussi. Elle emmêle encore trop de tiges.
+
+Comment annuler : `git revert` du commit, ou `lies=0` (la même pose pour toutes, au bit près).
 
 ### La tige lève depuis sa base (2026-12-31, boucle, tour 14)
 

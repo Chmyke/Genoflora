@@ -114,6 +114,28 @@ fn the_seed_starts_wholly_buried_however_it_lies() {
     }
 }
 
+/// WHY: every seed once lay the same way, and eight seedlings were eight clones.
+#[test]
+fn no_two_seeds_fall_alike_and_all_come_up() {
+    let axis = |seed: u8| {
+        let t = Plant::seed(Genome {
+            seed: seed.into(),
+            ..Genome::default()
+        })
+        .tissue;
+        // The root end of the embryo: the straight part, that points where the seed fell.
+        let root = (0..t.len()).filter(|&i| !t.cells[i].shoot);
+        mean(root.map(|i| t.turn[i] * t.cells[i].along)).normalize()
+    };
+    let axes: Vec<Vec3> = (1..=8).map(axis).collect();
+    let apart = |a: &Vec3| axes.iter().map(|b| a.angle_between(*b).to_degrees()).sum::<f32>() / 7.0;
+    let mean = axes.iter().map(apart).sum::<f32>() / 8.0;
+    assert!(mean > 20.0, "seeds lie {mean} degrees apart on average");
+    for r in SISTERS.iter().chain([&SEEDLING.report]) {
+        assert!(r.top > 300.0, "a seedling only reaches {}", r.top);
+    }
+}
+
 /// WHY: a tip that founds its leaves under the soil founds them all at once, in one clump.
 #[test]
 fn no_leaf_is_founded_before_the_tip_sees_light() {
@@ -158,14 +180,19 @@ fn it_comes_up_and_turns_green() {
     assert_eq!(pale, 0.0, "the root stays pale");
 }
 
+/// WHY four seeds: one that fell well over comes out with an elbow at the soil, which widens the box
+/// around its whole stem.
 #[test]
 fn its_stem_is_thin_and_stands_up() {
     let r = &SEEDLING.report;
+    let slim: Vec<f32> = [r]
+        .into_iter()
+        .chain(SISTERS.iter())
+        .map(|r| r.stalk.x / r.stalk.y)
+        .collect();
     assert!(
-        r.stalk.x > 5.0 * r.stalk.y,
-        "the stem is {} long and {} wide",
-        r.stalk.x,
-        r.stalk.y
+        slim.iter().filter(|&&s| s > 5.0).count() >= 3,
+        "length over width of the stem, seed by seed: {slim:?}"
     );
     let lean = lean(&SEEDLING.plant.tissue, true, 5.0, 0.6 * r.top);
     assert!(lean < 25.0, "the stem leans by {lean} degrees");
@@ -411,6 +438,7 @@ fn its_tissue_never_freezes() {
 fn a_seed_lying_flat_still_sends_its_stem_up_and_its_root_down() {
     let flat = Genome {
         tilt: 90.0,
+        lies: 0.0,
         ..Genome::default()
     };
     let (before, after) = (report(&Plant::seed(flat)), grow(flat, 260).report);
@@ -537,6 +565,7 @@ fn a_root_pointing_up_turns_down() {
     let plant = grow(
         Genome {
             tilt: 180.0,
+            lies: 0.0,
             seed: 2.0,
             ..Genome::default()
         },
@@ -560,6 +589,7 @@ fn a_stem_pointing_down_turns_up() {
     let plant = grow(
         Genome {
             tilt: 150.0,
+            lies: 0.0,
             seed: 1.0,
             ..Genome::default()
         },
@@ -634,6 +664,7 @@ fn a_seed_upside_down_still_opens_its_cotyledons_in_the_light() {
     let out = cotyledons_out(
         Genome {
             tilt: 180.0,
+            lies: 0.0,
             seed: 2.0,
             ..Genome::default()
         },
