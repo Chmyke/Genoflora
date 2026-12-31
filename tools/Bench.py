@@ -23,9 +23,9 @@ from statistics import mean, median
 LEAF = 300  # cells: below, a leaf is still a bump (`measure::LEAF`)
 SIDE_BY_SIDE = 6
 THREADS = "4"
-HEAD = r"cells +(\d+) .* in (\d+)\+(\d+) .* bare ([\d.]+) .* sugar (\d+)"
+HEAD = r"cells +(\d+) .* in (\d+)\+(\d+) .* bare ([\d.]+) waist ([\d.]+) .* sugar (\d+)"
 ORGAN = r" \d+:(\d+)\((\d+)x(\d+)x([\d.]+) on (\d+)x\d+\)"
-COLUMNS = ["cells", "sugar", "tips", "bare", "leaves", "largest", "share", "thickest", "slender", "foot"]
+COLUMNS = ["cells", "sugar", "tips", "bare", "waist", "leaves", "largest", "share", "thickest", "slender", "foot"]
 
 
 def binary():
@@ -43,7 +43,7 @@ def grown(command):
     if done.returncode:
         sys.exit(done.stderr or f"stopped: {' '.join(command)}")
     line = [text for text in done.stdout.splitlines() if " cells " in text][-1]
-    cells, tips, _, bare, sugar = map(float, re.search(HEAD, line).groups())
+    cells, tips, _, bare, waist, sugar = map(float, re.search(HEAD, line).groups())
     organs = [tuple(map(float, found)) for found in re.findall(ORGAN, line)]
     # A seed is born with its two cotyledons, a lone tip with none.
     leaves = [o for o in organs[0 if "tip" in command else 2 :] if o[0] > LEAF]
@@ -55,6 +55,7 @@ def grown(command):
         sugar,
         tips,
         bare,
+        waist,
         count,
         largest,
         largest / cells,

@@ -17,6 +17,9 @@ pub struct Organ {
     pub foot: Vec2,
     /// Heights its foot runs between, but for the few cells that stray from it.
     pub node: Vec2,
+    /// Width of its narrowest fifth next to the foot, over that of its widest part beyond: a petiole is
+    /// well under 1. 0 for an organ too small to tell.
+    pub waist: f32,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -39,6 +42,8 @@ pub struct Report {
     pub stalk: Vec3,
     /// Share of the height of the leafy stem where no leaf holds to it.
     pub bare: f32,
+    /// Middle value of the `waist` of its organs large enough to have one, cotyledons included.
+    pub waist: f32,
     pub most_walls: usize,
     /// Mean stretch of the walls: 0 when the tissue has found its shape.
     pub strain: f32,
@@ -48,7 +53,7 @@ impl std::fmt::Display for Report {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(
             f,
-            "{:5} cells {:6} top {:6.1} bottom {:6.1} centre {}+{} in {}+{} stalk {:.0}x{:.0}x{:.0} bare {:.2} strain {:.3} in {} ({:.2}) sugar {:.0} |",
+            "{:5} cells {:6} top {:6.1} bottom {:6.1} centre {}+{} in {}+{} stalk {:.0}x{:.0}x{:.0} bare {:.2} waist {:.2} strain {:.3} in {} ({:.2}) sugar {:.0} |",
             self.step,
             self.cells,
             self.top,
@@ -61,6 +66,7 @@ impl std::fmt::Display for Report {
             self.stalk.y,
             self.stalk.z,
             self.bare,
+            self.waist,
             self.strain,
             self.rounds,
             self.share,
@@ -141,7 +147,63 @@ fn organ(t: &Tissue, label: u32, own: &[usize]) -> Organ {
         size: Vec3::new(length, area / length, 2.0 + inside / area),
         foot: Vec2::new(size(&up).x, size(&around).x),
         node: Vec2::new(node(5).unwrap_or(f32::MAX), node(95).unwrap_or(f32::MIN)),
+        waist: waist(t, own),
     }
+}
+
+/// Fewest cells of an organ whose outline can be read slice by slice.
+const OUTLINE: usize = 1500;
+
+/// See `Organ::waist`. Slices are cut by the number of cells to cross from the foot: they follow a leaf
+/// that bends. `own` goes up.
+fn waist(t: &Tissue, own: &[usize]) -> f32 {
+    if own.len() < OUTLINE {
+        return 0.0;
+    }
+    let near = |k: usize| {
+        let w = &t.walls[own[k]];
+        w.to[..w.len()].iter().map(|&j| j as usize)
+    };
+    let mut row: Vec<usize> = (0..own.len())
+        .filter(|&k| near(k).any(|j| t.cells[j].organ <= 0.5))
+        .collect();
+    let mut far = vec![None; own.len()];
+    for &k in &row {
+        far[k] = Some(0usize);
+    }
+    let mut most = 0;
+    while !row.is_empty() {
+        let mut next = Vec::new();
+        for &k in &row {
+            for j in near(k).filter_map(|j| own.binary_search(&j).ok()) {
+                if far[j].is_none() {
+                    far[j] = Some(most + 1);
+                    next.push(j);
+                }
+            }
+        }
+        most += usize::from(!next.is_empty());
+        row = next;
+    }
+    let mut slices = vec![Vec::new(); 10];
+    for (k, far) in far.iter().enumerate() {
+        if let Some(far) = far {
+            slices[far * 10 / (most + 1)].push(own[k]);
+        }
+    }
+    let wide = |slice: &Vec<usize>| {
+        let n = slice.len().max(1) as f32;
+        let middle = slice.iter().map(|&i| t.pos[i]).sum::<Vec3>() / n;
+        let off = |&i: &usize| {
+            let c = &t.cells[i];
+            let across = (t.turn[i] * c.along.cross(c.across)).normalize_or_zero();
+            (t.pos[i] - middle).dot(across).abs()
+        };
+        4.0 * slice.iter().map(off).sum::<f32>() / n
+    };
+    let foot = slices[..2].iter().map(wide).fold(f32::MAX, f32::min);
+    let blade = slices[2..].iter().map(wide).fold(1e-3, f32::max);
+    foot / blade
 }
 
 /// Share of the height of the stem without the foot of an organ, from the lowest organ to the last
@@ -232,6 +294,9 @@ pub fn report(p: &Plant) -> Report {
     let own = sets.iter().enumerate().skip(1).filter(|(_, own)| !own.is_empty());
     r.organs = own.map(|(label, own)| organ(t, label as u32, own)).collect();
     r.bare = bare(&r.organs);
+    let mut waists: Vec<f32> = r.organs.iter().map(|o| o.waist).filter(|&w| w > 0.0).collect();
+    waists.sort_unstable_by(f32::total_cmp);
+    r.waist = waists.get(waists.len() / 2).copied().unwrap_or(0.0);
     r
 }
 

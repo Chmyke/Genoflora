@@ -158,7 +158,9 @@ d'auxine, relais du signal des plastes à la pointe. Leur code et leurs mesures 
 - `tip` (film et mesures) fait pousser une pointe seule, déjà à la lumière : le banc pour essayer une
   règle de feuille en une trentaine de secondes. Toujours finir par la plante entière.
 - Ce qu'une règle apporte : `python tools/Bench.py "avec" "sans fibres" fibres=0` fait pousser huit pointes
-  avec et sans elle et donne les mesures côte à côte (une minute par jeu de gènes).
+  avec et sans elle et donne les mesures côte à côte (une minute par jeu de gènes). `--whole` : huit plantes entières.
+- La forme d'une feuille (`waist`, rapport et banc) : largeur du pied sur celle de la lame, au plus étroit et au
+  plus large. Une lanière est près de 1, une feuille à pétiole bien en dessous. Aujourd'hui : 0,90 (huit graines, pas 1000).
 - Depuis un film : `python tools/Film.py gif sortie.gif "Nom=dossier/side.mp4"`, `strip` pour des images qui se
   suivent, `board` pour une planche.
 - Le réel, pour comparer : `docs/Vraie plante.md` (timelapses, chiffres publiés, échelle du modèle).
